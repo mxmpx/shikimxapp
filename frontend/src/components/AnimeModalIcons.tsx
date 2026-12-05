@@ -129,7 +129,13 @@ export function MalIcon({
   )
 }
 
-export function StarIcon({ filled, size = 16 }: { filled: boolean; size?: number }) {
+export function StarIcon({
+  filled,
+  size = 16,
+}: {
+  filled: boolean
+  size?: number
+}) {
   return (
     <svg
       width={size}
@@ -408,15 +414,6 @@ export function ExternalSiteIcon({ name }: { name: string }) {
     />
   )
 }
-
-export const MOCK_COLLECTIONS = [
-  { id: 1, title: '100 самых обсуждаемых аниме' },
-  { id: 2, title: '500 самых популярных аниме на Shikimori' },
-  { id: 3, title: 'Официальная озвучка Анилибрии' },
-  { id: 4, title: 'Лучшие фэнтези с проработанным лором' },
-  { id: 5, title: 'Топ тайтлов по версии пользователей' },
-  { id: 6, title: 'Рекомендации редакции ShikiMX' },
-]
 
 export const STATUS_OPTIONS: MxSelectOption[] = [
   { value: 'watching', label: 'Смотрю', dotColor: '#38bdf8' },

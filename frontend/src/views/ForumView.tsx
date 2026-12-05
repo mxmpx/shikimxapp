@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { ForumTopic } from '../types/anime'
 import { fetchForumTopics } from '../api/client'
 
@@ -12,27 +12,51 @@ const FORUM_CATEGORIES = [
   { id: 'offtopic', label: 'Офтопик' },
 ]
 
-export function ForumView() {
-  const [selectedForum, setSelectedForum] = useState('all')
+export function ForumView({ initialForum = 'all' }: { initialForum?: string }) {
+  const [selectedForum, setSelectedForum] = useState(initialForum)
   const [topics, setTopics] = useState<ForumTopic[]>([])
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [page, setPage] = useState(1)
   const [hasMore, setHasMore] = useState(true)
+  const requestIdRef = useRef(0)
+  const abortRef = useRef<AbortController | null>(null)
+
+  useEffect(() => {
+    setSelectedForum(initialForum)
+  }, [initialForum])
 
   const loadTopics = async (
     forumId = selectedForum,
     pageNum = 1,
     append = false
   ) => {
+    if (!append && abortRef.current) {
+      abortRef.current.abort()
+    }
+    const controller = new AbortController()
+    if (!append) {
+      abortRef.current = controller
+    }
+    const reqId = ++requestIdRef.current
+
     if (append) {
       setLoadingMore(true)
     } else {
       setLoading(true)
+      setError(null)
     }
 
     try {
-      const data = await fetchForumTopics(forumId, pageNum, 30)
+      const limit = 30
+      const data = await fetchForumTopics(
+        forumId,
+        pageNum,
+        limit,
+        controller.signal
+      )
+      if (reqId !== requestIdRef.current || controller.signal.aborted) return
       if (append) {
         setTopics((prev) => {
           const existingIds = new Set(prev.map((t) => t.id))
@@ -42,12 +66,21 @@ export function ForumView() {
       } else {
         setTopics(data)
       }
-      setHasMore(data.length >= 20)
+      setHasMore(data.length === limit)
+    } catch (err: any) {
+      if (err?.name === 'AbortError' || reqId !== requestIdRef.current) return
+      if (!append) {
+        setTopics([])
+        setError(err?.message || 'Не удалось загрузить темы форума')
+      }
+      setHasMore(false)
     } finally {
-      if (append) {
-        setLoadingMore(false)
-      } else {
-        setLoading(false)
+      if (reqId === requestIdRef.current) {
+        if (append) {
+          setLoadingMore(false)
+        } else {
+          setLoading(false)
+        }
       }
     }
   }
@@ -55,6 +88,9 @@ export function ForumView() {
   useEffect(() => {
     setPage(1)
     loadTopics(selectedForum, 1, false)
+    return () => {
+      abortRef.current?.abort()
+    }
   }, [selectedForum])
 
   const handleLoadMore = () => {
@@ -163,6 +199,32 @@ export function ForumView() {
             style={{ fontSize: 24, marginRight: 12, color: 'var(--accent)' }}
           />
           <span>Загрузка тем форума...</span>
+        </div>
+      ) : error ? (
+        <div
+          style={{
+            textAlign: 'center',
+            padding: '60px 0',
+            color: 'var(--text-dim)',
+          }}
+        >
+          <div style={{ color: '#f87171', marginBottom: 12, fontSize: 14 }}>
+            {error}
+          </div>
+          <button
+            onClick={() => loadTopics(selectedForum, 1, false)}
+            style={{
+              padding: '8px 16px',
+              borderRadius: 8,
+              border: '1px solid var(--border-subtle)',
+              background: 'var(--sub-bg)',
+              color: 'var(--text-primary)',
+              cursor: 'pointer',
+              fontSize: 13,
+            }}
+          >
+            Повторить попытку
+          </button>
         </div>
       ) : topics.length === 0 ? (
         <div
@@ -273,7 +335,8 @@ export function ForumView() {
                             loading="lazy"
                             decoding="async"
                             onError={(e) => {
-                              ;(e.currentTarget as HTMLElement).style.display = 'none'
+                              ;(e.currentTarget as HTMLElement).style.display =
+                                'none'
                             }}
                             style={{
                               width: 14,

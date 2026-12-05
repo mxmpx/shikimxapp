@@ -7,15 +7,31 @@ export function FriendsView() {
   const [activeTab, setActiveTab] = useState<'friends' | 'clubs'>('friends')
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [reloadTick, setReloadTick] = useState(0)
 
   useEffect(() => {
+    let cancelled = false
+    setLoading(true)
+    setError(null)
     fetchFriends()
       .then((res) => {
+        if (cancelled) return
         setFriends(res.friends || [])
         setClubs(res.clubs || [])
       })
-      .finally(() => setLoading(false))
-  }, [])
+      .catch((err) => {
+        if (!cancelled) {
+          setError(err?.message || 'Не удалось загрузить друзей и клубы')
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [reloadTick])
 
   const filteredFriends = friends.filter((f) =>
     (f.nickname || f.name || '').toLowerCase().includes(search.toLowerCase())
@@ -240,6 +256,32 @@ export function FriendsView() {
           />{' '}
           Загрузка...
         </div>
+      ) : error ? (
+        <div
+          style={{
+            textAlign: 'center',
+            padding: '60px 0',
+            color: 'var(--text-dim)',
+          }}
+        >
+          <div style={{ color: '#f87171', marginBottom: 12, fontSize: 14 }}>
+            {error}
+          </div>
+          <button
+            onClick={() => setReloadTick((t) => t + 1)}
+            style={{
+              padding: '8px 16px',
+              borderRadius: 8,
+              border: '1px solid var(--border-subtle)',
+              background: 'var(--sub-bg)',
+              color: 'var(--text-primary)',
+              cursor: 'pointer',
+              fontSize: 13,
+            }}
+          >
+            Повторить попытку
+          </button>
+        </div>
       ) : activeTab === 'friends' ? (
         filteredFriends.length === 0 ? (
           <div
@@ -264,16 +306,20 @@ export function FriendsView() {
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(min(240px, 100%), 1fr))',
+              gridTemplateColumns:
+                'repeat(auto-fill, minmax(min(240px, 100%), 1fr))',
               gap: 12,
             }}
           >
             {filteredFriends.map((f, index) => {
+              const rawImg =
+                f.image && typeof f.image === 'object'
+                  ? f.image.x160 || f.image.x80 || ''
+                  : typeof f.image === 'string'
+                    ? f.image
+                    : ''
               const avatar =
-                f.avatar ||
-                f.image ||
-                (f.image && (f.image.x160 || f.image.x80)) ||
-                ''
+                (typeof f.avatar === 'string' && f.avatar) || rawImg || ''
               const name = f.nickname || f.name || ''
               return (
                 <a

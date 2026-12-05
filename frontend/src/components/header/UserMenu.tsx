@@ -4,8 +4,6 @@ import { TabKey } from './NavigationTabs'
 
 interface UserMenuProps {
   userProfile: UserProfile | null
-  theme: string
-  setTheme: (t: string) => void
   activeTab: TabKey
   setActiveTab: (tab: TabKey) => void
   onOpenStats: () => void
@@ -16,8 +14,6 @@ interface UserMenuProps {
 
 export function UserMenu({
   userProfile,
-  theme,
-  setTheme,
   activeTab,
   setActiveTab,
   onOpenStats,
@@ -30,7 +26,10 @@ export function UserMenu({
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
+      if (
+        userMenuRef.current &&
+        !userMenuRef.current.contains(e.target as Node)
+      ) {
         setUserMenuOpen(false)
       }
     }
@@ -71,34 +70,6 @@ export function UserMenu({
         <i className="ti ti-messages" />
       </button>
 
-      {/* Theme Toggle */}
-      <button
-        onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-        aria-label={
-          theme === 'dark'
-            ? 'Переключить на светлую тему'
-            : 'Переключить на тёмную тему'
-        }
-        className="touch-btn"
-        style={{
-          width: 44,
-          height: 44,
-          borderRadius: 10,
-          background: 'var(--input-bg)',
-          border: '1px solid var(--input-border)',
-          color: 'var(--text-muted)',
-          cursor: 'pointer',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          fontSize: 16,
-          transition: 'all 0.15s ease',
-        }}
-        title={theme === 'dark' ? 'Светлая тема' : 'Темная тема'}
-      >
-        <i className={theme === 'dark' ? 'ti ti-sun' : 'ti ti-moon'} />
-      </button>
-
       {/* Profile Menu Dropdown */}
       {userProfile ? (
         <div ref={userMenuRef} style={{ position: 'relative' }}>
@@ -131,7 +102,10 @@ export function UserMenu({
                 border: '1px solid var(--accent)',
               }}
             />
-            <span className="desktop-only" style={{ fontSize: 13, fontWeight: 600 }}>
+            <span
+              className="desktop-only"
+              style={{ fontSize: 13, fontWeight: 600 }}
+            >
               {userProfile.nickname}
             </span>
             <i
@@ -258,7 +232,10 @@ export function UserMenu({
                   (e.currentTarget.style.background = 'transparent')
                 }
               >
-                <i className="ti ti-book-2" style={{ color: 'var(--accent)' }} />
+                <i
+                  className="ti ti-book-2"
+                  style={{ color: 'var(--accent)' }}
+                />
                 <span>Список манги</span>
               </button>
 
@@ -460,18 +437,34 @@ export function UserMenu({
               />
 
               {/* Logout */}
-              <a
-                href="/logout"
+              <button
+                type="button"
+                onClick={async () => {
+                  setUserMenuOpen(false)
+                  try {
+                    await fetch('/api/auth/logout', {
+                      method: 'POST',
+                      headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                    })
+                  } catch {
+                    // ignore network error and reload
+                  }
+                  window.location.href = '/'
+                }}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
                   gap: 10,
                   padding: '8px 10px',
                   borderRadius: 8,
+                  border: 'none',
+                  background: 'transparent',
                   color: '#f87171',
-                  textDecoration: 'none',
                   fontSize: 12.5,
                   fontWeight: 600,
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                  width: '100%',
                   transition: 'background 0.15s ease',
                 }}
                 onMouseEnter={(e) =>
@@ -483,7 +476,7 @@ export function UserMenu({
               >
                 <i className="ti ti-logout" />
                 <span>Выйти из аккаунта</span>
-              </a>
+              </button>
             </div>
           )}
         </div>

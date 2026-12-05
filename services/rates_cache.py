@@ -49,6 +49,16 @@ def get_cached_user_rate(user_id, target_id, target_type):
     if not cached:
         return False, None
 
+    expires_at = cached.get("expires_at")
+    if expires_at is not None:
+        try:
+            if time.time() >= float(expires_at):
+                _rates_mem_cache.pop(uid, None)
+                return False, None
+        except (TypeError, ValueError):
+            _rates_mem_cache.pop(uid, None)
+            return False, None
+
     by_target = cached.get("by_target")
     if by_target is None and isinstance(cached.get("data"), list):
         by_target = _build_rates_index(cached["data"])

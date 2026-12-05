@@ -1,6 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { MangaItem, UserRate } from '../types/anime'
-import { fetchMangaDetails, updateUserRate } from '../api/client'
+import {
+  fetchMangaDetails,
+  updateUserRate,
+  deleteUserRate,
+} from '../api/client'
 
 interface MangaModalProps {
   mangaId: number
@@ -112,6 +116,28 @@ export function MangaModal({ mangaId, onClose, onOpenAnime }: MangaModalProps) {
     }
   }
 
+  const handleDelete = async () => {
+    setSaving(true)
+    setSaveError(null)
+    try {
+      const ok = await deleteUserRate(mangaId, 'Manga', manga?.user_rate?.id)
+      if (ok) {
+        setStatus('planned')
+        setChapters(0)
+        setVolumes(0)
+        setScore(0)
+        setNote('')
+        setManga((prev) => (prev ? { ...prev, user_rate: null } : prev))
+      } else {
+        setSaveError('Не удалось удалить из списка.')
+      }
+    } catch (err: any) {
+      setSaveError(err?.message || 'Ошибка удаления')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   const totalChapters = Number(manga?.chapters) || 0
   const totalVolumes = Number(manga?.volumes) || 0
 
@@ -188,7 +214,16 @@ export function MangaModal({ mangaId, onClose, onOpenAnime }: MangaModalProps) {
           >
             <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap' }}>
               {/* Left Column Skeleton */}
-              <div style={{ width: 'min(240px, 100%)', margin: '0 auto', flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div
+                style={{
+                  width: 'min(240px, 100%)',
+                  margin: '0 auto',
+                  flexShrink: 0,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 14,
+                }}
+              >
                 <div
                   className="mx-skeleton"
                   style={{
@@ -208,7 +243,15 @@ export function MangaModal({ mangaId, onClose, onOpenAnime }: MangaModalProps) {
               </div>
 
               {/* Right Column Skeleton */}
-              <div style={{ flex: 1, minWidth: 'min(300px, 100%)', display: 'flex', flexDirection: 'column', gap: 18 }}>
+              <div
+                style={{
+                  flex: 1,
+                  minWidth: 'min(300px, 100%)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 18,
+                }}
+              >
                 <div>
                   <div
                     className="mx-skeleton"
@@ -276,7 +319,13 @@ export function MangaModal({ mangaId, onClose, onOpenAnime }: MangaModalProps) {
           >
             <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap' }}>
               {/* Poster + facts */}
-              <div style={{ width: 'min(240px, 100%)', margin: '0 auto', flexShrink: 0 }}>
+              <div
+                style={{
+                  width: 'min(240px, 100%)',
+                  margin: '0 auto',
+                  flexShrink: 0,
+                }}
+              >
                 <div
                   style={{
                     borderRadius: 12,
@@ -648,6 +697,29 @@ export function MangaModal({ mangaId, onClose, onOpenAnime }: MangaModalProps) {
                         }
                       />
                       {saving ? 'Сохранение...' : 'Сохранить'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDelete}
+                      disabled={saving}
+                      aria-label="Удалить мангу из списка"
+                      title="Удалить из списка"
+                      style={{
+                        padding: '8px 12px',
+                        borderRadius: 8,
+                        border: '1px solid rgba(239, 68, 68, 0.35)',
+                        background: 'rgba(239, 68, 68, 0.12)',
+                        color: '#f87171',
+                        fontWeight: 600,
+                        fontSize: 12.5,
+                        cursor: saving ? 'default' : 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 6,
+                      }}
+                    >
+                      <i className="ti ti-trash" />
+                      Удалить
                     </button>
                     {saved && (
                       <span

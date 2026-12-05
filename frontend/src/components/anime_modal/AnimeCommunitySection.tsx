@@ -6,7 +6,9 @@ interface AnimeCommunitySectionProps {
   community: AnimeCommunityData | null
 }
 
-export function AnimeCommunitySection({ community }: AnimeCommunitySectionProps) {
+export function AnimeCommunitySection({
+  community,
+}: AnimeCommunitySectionProps) {
   return (
     <>
       {/* ── Friends / Community Watchers Status ── */}
@@ -40,10 +42,9 @@ export function AnimeCommunitySection({ community }: AnimeCommunitySectionProps)
             </div>
           )}
 
-          {(
-            community?.is_authorized && community.friends.length > 0
-              ? community.friends
-              : (community?.community_watchers || [])
+          {(community?.is_authorized && community.friends.length > 0
+            ? community.friends
+            : community?.community_watchers || []
           ).map((fr) => (
             <a
               key={fr.id}
@@ -78,14 +79,21 @@ export function AnimeCommunitySection({ community }: AnimeCommunitySectionProps)
                 }}
               >
                 <img
-                  src={fr.avatar || 'https://shikimori.io/assets/globals/missing_avatar.jpg'}
+                  src={
+                    fr.avatar ||
+                    'https://shikimori.io/assets/globals/missing_avatar.jpg'
+                  }
                   alt={fr.name}
                   loading="lazy"
                   decoding="async"
                   onError={(e) => {
                     const target = e.currentTarget as HTMLImageElement
-                    if (target.src !== 'https://shikimori.io/assets/globals/missing_avatar.jpg') {
-                      target.src = 'https://shikimori.io/assets/globals/missing_avatar.jpg'
+                    if (
+                      target.src !==
+                      'https://shikimori.io/assets/globals/missing_avatar.jpg'
+                    ) {
+                      target.src =
+                        'https://shikimori.io/assets/globals/missing_avatar.jpg'
                     }
                   }}
                   style={{
@@ -188,26 +196,36 @@ export function AnimeCommunitySection({ community }: AnimeCommunitySectionProps)
                   display: 'block',
                 }}
                 onMouseEnter={(e) => {
-                  e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.25)'
+                  e.currentTarget.style.borderColor =
+                    'rgba(255, 255, 255, 0.25)'
                   e.currentTarget.style.transform = 'scale(1.08)'
-                  e.currentTarget.style.boxShadow = '0 4px 12px rgba(0, 0, 0, 0.4)'
+                  e.currentTarget.style.boxShadow =
+                    '0 4px 12px rgba(0, 0, 0, 0.4)'
                 }}
                 onMouseLeave={(e) => {
-                  e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.08)'
+                  e.currentTarget.style.borderColor =
+                    'rgba(255, 255, 255, 0.08)'
                   e.currentTarget.style.transform = 'scale(1)'
                   e.currentTarget.style.boxShadow = 'none'
                 }}
                 title={`${u.name} (${u.status})`}
               >
                 <img
-                  src={u.avatar || 'https://shikimori.io/assets/globals/missing_avatar.jpg'}
+                  src={
+                    u.avatar ||
+                    'https://shikimori.io/assets/globals/missing_avatar.jpg'
+                  }
                   alt={u.name}
                   loading="lazy"
                   decoding="async"
                   onError={(e) => {
                     const target = e.currentTarget as HTMLImageElement
-                    if (target.src !== 'https://shikimori.io/assets/globals/missing_avatar.jpg') {
-                      target.src = 'https://shikimori.io/assets/globals/missing_avatar.jpg'
+                    if (
+                      target.src !==
+                      'https://shikimori.io/assets/globals/missing_avatar.jpg'
+                    ) {
+                      target.src =
+                        'https://shikimori.io/assets/globals/missing_avatar.jpg'
                     }
                   }}
                   style={{

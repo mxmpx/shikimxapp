@@ -194,7 +194,20 @@ def _fetch_explore_feed_raw():
 
 def _refresh_explore_feed_sync():
     feed = _fetch_explore_feed_raw()
-    _save_explore_to_db_and_mem(feed)
+    has_data = bool(
+        feed.get("on_screens")
+        or feed.get("anime_updates")
+        or feed.get("latest")
+        or feed.get("content")
+        or feed.get("hot")
+    )
+    if has_data:
+        _save_explore_to_db_and_mem(feed)
+        return feed
+    db_data, _ = _get_cached_explore_from_db()
+    if db_data:
+        logger.warning("Explore refresh returned empty feed; serving stale cache without overwriting")
+        return db_data
     return feed
 
 

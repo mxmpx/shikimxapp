@@ -17,11 +17,31 @@ const DAY_NAMES = [
   'Воскресенье',
 ]
 
-/** Backend returns a flat list of airing entries — group them by weekday. */
+function resolveLocalSchedule(entry: CalendarEntry): CalendarEntry {
+  if (!entry.next_episode_at) return entry
+  const parsed = new Date(entry.next_episode_at)
+  if (Number.isNaN(parsed.getTime())) return entry
+  // JS getDay(): 0=Sun..6=Sat -> Python weekday(): 0=Mon..6=Sun
+  const day_of_week = (parsed.getDay() + 6) % 7
+  const hh = String(parsed.getHours()).padStart(2, '0')
+  const mm = String(parsed.getMinutes()).padStart(2, '0')
+  const dd = String(parsed.getDate()).padStart(2, '0')
+  const mo = String(parsed.getMonth() + 1).padStart(2, '0')
+  return {
+    ...entry,
+    day_of_week,
+    day_name: DAY_NAMES[day_of_week] || entry.day_name,
+    time_str: `${hh}:${mm}`,
+    date_str: `${dd}.${mo}`,
+  }
+}
+
+/** Backend returns a flat list of airing entries — group them by local weekday. */
 function groupByDay(entries: CalendarEntry[]): CalendarDay[] {
   const buckets = new Map<number, CalendarEntry[]>()
 
-  entries.forEach((entry) => {
+  entries.forEach((rawEntry) => {
+    const entry = resolveLocalSchedule(rawEntry)
     const day = typeof entry.day_of_week === 'number' ? entry.day_of_week : 7
     const list = buckets.get(day)
     if (list) {

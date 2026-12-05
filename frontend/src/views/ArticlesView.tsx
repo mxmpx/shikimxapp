@@ -6,6 +6,7 @@ export function ArticlesView() {
   const [articles, setArticles] = useState<ArticleItem[]>([])
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [page, setPage] = useState(1)
   const [hasMore, setHasMore] = useState(true)
 
@@ -14,6 +15,7 @@ export function ArticlesView() {
       setLoadingMore(true)
     } else {
       setLoading(true)
+      setError(null)
     }
 
     try {
@@ -27,7 +29,13 @@ export function ArticlesView() {
       } else {
         setArticles(data)
       }
-      setHasMore(data.length >= 15)
+      setHasMore(data.length === 30)
+    } catch (err: any) {
+      if (!append) {
+        setArticles([])
+        setError(err?.message || 'Не удалось загрузить статьи')
+      }
+      setHasMore(false)
     } finally {
       if (append) {
         setLoadingMore(false)
@@ -108,6 +116,32 @@ export function ArticlesView() {
           />{' '}
           Загрузка статей...
         </div>
+      ) : error ? (
+        <div
+          style={{
+            textAlign: 'center',
+            padding: '60px 0',
+            color: 'var(--text-dim)',
+          }}
+        >
+          <div style={{ color: '#f87171', marginBottom: 12, fontSize: 14 }}>
+            {error}
+          </div>
+          <button
+            onClick={() => loadArticles(1, false)}
+            style={{
+              padding: '8px 16px',
+              borderRadius: 8,
+              border: '1px solid var(--border-subtle)',
+              background: 'var(--sub-bg)',
+              color: 'var(--text-primary)',
+              cursor: 'pointer',
+              fontSize: 13,
+            }}
+          >
+            Повторить попытку
+          </button>
+        </div>
       ) : articles.length === 0 ? (
         <div
           style={{
@@ -132,7 +166,8 @@ export function ArticlesView() {
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(min(280px, 100%), 1fr))',
+              gridTemplateColumns:
+                'repeat(auto-fill, minmax(min(280px, 100%), 1fr))',
               gap: 18,
             }}
           >
@@ -141,12 +176,9 @@ export function ArticlesView() {
               return (
                 <a
                   key={art.id}
-                  href={
-                    (art.url || `https://shikimori.io/articles/${art.id}`).replace(
-                      'shikimori.one',
-                      'shikimori.io'
-                    )
-                  }
+                  href={(
+                    art.url || `https://shikimori.io/articles/${art.id}`
+                  ).replace('shikimori.one', 'shikimori.io')}
                   target="_blank"
                   rel="noreferrer"
                   style={{
@@ -195,7 +227,8 @@ export function ArticlesView() {
                         loading="lazy"
                         decoding="async"
                         onError={(e) => {
-                          ;(e.currentTarget as HTMLElement).style.display = 'none'
+                          ;(e.currentTarget as HTMLElement).style.display =
+                            'none'
                         }}
                         style={{
                           position: 'absolute',

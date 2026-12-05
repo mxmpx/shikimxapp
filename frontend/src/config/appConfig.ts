@@ -1,6 +1,5 @@
-import { AppConfig, ThemePreset } from './appConfigTypes'
+import { AppConfig } from './appConfigTypes'
 import {
-  THEME_PRESETS,
   ANIME_GENRES,
   ANIME_TYPES,
   ANIME_STATUSES,
@@ -12,14 +11,14 @@ import {
   CALENDAR_DAYS,
 } from './catalogFiltersData'
 
-export type { AppConfig, ThemePreset }
+export type { AppConfig }
 
 export const appConfig: AppConfig = {
   // ── 1. Брендинг ──
   brand: {
     name: 'Shiki',
     suffix: 'MX',
-    version: '2.0.0',
+    version: '2.3.1',
     buildDate: 'Октябрь 2026',
     tagline: 'Современный клиент Shikimori с мультиплеером и mxstyle2 дизайном',
     logoIcon: 'ti-device-tv',
@@ -30,45 +29,13 @@ export const appConfig: AppConfig = {
     contentPaddingY: 24,
   },
 
-  // ── 2. Цветовая система и пресеты оформления ──
-  theme: {
-    defaultTheme: 'dark',
-    defaultPreset: 'amethyst',
-    allowThemeToggle: true,
-    presets: THEME_PRESETS,
-    darkTokens: {
-      bgMain: '#0c0d14',
-      bgSecondary: '#12131f',
-      cardBg: 'rgba(20, 22, 35, 0.72)',
-      textMain: '#ffffff',
-      textMuted: '#94a3b8',
-      borderColor: 'rgba(255, 255, 255, 0.08)',
-      glassBlur: 24,
-    },
-    lightTokens: {
-      bgMain: '#f8fafc',
-      bgSecondary: '#ffffff',
-      cardBg: 'rgba(255, 255, 255, 0.85)',
-      textMain: '#0f172a',
-      textMuted: '#64748b',
-      borderColor: 'rgba(0, 0, 0, 0.08)',
-      glassBlur: 20,
-    },
-  },
-
-  // ── 3. Кастомизация фона и навигационной панели ──
+  // ── 2. Кастомизация фона ──
   backgroundCustomization: {
     allowCustomBg: true,
     defaultBgMode: 'color',
     defaultBgColor: '#0a0a0f',
     defaultBgImageUrl:
       'https://images.unsplash.com/photo-1578632767115-351597cf2477?w=1920&q=80',
-    navbarViewModes: [
-      { id: 'full', label: 'Иконки и названия' },
-      { id: 'icons', label: 'Только иконки' },
-      { id: 'titles', label: 'Только текст' },
-    ],
-    defaultNavbarView: 'full',
   },
 
   // ── 4. Размеры, геометрия и дизайн-токены ──
@@ -141,7 +108,8 @@ export const appConfig: AppConfig = {
   typography: {
     fontFamily:
       "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
-    monoFontFamily: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace",
+    monoFontFamily:
+      "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace",
     titleHero: 32,
     titleLarge: 24,
     titleMedium: 18,
@@ -339,19 +307,54 @@ export const appConfig: AppConfig = {
     stepIncrement: 1,
     allowQuickScore: true,
     animeStatuses: [
-      { id: 'watching', label: 'Смотрю', color: '#a855f7', icon: 'ti-player-play' },
+      {
+        id: 'watching',
+        label: 'Смотрю',
+        color: '#a855f7',
+        icon: 'ti-player-play',
+      },
       { id: 'planned', label: 'В планах', color: '#38bdf8', icon: 'ti-clock' },
-      { id: 'rewatching', label: 'Пересматриваю', color: '#ec4899', icon: 'ti-repeat' },
-      { id: 'completed', label: 'Просмотрено', color: '#22c55e', icon: 'ti-check' },
-      { id: 'on_hold', label: 'Отложено', color: '#f59e0b', icon: 'ti-player-pause' },
+      {
+        id: 'rewatching',
+        label: 'Пересматриваю',
+        color: '#ec4899',
+        icon: 'ti-repeat',
+      },
+      {
+        id: 'completed',
+        label: 'Просмотрено',
+        color: '#22c55e',
+        icon: 'ti-check',
+      },
+      {
+        id: 'on_hold',
+        label: 'Отложено',
+        color: '#f59e0b',
+        icon: 'ti-player-pause',
+      },
       { id: 'dropped', label: 'Брошено', color: '#ef4444', icon: 'ti-trash' },
     ],
     mangaStatuses: [
       { id: 'watching', label: 'Читаю', color: '#38bdf8', icon: 'ti-book-2' },
       { id: 'planned', label: 'В планах', color: '#a78bfa', icon: 'ti-clock' },
-      { id: 'rereading', label: 'Перечитываю', color: '#ec4899', icon: 'ti-repeat' },
-      { id: 'completed', label: 'Прочитано', color: '#4ade80', icon: 'ti-check' },
-      { id: 'on_hold', label: 'Отложено', color: '#fbbf24', icon: 'ti-player-pause' },
+      {
+        id: 'rereading',
+        label: 'Перечитываю',
+        color: '#ec4899',
+        icon: 'ti-repeat',
+      },
+      {
+        id: 'completed',
+        label: 'Прочитано',
+        color: '#4ade80',
+        icon: 'ti-check',
+      },
+      {
+        id: 'on_hold',
+        label: 'Отложено',
+        color: '#fbbf24',
+        icon: 'ti-player-pause',
+      },
       { id: 'dropped', label: 'Брошено', color: '#f87171', icon: 'ti-trash' },
     ],
     emptyMessages: {
@@ -527,7 +530,6 @@ export const appConfig: AppConfig = {
   // ── 28. Модальное окно настроек ──
   settingsModal: {
     title: 'Настройки Shiki MX',
-    showThemeSection: true,
     showPlayerSection: true,
     showInterfaceSection: true,
     showSystemSection: true,
@@ -540,7 +542,7 @@ export const appConfig: AppConfig = {
   // ── 29. О приложении ──
   aboutModal: {
     appName: 'Shiki MX App',
-    version: '2.0.0',
+    version: '2.3.1',
     releaseDate: 'Октябрь 2026',
     tagline: 'Современный клиент Shikimori с мультиплеером и mxstyle2 дизайном',
     developer: 'MX Developer',
@@ -556,9 +558,9 @@ export const appConfig: AppConfig = {
       'Топ 100, Форум, Клубы, Коллекции, Рецензии и Статьи сообщества',
     ],
     techStack: [
-      'Python 3.12',
+      'Python 3.13',
       'Flask',
-      'React 18',
+      'React 19',
       'TypeScript',
       'Vite',
       'mxstyle2 CSS',
@@ -713,7 +715,8 @@ export const appConfig: AppConfig = {
     localApiBase: '/api',
     requestTimeoutMs: 12000,
     retryCount: 2,
-    defaultPosterPlaceholder: '/static/img/no-poster.png',
+    defaultPosterPlaceholder:
+      'https://shikimori.io/assets/globals/missing_original.jpg',
     defaultAvatarPlaceholder:
       'https://shikimori.io/assets/globals/missing_avatar.png',
   },

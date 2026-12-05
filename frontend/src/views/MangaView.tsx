@@ -9,17 +9,43 @@ interface MangaViewProps {
 export function MangaView({ onOpenManga }: MangaViewProps) {
   const [items, setItems] = useState<MangaItem[]>([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState('')
   const [order, setOrder] = useState('ranked')
   const [searchQuery, setSearchQuery] = useState('')
+  const [debouncedQuery, setDebouncedQuery] = useState('')
   const [page, setPage] = useState(1)
+  const [reloadTick, setReloadTick] = useState(0)
 
   useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedQuery(searchQuery.trim())
+      setPage(1)
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [searchQuery])
+
+  useEffect(() => {
+    let cancelled = false
     setLoading(true)
-    fetchMangaCatalog(page, status, order, searchQuery)
-      .then((data) => setItems(data))
-      .finally(() => setLoading(false))
-  }, [page, status, order, searchQuery])
+    setError(null)
+    fetchMangaCatalog(page, status, order, debouncedQuery)
+      .then((data) => {
+        if (!cancelled) setItems(data)
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setItems([])
+          setError(err?.message || 'Не удалось загрузить каталог манги')
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [page, status, order, debouncedQuery, reloadTick])
 
   return (
     <div className="page-container">
@@ -113,7 +139,10 @@ export function MangaView({ onOpenManga }: MangaViewProps) {
 
           <select
             value={status}
-            onChange={(e) => setStatus(e.target.value)}
+            onChange={(e) => {
+              setStatus(e.target.value)
+              setPage(1)
+            }}
             aria-label="Фильтр по статусу манги"
             style={{
               padding: '6px 12px',
@@ -133,7 +162,10 @@ export function MangaView({ onOpenManga }: MangaViewProps) {
 
           <select
             value={order}
-            onChange={(e) => setOrder(e.target.value)}
+            onChange={(e) => {
+              setOrder(e.target.value)
+              setPage(1)
+            }}
             aria-label="Сортировка манги"
             style={{
               padding: '6px 12px',
@@ -169,6 +201,32 @@ export function MangaView({ onOpenManga }: MangaViewProps) {
             style={{ fontSize: 24, marginRight: 12, color: 'var(--accent)' }}
           />
           <span>Загрузка каталога манги...</span>
+        </div>
+      ) : error ? (
+        <div
+          style={{
+            textAlign: 'center',
+            padding: '60px 0',
+            color: 'var(--text-dim)',
+          }}
+        >
+          <div style={{ color: '#f87171', marginBottom: 12, fontSize: 14 }}>
+            {error}
+          </div>
+          <button
+            onClick={() => setReloadTick((t) => t + 1)}
+            style={{
+              padding: '8px 16px',
+              borderRadius: 8,
+              border: '1px solid var(--border-subtle)',
+              background: 'var(--sub-bg)',
+              color: 'var(--text-primary)',
+              cursor: 'pointer',
+              fontSize: 13,
+            }}
+          >
+            Повторить попытку
+          </button>
         </div>
       ) : items.length === 0 ? (
         <div
@@ -329,6 +387,62 @@ export function MangaView({ onOpenManga }: MangaViewProps) {
           ))}
         </div>
       )}
+
+      {/* Pagination Controls */}
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          gap: 12,
+          marginTop: 36,
+        }}
+      >
+        <button
+          disabled={page <= 1}
+          onClick={() => setPage((p) => Math.max(1, p - 1))}
+          style={{
+            padding: '8px 16px',
+            borderRadius: 8,
+            border: '1px solid var(--border-subtle)',
+            background: 'var(--sub-bg)',
+            color: page <= 1 ? 'var(--text-dim)' : 'var(--text-primary)',
+            cursor: page <= 1 ? 'not-allowed' : 'pointer',
+            fontSize: 13,
+            fontWeight: 500,
+          }}
+        >
+          ← Назад
+        </button>
+        <span
+          style={{
+            fontSize: 13,
+            color: 'var(--text-muted)',
+            fontWeight: 500,
+            fontFamily: 'ui-monospace, SFMono-Regular, monospace',
+            fontVariantNumeric: 'tabular-nums',
+          }}
+        >
+          Страница {page}
+        </span>
+        <button
+          disabled={items.length < 24}
+          onClick={() => setPage((p) => p + 1)}
+          style={{
+            padding: '8px 16px',
+            borderRadius: 8,
+            border: '1px solid var(--border-subtle)',
+            background: 'var(--sub-bg)',
+            color:
+              items.length < 24 ? 'var(--text-dim)' : 'var(--text-primary)',
+            cursor: items.length < 24 ? 'not-allowed' : 'pointer',
+            fontSize: 13,
+            fontWeight: 500,
+          }}
+        >
+          Вперед →
+        </button>
+      </div>
     </div>
   )
 }

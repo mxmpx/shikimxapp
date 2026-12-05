@@ -98,7 +98,10 @@ export function AnimeScreenshotsGallery({
             className="screenshot-thumb reveal-pop"
           >
             <img
-              src={url.replace('/system/screenshots/original/', '/system/screenshots/x332/')}
+              src={url.replace(
+                '/system/screenshots/original/',
+                '/system/screenshots/x332/'
+              )}
               alt={`Кадр ${idx + 1}`}
               loading="lazy"
               decoding="async"

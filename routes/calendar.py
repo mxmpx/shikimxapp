@@ -1,5 +1,5 @@
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from flask import Blueprint, jsonify
 from utils import (
     SHIKIMORI_BASE, APP_NAME, fetch_cached_api, fix_image_url,
@@ -47,6 +47,11 @@ def _fetch_calendar_raw():
         if next_ep_at:
             try:
                 dt = datetime.fromisoformat(next_ep_at.replace("Z", "+00:00"))
+                if dt.tzinfo is None:
+                    dt = dt.replace(tzinfo=timezone.utc)
+                else:
+                    dt = dt.astimezone(timezone.utc)
+                next_ep_at = dt.isoformat()
                 day_of_week = dt.weekday()
                 time_str = dt.strftime("%H:%M")
                 date_str = dt.strftime("%d.%m")

@@ -1,12 +1,13 @@
 {
   "name": "shikimx-frontend",
   "private": true,
-  "version": "2.0.0",
+  "version": "2.3.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "lint": "npm run typecheck && npm run lint:css",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write \"src/**/*.{ts,tsx,css,json}\"",
     "format:check": "prettier --check \"src/**/*.{ts,tsx,css,json}\"",
@@ -15,7 +16,6 @@
     "tailwind:build": "tailwindcss -i src/index.css -o dist/output.css"
   },
   "dependencies": {
-    "agentation": "^3.1.2",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
@@ -26,6 +26,7 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^6.0.0",
+    "agentation": "^3.1.2",
     "agentation-mcp": "^1.3.2",
     "prettier": "^3.10.1",
     "prettier-plugin-tailwindcss": "^0.8.1",

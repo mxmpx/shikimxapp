@@ -1,9 +1,16 @@
-import React, { useState, useEffect, Suspense, lazy } from 'react'
+import React, { useState, useEffect, useRef, Suspense, lazy } from 'react'
 import { AppHeader, TabKey } from './components/AppHeader'
 import { BottomNav } from './components/navigation/BottomNav'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { UserProfile } from './types/anime'
-import { fetchUserProfile } from './api/client'
+import { fetchSettings, fetchUserProfileWithStatus } from './api/client'
+import {
+  applyBackgroundSettings,
+  loadLocalBackgroundSettings,
+  persistLocalBackgroundSettings,
+  sanitizeBgColor,
+  sanitizeBgImage,
+} from './utils/backgroundTheme'
 
 // Code splitting: Lazy load views and heavy modals for minimal initial bundle
 const ExploreView = lazy(() =>
@@ -28,7 +35,9 @@ const ClubsView = lazy(() =>
   import('./views/ClubsView').then((m) => ({ default: m.ClubsView }))
 )
 const CollectionsView = lazy(() =>
-  import('./views/CollectionsView').then((m) => ({ default: m.CollectionsView }))
+  import('./views/CollectionsView').then((m) => ({
+    default: m.CollectionsView,
+  }))
 )
 const CritiquesView = lazy(() =>
   import('./views/CritiquesView').then((m) => ({ default: m.CritiquesView }))
@@ -70,7 +79,9 @@ const StatsModal = lazy(() =>
   import('./components/StatsModal').then((m) => ({ default: m.StatsModal }))
 )
 const SettingsModal = lazy(() =>
-  import('./components/SettingsModal').then((m) => ({ default: m.SettingsModal }))
+  import('./components/SettingsModal').then((m) => ({
+    default: m.SettingsModal,
+  }))
 )
 const AboutModal = lazy(() =>
   import('./components/AboutModal').then((m) => ({ default: m.AboutModal }))
@@ -110,28 +121,75 @@ function ViewSkeleton() {
   )
 }
 
-export default function App() {
-  const [theme, setTheme] = useState<string>(
-    () => localStorage.getItem('shikimx_theme') || 'dark'
-  )
-  const [activeTab, setActiveTab] = useState<TabKey>(() => {
-    if (typeof window !== 'undefined') {
-      const rawHash = window.location.hash.replace('#', '')
-      if (rawHash) return rawHash as TabKey
+const VALID_TABS = new Set<TabKey>([
+  'profile',
+  'catalog-anime',
+  'top100',
+  'catalog-manga',
+  'catalog-ranobe',
+  'forum',
+  'clubs',
+  'collections',
+  'critiques',
+  'articles',
+  'users',
+  'recommendations',
+  'calendar',
+  'rates',
+  'favourites',
+  'friends',
+  'history',
+])
+
+const PATH_TO_TAB: Record<string, TabKey> = {
+  '/': 'profile',
+  '/explore': 'profile',
+  '/catalog': 'catalog-anime',
+  '/top100': 'top100',
+  '/manga': 'catalog-manga',
+  '/ranobe': 'catalog-ranobe',
+  '/forum': 'forum',
+  '/clubs': 'clubs',
+  '/collections': 'collections',
+  '/critiques': 'critiques',
+  '/articles': 'articles',
+  '/users': 'users',
+  '/recommendations': 'recommendations',
+  '/calendar': 'calendar',
+  '/rates': 'rates',
+  '/favourites': 'favourites',
+  '/friends': 'friends',
+  '/history': 'history',
+}
+
+function resolveTabFromLocation(): TabKey {
+  if (typeof window === 'undefined') return 'profile'
+  const rawHash = window.location.hash.replace('#', '')
+  if (rawHash) {
+    if (VALID_TABS.has(rawHash as TabKey)) {
+      return rawHash as TabKey
     }
-    return 'profile'
-  })
+    window.history.replaceState(null, '', window.location.pathname || '/')
+  }
+  const pathTab = PATH_TO_TAB[window.location.pathname]
+  return pathTab || 'profile'
+}
+
+export default function App() {
+  const [activeTab, setActiveTab] = useState<TabKey>(resolveTabFromLocation)
   const [ratesTargetType, setRatesTargetType] = useState<'Anime' | 'Manga'>(
     'Anime'
   )
+  const [forumCategory, setForumCategory] = useState<string>('all')
 
   // Direct deep link modal check
-  const [isInitialDirectModalOpen, setIsInitialDirectModalOpen] = useState<boolean>(() => {
-    if (typeof window !== 'undefined') {
-      return Boolean(window.location.pathname.match(/\/(animes|mangas)\/\d+/))
-    }
-    return false
-  })
+  const [isInitialDirectModalOpen, setIsInitialDirectModalOpen] =
+    useState<boolean>(() => {
+      if (typeof window !== 'undefined') {
+        return Boolean(window.location.pathname.match(/\/(animes|mangas)\/\d+/))
+      }
+      return false
+    })
 
   // Modals state initialized synchronously from current URL
   const [modalAnimeId, setModalAnimeId] = useState<number | null>(() => {
@@ -153,21 +211,53 @@ export default function App() {
   const [showAboutModal, setShowAboutModal] = useState(false)
 
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null)
+  const [profileLoading, setProfileLoading] = useState(true)
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme)
-    let meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]')
+    document.documentElement.setAttribute('data-theme', 'dark')
+    let meta = document.querySelector<HTMLMetaElement>(
+      'meta[name="color-scheme"]'
+    )
     if (!meta) {
       meta = document.createElement('meta')
       meta.name = 'color-scheme'
       document.head.appendChild(meta)
     }
-    meta.content = theme === 'dark' ? 'dark' : theme === 'light' ? 'light' : 'dark light'
-    localStorage.setItem('shikimx_theme', theme)
-  }, [theme])
+    meta.content = 'dark'
+
+    // Apply persisted background immediately on mount, then sync from backend
+    const localBg = loadLocalBackgroundSettings()
+    applyBackgroundSettings(localBg)
+    fetchSettings()
+      .then((s) => {
+        const bg = s?.background
+        if (!bg || typeof bg !== 'object') return
+        const mode = bg.mode === 'image' ? 'image' : 'color'
+        const color = sanitizeBgColor(bg.color)
+        const image = sanitizeBgImage(bg.image)
+        if (color || image || mode === 'image') {
+          const next = { mode, color, image } as const
+          applyBackgroundSettings(next)
+          persistLocalBackgroundSettings(next)
+        }
+      })
+      .catch(() => {})
+  }, [])
+
+  const preModalUrlRef = useRef<string | null>(null)
+  const modalPushedHistoryRef = useRef<boolean>(false)
 
   useEffect(() => {
-    fetchUserProfile().then(setUserProfile)
+    fetchUserProfileWithStatus()
+      .then((res) => {
+        if (res.status === 'authenticated') {
+          setUserProfile(res.profile)
+        } else if (res.status === 'unauthorized') {
+          setUserProfile(null)
+        }
+        // On transient network/upstream error, keep the last known profile state
+      })
+      .finally(() => setProfileLoading(false))
   }, [])
 
   // Listen to browser URL for deep linking
@@ -175,7 +265,6 @@ export default function App() {
     const syncFromLocation = () => {
       const animeMatch = window.location.pathname.match(/\/animes\/(\d+)/)
       const mangaMatch = window.location.pathname.match(/\/mangas\/(\d+)/)
-      const rawHash = window.location.hash.replace('#', '')
 
       if (animeMatch && animeMatch[1]) {
         setModalMangaId(null)
@@ -184,13 +273,15 @@ export default function App() {
         setModalAnimeId(null)
         setModalMangaId(Number(mangaMatch[1]))
       } else {
+        modalPushedHistoryRef.current = false
+        preModalUrlRef.current = null
         setIsInitialDirectModalOpen(false)
         setModalAnimeId(null)
         setModalMangaId(null)
       }
 
-      if (rawHash) {
-        setActiveTab(rawHash as TabKey)
+      if (!animeMatch && !mangaMatch) {
+        setActiveTab(resolveTabFromLocation())
       }
     }
 
@@ -200,33 +291,81 @@ export default function App() {
   }, [])
 
   const handleOpenAnime = (id: number) => {
+    if (!modalPushedHistoryRef.current && window.location.pathname === '/') {
+      preModalUrlRef.current =
+        window.location.pathname + window.location.search + window.location.hash
+    }
     setModalMangaId(null)
     setModalAnimeId(id)
-    window.history.pushState({ modal: 'anime', id }, '', `/animes/${id}`)
+    if (!modalPushedHistoryRef.current) {
+      modalPushedHistoryRef.current = true
+      window.history.pushState(
+        { modal: 'anime', id, tab: activeTab },
+        '',
+        `/animes/${id}`
+      )
+    } else {
+      window.history.replaceState(
+        { modal: 'anime', id, tab: activeTab },
+        '',
+        `/animes/${id}`
+      )
+    }
+  }
+
+  const closeModalAndRestoreUrl = () => {
+    const wasDirect = isInitialDirectModalOpen
+    setIsInitialDirectModalOpen(false)
+    setModalAnimeId(null)
+    setModalMangaId(null)
+    if (
+      !wasDirect &&
+      modalPushedHistoryRef.current &&
+      window.history.state?.modal
+    ) {
+      modalPushedHistoryRef.current = false
+      window.history.back()
+      return
+    }
+    modalPushedHistoryRef.current = false
+    if (window.location.pathname !== '/') {
+      const fallbackUrl =
+        preModalUrlRef.current ||
+        (activeTab === 'profile' ? '/' : `/#${activeTab}`)
+      preModalUrlRef.current = null
+      window.history.replaceState(null, '', fallbackUrl)
+    }
   }
 
   const handleCloseAnime = () => {
-    setIsInitialDirectModalOpen(false)
-    setModalAnimeId(null)
-    if (window.location.pathname !== '/') {
-      const targetUrl = activeTab === 'profile' ? '/' : `/#${activeTab}`
-      window.history.pushState(null, '', targetUrl)
-    }
+    closeModalAndRestoreUrl()
   }
 
   const handleOpenManga = (id: number) => {
+    if (!modalPushedHistoryRef.current && window.location.pathname === '/') {
+      preModalUrlRef.current =
+        window.location.pathname + window.location.search + window.location.hash
+    }
     setModalAnimeId(null)
     setModalMangaId(id)
-    window.history.pushState({ modal: 'manga', id }, '', `/mangas/${id}`)
+    if (!modalPushedHistoryRef.current) {
+      modalPushedHistoryRef.current = true
+      window.history.pushState(
+        { modal: 'manga', id, tab: activeTab },
+        '',
+        `/mangas/${id}`
+      )
+    } else {
+      window.history.replaceState(
+        { modal: 'manga', id, tab: activeTab },
+        '',
+        `/mangas/${id}`
+      )
+    }
   }
 
   const handleCloseManga = () => {
-    setIsInitialDirectModalOpen(false)
-    setModalMangaId(null)
-    if (window.location.pathname !== '/') {
-      const targetUrl = activeTab === 'profile' ? '/' : `/#${activeTab}`
-      window.history.pushState(null, '', targetUrl)
-    }
+    closeModalAndRestoreUrl()
   }
 
   const isAnyModalOpen =
@@ -251,30 +390,41 @@ export default function App() {
   }, [isAnyModalOpen])
 
   const handleTabChange = (tab: TabKey) => {
+    const validTab = VALID_TABS.has(tab) ? tab : 'profile'
     setIsInitialDirectModalOpen(false)
-    if (modalAnimeId !== null) handleCloseAnime()
-    if (modalMangaId !== null) handleCloseManga()
-    setActiveTab(tab)
-    const currentHash = window.location.hash.replace('#', '')
-    if (currentHash !== tab) {
-      window.history.pushState(
-        { tab },
-        '',
-        tab === 'profile' ? '/' : `/#${tab}`
-      )
+    setModalAnimeId(null)
+    setModalMangaId(null)
+    setActiveTab(validTab)
+    const targetUrl = validTab === 'profile' ? '/' : `/#${validTab}`
+    if (`${window.location.pathname}${window.location.hash}` !== targetUrl) {
+      window.history.pushState({ tab: validTab }, '', targetUrl)
     }
   }
 
   const handleOpenRatesWithType = (type: 'Anime' | 'Manga') => {
     setIsInitialDirectModalOpen(false)
-    if (modalAnimeId !== null) handleCloseAnime()
-    if (modalMangaId !== null) handleCloseManga()
+    setModalAnimeId(null)
+    setModalMangaId(null)
     setRatesTargetType(type)
     setActiveTab('rates')
-    window.history.pushState({ tab: 'rates' }, '', '/#rates')
+    if (`${window.location.pathname}${window.location.hash}` !== '/#rates') {
+      window.history.pushState({ tab: 'rates' }, '', '/#rates')
+    }
   }
 
-  // Global scroll reveal observer across all views
+  const handleNavigateFromExplore = (tab: string) => {
+    if (tab === 'forum:news') {
+      setForumCategory('news')
+      handleTabChange('forum')
+      return
+    }
+    if (tab === 'forum') {
+      setForumCategory('all')
+    }
+    handleTabChange(tab as TabKey)
+  }
+
+  // Global scroll reveal observer across all views (rAF-throttled & scoped to main)
   useEffect(() => {
     const observer = new IntersectionObserver(
       (entries) => {
@@ -291,8 +441,9 @@ export default function App() {
       }
     )
 
+    const rootEl = document.querySelector('main') || document.body
     const observeAll = () => {
-      const targets = document.querySelectorAll(
+      const targets = rootEl.querySelectorAll(
         '.reveal-on-scroll:not(.is-revealed), .reveal-item:not(.is-revealed), .reveal-pop:not(.is-revealed), .reveal-slide-left:not(.is-revealed), .reveal-slide-right:not(.is-revealed), .reveal-bar:not(.is-revealed)'
       )
       targets.forEach((el) => observer.observe(el))
@@ -300,13 +451,19 @@ export default function App() {
 
     observeAll()
 
+    let rafId: number | null = null
     const mutationObserver = new MutationObserver(() => {
-      observeAll()
+      if (rafId !== null) return
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null
+        observeAll()
+      })
     })
 
-    mutationObserver.observe(document.body, { childList: true, subtree: true })
+    mutationObserver.observe(rootEl, { childList: true, subtree: true })
 
     return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId)
       observer.disconnect()
       mutationObserver.disconnect()
     }
@@ -326,10 +483,9 @@ export default function App() {
       <AppHeader
         activeTab={activeTab}
         setActiveTab={handleTabChange}
-        theme={theme}
-        setTheme={setTheme}
         userProfile={userProfile}
         onOpenAnime={handleOpenAnime}
+        onOpenManga={handleOpenManga}
         onOpenStats={() => setShowStatsModal(true)}
         onOpenSettings={() => setShowSettingsModal(true)}
         onOpenAbout={() => setShowAboutModal(true)}
@@ -337,8 +493,13 @@ export default function App() {
       />
 
       {/* Main View Router for All Tabs with Suspense code splitting */}
-      <main className="main-content-wrapper" style={{ flex: 1, paddingTop: 'var(--header-height, 56px)' }}>
-        <h1 className="sr-only">Shiki MX — Каталог аниме, манги и расписание онгоингов</h1>
+      <main
+        className="main-content-wrapper"
+        style={{ flex: 1, paddingTop: 'var(--header-height, 56px)' }}
+      >
+        <h1 className="sr-only">
+          Shiki MX — Каталог аниме, манги и расписание онгоингов
+        </h1>
         {isInitialDirectModalOpen ? (
           <div style={{ minHeight: '80vh' }} />
         ) : (
@@ -349,7 +510,7 @@ export default function App() {
                 <ExploreView
                   onOpenAnime={handleOpenAnime}
                   userProfile={userProfile}
-                  onNavigateTab={(tab) => setActiveTab(tab as TabKey)}
+                  onNavigateTab={handleNavigateFromExplore}
                 />
               )}
 
@@ -371,7 +532,9 @@ export default function App() {
               )}
 
               {/* 3. СООБЩЕСТВО */}
-              {activeTab === 'forum' && <ForumView />}
+              {activeTab === 'forum' && (
+                <ForumView initialForum={forumCategory} />
+              )}
               {activeTab === 'clubs' && <ClubsView />}
               {activeTab === 'collections' && <CollectionsView />}
               {activeTab === 'critiques' && (
@@ -397,7 +560,8 @@ export default function App() {
                   onOpenAnime={handleOpenAnime}
                   onOpenManga={handleOpenManga}
                   initialTargetType={ratesTargetType}
-                  isGuest={!userProfile}
+                  isGuest={!profileLoading && !userProfile}
+                  profileLoading={profileLoading}
                 />
               )}
               {activeTab === 'favourites' && (
@@ -408,7 +572,10 @@ export default function App() {
               )}
               {activeTab === 'friends' && <FriendsView />}
               {activeTab === 'history' && (
-                <HistoryView onOpenAnime={handleOpenAnime} />
+                <HistoryView
+                  onOpenAnime={handleOpenAnime}
+                  onOpenManga={handleOpenManga}
+                />
               )}
             </Suspense>
           </ErrorBoundary>
@@ -446,8 +613,6 @@ export default function App() {
         {/* Settings Modal */}
         {showSettingsModal && (
           <SettingsModal
-            theme={theme}
-            setTheme={setTheme}
             onClose={() => setShowSettingsModal(false)}
             onOpenAbout={() => {
               setShowSettingsModal(false)

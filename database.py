@@ -14,7 +14,9 @@ except ImportError:
 
 logger = logging.getLogger("shikimxapp.database")
 
-DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "app.db")
+DB_PATH = os.getenv("DB_PATH") or os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "app.db"
+)
 
 
 class _ConnectionProxy:
@@ -43,6 +45,9 @@ class _ConnectionProxy:
 
 def _create_raw_connection() -> sqlite3.Connection:
     """Create a new raw database connection with row factory and high performance PRAGMAs."""
+    db_dir = os.path.dirname(os.path.abspath(DB_PATH))
+    if db_dir:
+        os.makedirs(db_dir, exist_ok=True)
     conn = sqlite3.connect(DB_PATH, timeout=20.0)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA synchronous = NORMAL;")
@@ -282,6 +287,21 @@ def get_or_create_user(shikimori_id=None, google_id=None, email=None, name=None,
             }
 
         return user
+    finally:
+        conn.close()
+
+
+def get_user_by_shikimori_id(shikimori_id) -> Optional[Dict[str, Any]]:
+    """Read-only lookup by Shikimori id (never creates a user)."""
+    if not shikimori_id:
+        return None
+    conn = get_connection()
+    try:
+        cur = conn.execute(
+            "SELECT * FROM users WHERE shikimori_id = ?", (shikimori_id,)
+        )
+        user = cur.fetchone()
+        return dict(user) if user else None
     finally:
         conn.close()
 

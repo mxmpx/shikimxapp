@@ -21,10 +21,16 @@ export function FavouritesView({
   }>({ animes: [], mangas: [], characters: [], people: [] })
   const [activeTab, setActiveTab] = useState<FavTab>('animes')
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [reloadTick, setReloadTick] = useState(0)
 
   useEffect(() => {
+    let cancelled = false
+    setLoading(true)
+    setError(null)
     fetchFavourites()
       .then((res) => {
+        if (cancelled) return
         setData({
           animes: res.animes || [],
           mangas: res.mangas || [],
@@ -32,8 +38,18 @@ export function FavouritesView({
           people: res.people || [],
         })
       })
-      .finally(() => setLoading(false))
-  }, [])
+      .catch((err) => {
+        if (!cancelled) {
+          setError(err?.message || 'Не удалось загрузить избранное')
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [reloadTick])
 
   const TABS: { id: FavTab; label: string; icon: string; count: number }[] = [
     {
@@ -189,6 +205,32 @@ export function FavouritesView({
           />{' '}
           Загрузка избранного...
         </div>
+      ) : error ? (
+        <div
+          style={{
+            textAlign: 'center',
+            padding: '60px 0',
+            color: 'var(--text-dim)',
+          }}
+        >
+          <div style={{ color: '#f87171', marginBottom: 12, fontSize: 14 }}>
+            {error}
+          </div>
+          <button
+            onClick={() => setReloadTick((t) => t + 1)}
+            style={{
+              padding: '8px 16px',
+              borderRadius: 8,
+              border: '1px solid var(--border-subtle)',
+              background: 'var(--sub-bg)',
+              color: 'var(--text-primary)',
+              cursor: 'pointer',
+              fontSize: 13,
+            }}
+          >
+            Повторить попытку
+          </button>
+        </div>
       ) : currentItems.length === 0 ? (
         <div
           style={{
@@ -240,7 +282,8 @@ export function FavouritesView({
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(min(160px, 100%), 1fr))',
+            gridTemplateColumns:
+              'repeat(auto-fill, minmax(min(160px, 100%), 1fr))',
             gap: 12,
           }}
         >

@@ -17,7 +17,8 @@ export function ProfileSummarySection({
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))',
+          gridTemplateColumns:
+            'repeat(auto-fit, minmax(min(280px, 100%), 1fr))',
           gap: 16,
         }}
       >
@@ -159,9 +160,7 @@ export function ProfileSummarySection({
               }}
               onClick={() => onNavigateTab && onNavigateTab('rates')}
             >
-              <span style={{ color: 'var(--text-muted)' }}>
-                Смотрю аниме:
-              </span>
+              <span style={{ color: 'var(--text-muted)' }}>Смотрю аниме:</span>
               <span style={{ fontWeight: 700, color: '#38bdf8' }}>
                 {userProfile.stats?.statuses?.anime?.find(
                   (s: any) => s.name === 'watching'

@@ -17,7 +17,8 @@ WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PORT=5000 \
-    FLASK_ENV=production
+    FLASK_ENV=production \
+    DB_PATH=/app/data/app.db
 
 # Install system dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \

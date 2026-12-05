@@ -124,7 +124,12 @@ export function MxSelect({
       className="mx2-dropdown"
       style={{
         flex: flex || '1 1 180px',
-        minWidth: minWidth !== undefined ? (typeof minWidth === 'number' ? `min(${minWidth}px, 100%)` : minWidth) : 'min(140px, 100%)',
+        minWidth:
+          minWidth !== undefined
+            ? typeof minWidth === 'number'
+              ? `min(${minWidth}px, 100%)`
+              : minWidth
+            : 'min(140px, 100%)',
         maxWidth: '100%',
         boxSizing: 'border-box',
         ...style,
@@ -145,7 +150,11 @@ export function MxSelect({
         aria-expanded={isOpen}
         aria-haspopup="listbox"
         aria-controls={isOpen ? `mx-select-list-${selectId}` : undefined}
-        aria-label={label ? `${label}: ${selectedOption ? selectedOption.label : placeholder}` : undefined}
+        aria-label={
+          label
+            ? `${label}: ${selectedOption ? selectedOption.label : placeholder}`
+            : undefined
+        }
         onClick={() => setIsOpen((prev) => !prev)}
         className={`mx2-dropdown-trigger ${isOpen ? 'open' : ''}`}
       >
@@ -191,7 +200,9 @@ export function MxSelect({
                 type="search"
                 id={`mx-select-search-${selectId}`}
                 name={`mx_select_search_${label ? label.toLowerCase().replace(/\s+/g, '_') : 'field'}`}
-                aria-label={searchPlaceholder || `Поиск ${label || 'элементов'}`}
+                aria-label={
+                  searchPlaceholder || `Поиск ${label || 'элементов'}`
+                }
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={searchPlaceholder}

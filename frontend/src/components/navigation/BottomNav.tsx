@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { TabKey } from '../header/NavigationTabs'
 import { MobileNavSheet } from './MobileNavSheet'
 
@@ -18,18 +18,40 @@ export function BottomNav({
   onOpenStats,
 }: BottomNavProps) {
   const [sheetOpen, setSheetOpen] = useState(false)
+  const lastCatalogTabRef = useRef<TabKey>('catalog-anime')
+
+  useEffect(() => {
+    if (
+      activeTab === 'catalog-anime' ||
+      activeTab === 'top100' ||
+      activeTab === 'catalog-manga' ||
+      activeTab === 'catalog-ranobe'
+    ) {
+      lastCatalogTabRef.current = activeTab
+    }
+  }, [activeTab])
 
   const isMain = activeTab === 'profile'
-  const isCatalog = activeTab === 'catalog-anime' || activeTab === 'top100' || activeTab === 'catalog-manga' || activeTab === 'catalog-ranobe'
-  const isRates = activeTab === 'rates' || activeTab === 'favourites' || activeTab === 'history'
-  const isCommunity = activeTab === 'forum' || activeTab === 'clubs' || activeTab === 'collections' || activeTab === 'critiques' || activeTab === 'articles' || activeTab === 'users'
+  const isCatalog =
+    activeTab === 'catalog-anime' ||
+    activeTab === 'top100' ||
+    activeTab === 'catalog-manga' ||
+    activeTab === 'catalog-ranobe'
+  const isRates =
+    activeTab === 'rates' ||
+    activeTab === 'favourites' ||
+    activeTab === 'history'
+  const isCommunity =
+    activeTab === 'forum' ||
+    activeTab === 'clubs' ||
+    activeTab === 'collections' ||
+    activeTab === 'critiques' ||
+    activeTab === 'articles' ||
+    activeTab === 'users'
 
   return (
     <>
-      <nav
-        className="mobile-bottom-nav"
-        aria-label="Мобильная навигация"
-      >
+      <nav className="mobile-bottom-nav" aria-label="Мобильная навигация">
         {/* 1. Главная */}
         <button
           onClick={() => setActiveTab('profile')}
@@ -43,7 +65,7 @@ export function BottomNav({
 
         {/* 2. Каталог */}
         <button
-          onClick={() => setActiveTab('catalog-anime')}
+          onClick={() => setActiveTab(lastCatalogTabRef.current)}
           className={`bottom-nav-item ${isCatalog ? 'is-active' : ''}`}
           aria-label="Каталог аниме и манги"
           aria-current={isCatalog ? 'page' : undefined}

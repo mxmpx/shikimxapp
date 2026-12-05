@@ -2,7 +2,15 @@ import React from 'react'
 import { OnScreenItem } from '../../types/anime'
 
 interface SeasonalHeroBannerProps {
-  featuredAnime: OnScreenItem | { id: number; russian: string; name: string; image?: string; score?: string | number }
+  featuredAnime:
+    | OnScreenItem
+    | {
+        id: number
+        russian: string
+        name: string
+        image?: string
+        score?: string | number
+      }
   onOpenAnime: (id: number) => void
   onRandomAnime: () => void
 }
@@ -89,23 +97,24 @@ export function SeasonalHeroBanner({
           >
             Сезонный хит
           </span>
-          {featuredAnime.score && (
-            <span
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 4,
-                fontSize: 12,
-                fontWeight: 700,
-                color: 'var(--accent-gold, #eab308)',
-                fontFamily: 'ui-monospace, SFMono-Regular, monospace',
-                fontVariantNumeric: 'tabular-nums',
-              }}
-            >
-              <i className="ti ti-star-filled" style={{ fontSize: 11 }} />
-              <span>{Number(featuredAnime.score).toFixed(1)}</span>
-            </span>
-          )}
+          {Number.isFinite(Number(featuredAnime.score)) &&
+            Number(featuredAnime.score) > 0 && (
+              <span
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  fontSize: 12,
+                  fontWeight: 700,
+                  color: 'var(--accent-gold, #eab308)',
+                  fontFamily: 'ui-monospace, SFMono-Regular, monospace',
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                <i className="ti ti-star-filled" style={{ fontSize: 11 }} />
+                <span>{Number(featuredAnime.score).toFixed(1)}</span>
+              </span>
+            )}
         </div>
 
         <h2
@@ -130,8 +139,8 @@ export function SeasonalHeroBanner({
             maxWidth: 520,
           }}
         >
-          Синхронизация списков Shikimori, мульти-агрегатор озвучек и
-          встроенный плеер для непрерывного просмотра.
+          Синхронизация списков Shikimori, мульти-агрегатор озвучек и встроенный
+          плеер для непрерывного просмотра.
         </p>
 
         <div

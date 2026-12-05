@@ -4,6 +4,7 @@ import logging
 from functools import wraps
 
 from flask import jsonify, request, session
+from werkzeug.exceptions import HTTPException
 
 logger = logging.getLogger("shikimxapp.request")
 
@@ -66,8 +67,12 @@ def register_error_handlers(app):
 
     @app.errorhandler(Exception)
     def handle_unhandled_exception(error):
+        # HTTP errors (404, 405, redirects, aborts) must keep their own
+        # status codes and must never be converted into a generic 500.
+        if isinstance(error, HTTPException):
+            return error
         if isinstance(error, AppError):
-            raise error
+            return handle_app_error(error)
         user_id = session.get("user_id", "anon")
         logger.exception(
             "[UNHANDLED_EXCEPTION] [%s %s] user=%s: %s",
@@ -112,8 +117,23 @@ def register_request_logging(app):
         duration_ms = (time.perf_counter() - start_time) * 1000 if start_time else 0.0
         
         status = response.status_code
-        size_bytes = response.content_length or 0
-        size_str = f"{size_bytes / 1024:.1f}KB" if size_bytes > 0 else f"{len(response.get_data(as_text=False))}B"
+        if getattr(response, "is_streamed", False) or getattr(response, "direct_passthrough", False):
+            # Reading a streaming/passthrough response here would consume the body.
+            size_str = "stream"
+        elif response.content_length is not None:
+            size_bytes = response.content_length
+            size_str = (
+                f"{size_bytes / 1024:.1f}KB"
+                if size_bytes > 1024
+                else f"{size_bytes}B"
+            )
+        else:
+            size_bytes = len(response.get_data(as_text=False))
+            size_str = (
+                f"{size_bytes / 1024:.1f}KB"
+                if size_bytes > 1024
+                else f"{size_bytes}B"
+            )
 
         if status >= 500:
             logger.error("<-- [RES] %s %s -> %s (%s, %.1fms)", request.method, request.path, status, size_str, duration_ms)
@@ -139,6 +159,8 @@ def api_route(f):
             elapsed = (time.perf_counter() - start_t) * 1000
             logger.log(error.log_level, "[APP_ERROR] in %s (%.1fms): %s", f.__name__, elapsed, error.message)
             return jsonify({"error": error.message}), error.status_code
+        except HTTPException:
+            raise
         except Exception as error:
             elapsed = (time.perf_counter() - start_t) * 1000
             logger.exception("[EXCEPTION] in %s (%.1fms): %s", f.__name__, elapsed, error)

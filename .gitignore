@@ -19,7 +19,7 @@ __pycache__/
 static/dist/
 frontend/dist/
 *.tsbuildinfo
-docs/examples/**/dist/
+docs/examples/
 .venv/
 venv/
 ENV/
@@ -86,6 +86,7 @@ push.ps1
 # Node & Package Managers
 node_modules/
 package-lock.json
+!frontend/package-lock.json
 yarn.lock
 pnpm-lock.yaml
 

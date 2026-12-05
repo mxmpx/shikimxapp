@@ -309,22 +309,31 @@ def get_top100():
         }
         """
         items = []
-        if limit > 50:
-            gql1 = fetch_graphql(query, {"page": 1, "limit": 50}, ttl=1800)
-            gql2 = fetch_graphql(query, {"page": 2, "limit": 50}, ttl=1800)
-            items = (gql1.get("mangas", []) if gql1 else []) + (gql2.get("mangas", []) if gql2 else [])
+        # Shikimori caps a single page at 50 items, so large pages are fetched
+        # as consecutive 50-item chunks anchored to the requested page.
+        chunk_count = max(1, (limit + 49) // 50)
+        first_chunk_page = (page - 1) * chunk_count + 1
+        if chunk_count > 1:
+            for offset in range(chunk_count):
+                gql_chunk = fetch_graphql(
+                    query, {"page": first_chunk_page + offset, "limit": 50}, ttl=1800
+                )
+                if gql_chunk:
+                    items.extend(gql_chunk.get("mangas", []) or [])
+            items = items[:limit]
         else:
             gql_data = fetch_graphql(query, {"page": page, "limit": limit}, ttl=1800)
             items = gql_data.get("mangas", []) if gql_data else []
 
         if not items:
             headers = {"User-Agent": APP_NAME}
-            if limit > 50:
-                url1 = f"{SHIKIMORI_BASE}/api/mangas?order=ranked&page=1&limit=50"
-                url2 = f"{SHIKIMORI_BASE}/api/mangas?order=ranked&page=2&limit=50"
-                r1 = fetch_cached_api(url1, headers, ttl=1800) or []
-                r2 = fetch_cached_api(url2, headers, ttl=1800) or []
-                items = (r1 if isinstance(r1, list) else []) + (r2 if isinstance(r2, list) else [])
+            if chunk_count > 1:
+                for offset in range(chunk_count):
+                    url = f"{SHIKIMORI_BASE}/api/mangas?order=ranked&page={first_chunk_page + offset}&limit=50"
+                    chunk = fetch_cached_api(url, headers, ttl=1800) or []
+                    if isinstance(chunk, list):
+                        items.extend(chunk)
+                items = items[:limit]
             else:
                 url = f"{SHIKIMORI_BASE}/api/mangas?order=ranked&page={page}&limit={limit}"
                 items = fetch_cached_api(url, headers, ttl=1800) or []
@@ -382,12 +391,15 @@ def get_top100():
     if status_filter: vars_dict["status"] = status_filter
 
     items = []
-    if limit > 50:
-        vars1 = dict(vars_dict, page=1, limit=50)
-        vars2 = dict(vars_dict, page=2, limit=50)
-        gql1 = fetch_graphql(query, vars1, ttl=1800)
-        gql2 = fetch_graphql(query, vars2, ttl=1800)
-        items = (gql1.get("animes", []) if gql1 else []) + (gql2.get("animes", []) if gql2 else [])
+    chunk_count = max(1, (limit + 49) // 50)
+    first_chunk_page = (page - 1) * chunk_count + 1
+    if chunk_count > 1:
+        for offset in range(chunk_count):
+            chunk_vars = dict(vars_dict, page=first_chunk_page + offset, limit=50)
+            gql_chunk = fetch_graphql(query, chunk_vars, ttl=1800)
+            if gql_chunk:
+                items.extend(gql_chunk.get("animes", []) or [])
+        items = items[:limit]
     else:
         gql_data = fetch_graphql(query, vars_dict, ttl=1800)
         items = gql_data.get("animes", []) if gql_data else []
@@ -396,12 +408,16 @@ def get_top100():
         headers = {"User-Agent": APP_NAME}
         kind_q = f"&kind={kind_filter}" if kind_filter else ""
         status_q = f"&status={status_filter}" if status_filter else ""
-        if limit > 50:
-            url1 = f"{SHIKIMORI_BASE}/api/animes?order=ranked&page=1&limit=50{kind_q}{status_q}"
-            url2 = f"{SHIKIMORI_BASE}/api/animes?order=ranked&page=2&limit=50{kind_q}{status_q}"
-            r1 = fetch_cached_api(url1, headers, ttl=1800) or []
-            r2 = fetch_cached_api(url2, headers, ttl=1800) or []
-            items = (r1 if isinstance(r1, list) else []) + (r2 if isinstance(r2, list) else [])
+        if chunk_count > 1:
+            for offset in range(chunk_count):
+                url = (
+                    f"{SHIKIMORI_BASE}/api/animes?order=ranked"
+                    f"&page={first_chunk_page + offset}&limit=50{kind_q}{status_q}"
+                )
+                chunk = fetch_cached_api(url, headers, ttl=1800) or []
+                if isinstance(chunk, list):
+                    items.extend(chunk)
+            items = items[:limit]
         else:
             url = f"{SHIKIMORI_BASE}/api/animes?order=ranked&page={page}&limit={limit}{kind_q}{status_q}"
             items = fetch_cached_api(url, headers, ttl=1800) or []

@@ -1,15 +1,21 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { fetchSettings, saveSettings } from '../api/client'
+import {
+  applyBackgroundSettings,
+  clearLocalBackgroundSettings,
+  loadLocalBackgroundSettings,
+  persistLocalBackgroundSettings,
+  sanitizeBgColor,
+  sanitizeBgImage,
+} from '../utils/backgroundTheme'
 
 interface SettingsModalProps {
-  theme: string
-  setTheme: (t: string) => void
   onClose: () => void
   onOpenAbout: () => void
 }
 
 const COLOR_PRESETS = [
-  { id: 'theme', name: 'По теме', color: '' },
+  { id: 'default', name: 'По умолчанию', color: '' },
   { id: 'cinema', name: 'Кинозал', color: '#0a0b0f' },
   { id: 'obsidian', name: 'Обсидиан', color: '#101116' },
   { id: 'midnight', name: 'Полночь', color: '#0c101c' },
@@ -17,33 +23,19 @@ const COLOR_PRESETS = [
   { id: 'charcoal', name: 'Уголь', color: '#121318' },
 ]
 
-export function SettingsModal({
-  theme,
-  setTheme,
-  onClose,
-  onOpenAbout,
-}: SettingsModalProps) {
+export function SettingsModal({ onClose, onOpenAbout }: SettingsModalProps) {
   const modalRef = useRef<HTMLDivElement>(null)
-  const [bgMode, setBgMode] = useState<'color' | 'image'>(() => {
-    return (
-      (localStorage.getItem('shikimx_bg_mode') as 'color' | 'image') || 'color'
-    )
-  })
-  const [bgColor, setBgColor] = useState<string>(() => {
-    return localStorage.getItem('shikimx_bg_color') || ''
-  })
-  const [bgImageUrl, setBgImageUrl] = useState<string>(() => {
-    return localStorage.getItem('shikimx_bg_image') || ''
-  })
-  const [navbarView, setNavbarView] = useState<'full' | 'icons' | 'titles'>(
-    () => {
-      return (
-        (localStorage.getItem('shikimx_navbar_view') as
-          'full' | 'icons' | 'titles') || 'full'
-      )
-    }
+  const initialLocal = useRef(loadLocalBackgroundSettings())
+  const [bgMode, _setBgMode] = useState<'color' | 'image'>(
+    initialLocal.current.mode
   )
-  const [hydrated, setHydrated] = useState(false)
+  const [bgColor, _setBgColor] = useState<string>(initialLocal.current.color)
+  const [bgImageUrl, _setBgImageUrl] = useState<string>(
+    initialLocal.current.image
+  )
+  const [saveError, setSaveError] = useState<string | null>(null)
+  const userDirtyRef = useRef(false)
+  const resettingRef = useRef(false)
 
   // Escape key handler and focus trap initialization
   useEffect(() => {
@@ -55,81 +47,84 @@ export function SettingsModal({
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [onClose])
 
-  // Load settings from the server (per-user, falls back to guest session)
+  // Load settings from the server (only apply if user has not edited locally yet)
   useEffect(() => {
     fetchSettings()
       .then((s) => {
-        if (!s || typeof s !== 'object') return
+        if (!s || typeof s !== 'object' || userDirtyRef.current) return
         const bg = s.background
         if (bg && typeof bg === 'object') {
-          if (bg.mode === 'image') setBgMode('image')
-          else if (bg.mode === 'color') setBgMode('color')
-          if (typeof bg.color === 'string' && bg.color) setBgColor(bg.color)
-          if (typeof bg.image === 'string' && bg.image) setBgImageUrl(bg.image)
-        }
-        if (
-          s.navbar_view === 'full' ||
-          s.navbar_view === 'icons' ||
-          s.navbar_view === 'titles'
-        ) {
-          setNavbarView(s.navbar_view)
+          if (bg.mode === 'image') _setBgMode('image')
+          else if (bg.mode === 'color') _setBgMode('color')
+          if (typeof bg.color === 'string') {
+            _setBgColor(sanitizeBgColor(bg.color))
+          }
+          const safeImage = sanitizeBgImage(bg.image)
+          if (safeImage) _setBgImageUrl(safeImage)
         }
       })
       .catch(() => {
         /* оффлайн / гость — используем localStorage */
       })
-      .finally(() => setHydrated(true))
   }, [])
 
-  // Persist settings to the backend once server state has been hydrated
+  // Apply background changes immediately and persist locally unless reset cleared them
   useEffect(() => {
-    if (!hydrated) return
-    saveSettings({
-      background: { mode: bgMode, color: bgColor, image: bgImageUrl },
-      navbar_view: navbarView,
-    }).catch(() => {
-      /* сохраняем хотя бы локально */
-    })
-  }, [hydrated, bgMode, bgColor, bgImageUrl, navbarView])
-
-  // Apply background changes
-  useEffect(() => {
-    if (bgMode === 'color') {
-      if (bgColor) {
-        document.body.style.backgroundColor = bgColor
-        document.body.style.backgroundImage = 'none'
-      } else {
-        document.body.style.backgroundColor = ''
-        document.body.style.backgroundImage = ''
-      }
-      localStorage.setItem('shikimx_bg_mode', 'color')
-      localStorage.setItem('shikimx_bg_color', bgColor)
-    } else {
-      if (bgImageUrl) {
-        document.body.style.backgroundImage = `url(${bgImageUrl})`
-        document.body.style.backgroundSize = 'cover'
-        document.body.style.backgroundAttachment = 'fixed'
-        document.body.style.backgroundPosition = 'center'
-      }
-      localStorage.setItem('shikimx_bg_mode', 'image')
-      localStorage.setItem('shikimx_bg_image', bgImageUrl)
+    const next = {
+      mode: bgMode,
+      color: sanitizeBgColor(bgColor),
+      image: sanitizeBgImage(bgImageUrl),
+    } as const
+    applyBackgroundSettings(next)
+    if (resettingRef.current) {
+      resettingRef.current = false
+      clearLocalBackgroundSettings()
+    } else if (userDirtyRef.current) {
+      persistLocalBackgroundSettings(next)
     }
+
+    if (!userDirtyRef.current) return
+    const timer = setTimeout(() => {
+      saveSettings({ background: next })
+        .then((ok) => {
+          setSaveError(
+            ok
+              ? null
+              : 'Не удалось сохранить настройки на сервере (применено локально)'
+          )
+        })
+        .catch(() => {
+          setSaveError(
+            'Не удалось сохранить настройки на сервере (применено локально)'
+          )
+        })
+    }, 400)
+    return () => clearTimeout(timer)
   }, [bgMode, bgColor, bgImageUrl])
 
-  const handleResetBg = () => {
-    setBgColor('')
-    setBgImageUrl('')
-    setBgMode('color')
-    document.body.style.backgroundColor = ''
-    document.body.style.backgroundImage = ''
-    localStorage.removeItem('shikimx_bg_mode')
-    localStorage.removeItem('shikimx_bg_color')
-    localStorage.removeItem('shikimx_bg_image')
+  const setBgMode = (mode: 'color' | 'image') => {
+    userDirtyRef.current = true
+    _setBgMode(mode)
   }
 
-  const handleNavbarViewChange = (mode: 'full' | 'icons' | 'titles') => {
-    setNavbarView(mode)
-    localStorage.setItem('shikimx_navbar_view', mode)
+  const setBgColor = (color: string) => {
+    userDirtyRef.current = true
+    _setBgColor(color)
+  }
+
+  const setBgImageUrl = (url: string) => {
+    userDirtyRef.current = true
+    _setBgImageUrl(url)
+  }
+
+  const handleResetBg = () => {
+    userDirtyRef.current = true
+    resettingRef.current = true
+    _setBgColor('')
+    _setBgImageUrl('')
+    _setBgMode('color')
+    clearLocalBackgroundSettings()
+    applyBackgroundSettings({ mode: 'color', color: '', image: '' })
   }
 
   return (
@@ -251,106 +246,6 @@ export function SettingsModal({
             gap: 20,
           }}
         >
-          {/* Quick theme toggle */}
-          <div
-            style={{
-              background: 'var(--subtle-bg)',
-              border: '1px solid var(--border-subtle)',
-              borderRadius: 14,
-              padding: '16px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: 12,
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
-              <div
-                style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 10,
-                  background: 'var(--sub-bg)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: 16,
-                  color: 'var(--accent)',
-                }}
-              >
-                <i
-                  className={
-                    theme === 'dark' ? 'ti ti-moon-stars' : 'ti ti-sun'
-                  }
-                />
-              </div>
-              <div>
-                <div
-                  style={{
-                    fontSize: 14,
-                    fontWeight: 700,
-                    color: 'var(--text-primary)',
-                  }}
-                >
-                  Тема оформления
-                </div>
-                <div style={{ fontSize: 12, color: 'var(--text-dim)' }}>
-                  Текущая: {theme === 'dark' ? 'Тёмная' : 'Светлая'}
-                </div>
-              </div>
-            </div>
-
-            <div
-              style={{
-                display: 'flex',
-                gap: 6,
-                background: 'rgba(0,0,0,0.2)',
-                padding: 4,
-                borderRadius: 10,
-              }}
-            >
-              <button
-                onClick={() => setTheme('dark')}
-                style={{
-                  padding: '6px 14px',
-                  borderRadius: 8,
-                  border: 'none',
-                  background:
-                    theme === 'dark' ? 'var(--accent-btn-bg)' : 'transparent',
-                  color: theme === 'dark' ? '#ffffff' : 'var(--text-muted)',
-                  fontSize: 12,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                }}
-              >
-                <i className="ti ti-moon" /> Тёмная
-              </button>
-              <button
-                onClick={() => setTheme('light')}
-                style={{
-                  padding: '6px 14px',
-                  borderRadius: 8,
-                  border: 'none',
-                  background:
-                    theme === 'light' ? 'var(--accent-btn-bg)' : 'transparent',
-                  color: theme === 'light' ? '#ffffff' : 'var(--text-muted)',
-                  fontSize: 12,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                }}
-              >
-                <i className="ti ti-sun" /> Светлая
-              </button>
-            </div>
-          </div>
-
           {/* Background customizer */}
           <div
             style={{
@@ -547,7 +442,10 @@ export function SettingsModal({
               <div
                 style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
               >
-                <label htmlFor="settings-bg-image-url" style={{ display: 'none' }}>
+                <label
+                  htmlFor="settings-bg-image-url"
+                  style={{ display: 'none' }}
+                >
                   Ссылка на фоновое изображение
                 </label>
                 <input
@@ -592,87 +490,6 @@ export function SettingsModal({
                 </button>
               </div>
             )}
-          </div>
-
-          {/* Navigation bar view options */}
-          <div
-            style={{
-              background: 'var(--subtle-bg)',
-              border: '1px solid var(--border-subtle)',
-              borderRadius: 14,
-              padding: '16px',
-            }}
-          >
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 10,
-                marginBottom: 12,
-              }}
-            >
-              <i
-                className="ti ti-layout-navbar"
-                style={{ color: 'var(--accent)', fontSize: 18 }}
-              />
-              <div>
-                <div
-                  style={{
-                    fontSize: 14,
-                    fontWeight: 700,
-                    color: 'var(--text-primary)',
-                  }}
-                >
-                  Стиль навигации в шапке
-                </div>
-                <div style={{ fontSize: 11.5, color: 'var(--text-dim)' }}>
-                  Формат отображения вкладок и кнопок
-                </div>
-              </div>
-            </div>
-
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(min(96px, 100%), 1fr))',
-                gap: 10,
-              }}
-            >
-              {[
-                { id: 'full', label: 'Иконка + Текст', sub: 'Классический' },
-                { id: 'icons', label: 'Только иконки', sub: 'Компактный' },
-                { id: 'titles', label: 'Только текст', sub: 'Минимализм' },
-              ].map((item) => {
-                const isSelected = navbarView === item.id
-                return (
-                  <button
-                    key={item.id}
-                    onClick={() => handleNavbarViewChange(item.id as any)}
-                    style={{
-                      padding: '12px 10px',
-                      borderRadius: 10,
-                      minWidth: 0,
-                      border: isSelected
-                        ? '1px solid var(--accent)'
-                        : '1px solid var(--border-subtle)',
-                      background: isSelected
-                        ? 'var(--primary-container)'
-                        : 'var(--subtle-bg)',
-                      color: isSelected ? 'var(--accent)' : 'var(--text-muted)',
-                      cursor: 'pointer',
-                      textAlign: 'center',
-                    }}
-                  >
-                    <div style={{ fontSize: 12.5, fontWeight: 700 }}>
-                      {item.label}
-                    </div>
-                    <div style={{ fontSize: 10.5, opacity: 0.6, marginTop: 2 }}>
-                      {item.sub}
-                    </div>
-                  </button>
-                )
-              })}
-            </div>
           </div>
 
           {/* About app link button */}
@@ -730,6 +547,22 @@ export function SettingsModal({
               style={{ color: 'var(--accent)' }}
             />
           </button>
+          {saveError && (
+            <div
+              role="status"
+              style={{
+                marginTop: 12,
+                padding: '8px 12px',
+                borderRadius: 10,
+                background: 'rgba(239, 68, 68, 0.1)',
+                border: '1px solid rgba(239, 68, 68, 0.25)',
+                color: '#fca5a5',
+                fontSize: 12,
+              }}
+            >
+              {saveError}
+            </div>
+          )}
         </div>
       </div>
     </div>

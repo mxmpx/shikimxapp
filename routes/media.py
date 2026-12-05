@@ -1,14 +1,16 @@
 import os
 import time
+import uuid
 import hashlib
 import logging
 import threading
 import ipaddress
 import socket
 import requests
-from urllib.parse import urlparse, unquote
+from urllib.parse import urlparse, unquote, urljoin
 from flask import Blueprint, jsonify, request, send_from_directory, current_app
-from utils import APP_NAME, unwrap_camo_url, BoundedSet, background_executor
+from utils import APP_NAME, unwrap_camo_url, background_executor
+from services.cache_utils import BoundedDict
 
 logger = logging.getLogger("shikimxapp.media")
 media_bp = Blueprint('media', __name__)
@@ -19,10 +21,32 @@ IMG_CACHE_MAX_AGE_SEC = 30 * 24 * 3600   # 30 дней
 IMG_CACHE_MAX_SIZE_BYTES = 500 * 1024 * 1024  # 500 МБ
 # Интервал между запусками очистки (секунд)
 IMG_CACHE_CLEANUP_INTERVAL = 3600  # 1 час
+FAILED_IMAGE_TTL_SEC = 900  # 15 минут
 
 _img_cache_last_cleanup = 0.0
 _img_cache_cleanup_lock = threading.Lock()
-_failed_image_urls = BoundedSet(maxsize=2000)
+_failed_image_urls = BoundedDict(maxsize=2000)
+
+
+def _is_failed_image_cached(url):
+    expires_at = _failed_image_urls.get(url)
+    if expires_at is None:
+        return False
+    if time.time() < expires_at:
+        return True
+    _failed_image_urls.pop(url, None)
+    return False
+
+
+def _mark_failed_image(url, reason):
+    _failed_image_urls[url] = time.time() + FAILED_IMAGE_TTL_SEC
+    logger.info(
+        "Cached failed image URL (reason=%s, ttl=%ds, active=%d): %s",
+        reason,
+        FAILED_IMAGE_TTL_SEC,
+        len(_failed_image_urls),
+        url,
+    )
 
 ALLOWED_IMAGE_HOSTS = {
     "shikimori.one",
@@ -214,8 +238,12 @@ def is_valid_image_content(content: bytes, content_type: str = "") -> bool:
     # WebP: RIFF ... WEBP
     if len(content) >= 12 and content[:4] == b"RIFF" and content[8:12] == b"WEBP":
         return True
-    # AVIF
-    if len(content) >= 12 and b"ftyp" in content[4:12]:
+    # AVIF: ISO-BMFF container with an avif/avis brand
+    if (
+        len(content) >= 12
+        and content[4:8] == b"ftyp"
+        and content[8:12] in (b"avif", b"avis")
+    ):
         return True
 
     return False
@@ -319,12 +347,12 @@ def cleanup_img_cache(cache_dir: str, force: bool = False) -> None:
 
 @media_bp.route("/cache/img", methods=["GET"])
 def cache_img():
-    # Извлекаем полный URL, сохраняя вложенные параметры и HMAC-подписи (например, camo tokens)
+    # Extract full URL while preserving unencoded nested query strings (e.g. camo HMAC tokens).
     qs = request.query_string.decode("utf-8", errors="ignore")
     if qs.startswith("url="):
         raw_target = qs[4:]
-        if raw_target.startswith("http%3A") or raw_target.startswith("https%3A"):
-            img_url = unquote(raw_target)
+        if raw_target[:16].lower().startswith(("http%3a", "https%3a")):
+            img_url = request.args.get("url")
         else:
             img_url = raw_target
     else:
@@ -336,8 +364,8 @@ def cache_img():
 
     img_url = unwrap_camo_url(img_url)
 
-    # Быстрый возврат для ранее проверенных недоступных/битых картинок (без зависания потоков)
-    if img_url in _failed_image_urls:
+    # Быстрый возврат для ранее проверенных недоступных/битых картинок (с TTL)
+    if _is_failed_image_cached(img_url):
         return jsonify({"error": "Image unavailable"}), 404
 
     # Защита от SSRF и Open Redirect: разрешены только домены из allowlist
@@ -347,10 +375,12 @@ def cache_img():
 
     clean_url = img_url.split("?")[0]
     ext = clean_url.split(".")[-1].lower()
-    if ext not in ["jpg", "jpeg", "png", "gif", "webp"]:
+    if ext not in ["jpg", "jpeg", "png", "gif", "webp", "avif"]:
         ext = "jpg"
 
-    cache_dir = os.path.join(current_app.root_path, "static", "img_cache")
+    cache_dir = os.getenv("IMG_CACHE_DIR") or os.path.join(
+        current_app.root_path, "static", "img_cache"
+    )
     os.makedirs(cache_dir, exist_ok=True)
 
     # Фоновая очистка старых файлов не чаще раза в час через управляемый thread pool
@@ -368,59 +398,104 @@ def cache_img():
         return response
 
     max_img_bytes = 15 * 1024 * 1024  # 15MB
+    max_redirects = 3
     try:
-        req_headers = {"User-Agent": APP_NAME}
-        if "shikimori" in img_url:
-            req_headers["Referer"] = "https://shikimori.io/"
+        sess = _get_safe_media_session()
+        try:
+            current_url = img_url
+            r = None
+            for _hop in range(max_redirects + 1):
+                req_headers = {"User-Agent": APP_NAME}
+                if "shikimori" in current_url:
+                    req_headers["Referer"] = "https://shikimori.io/"
 
-        session = _get_safe_media_session()
-        with session.get(img_url, headers=req_headers, timeout=5.0, stream=True) as r:
-            if r.status_code != 200:
-                logger.warning("Image download failed (%s): %s", r.status_code, img_url)
-                _failed_image_urls.add(img_url)
-                return jsonify({"error": "Image unavailable"}), 404
+                r = sess.get(
+                    current_url,
+                    headers=req_headers,
+                    timeout=5.0,
+                    stream=True,
+                    allow_redirects=False,
+                )
+                if r.status_code in (301, 302, 303, 307, 308):
+                    location = r.headers.get("Location")
+                    r.close()
+                    if not location:
+                        _mark_failed_image(img_url, "invalid_redirect")
+                        return jsonify({"error": "Invalid redirect"}), 404
+                    next_url = unwrap_camo_url(urljoin(current_url, location))
+                    if not is_allowed_image_url(next_url):
+                        logger.warning(
+                            "Blocked SSRF redirect from %s to disallowed host %s",
+                            current_url,
+                            next_url,
+                        )
+                        return jsonify({"error": "Forbidden host"}), 403
+                    current_url = next_url
+                    continue
+                break
+            else:
+                logger.warning("Too many redirects fetching image: %s", img_url)
+                _mark_failed_image(img_url, "too_many_redirects")
+                return jsonify({"error": "Too many redirects"}), 404
 
-            # Проверка заголовка Content-Length заранее
-            content_length = r.headers.get("Content-Length")
-            if content_length:
+            with r:
+                if r.status_code != 200:
+                    logger.warning("Image download failed (%s): %s", r.status_code, img_url)
+                    if r.status_code != 429 and r.status_code < 500:
+                        _mark_failed_image(img_url, f"http_{r.status_code}")
+                    return jsonify({"error": "Image unavailable"}), 404
+
+                # Проверка заголовка Content-Length заранее
+                content_length = r.headers.get("Content-Length")
+                if content_length:
+                    try:
+                        if int(content_length) > max_img_bytes:
+                            logger.warning("Image too large according to Content-Length (%s bytes): %s", content_length, img_url)
+                            _mark_failed_image(img_url, "too_large_header")
+                            return jsonify({"error": "Image too large"}), 400
+                    except (ValueError, TypeError):
+                        pass
+
+                content_type = r.headers.get("Content-Type", "")
+                chunks = []
+                total_bytes = 0
+                for chunk in r.iter_content(chunk_size=64 * 1024):
+                    if chunk:
+                        chunks.append(chunk)
+                        total_bytes += len(chunk)
+                        if total_bytes > max_img_bytes:
+                            logger.warning("Image exceeded 15MB limit during streaming: %s", img_url)
+                            _mark_failed_image(img_url, "too_large_stream")
+                            return jsonify({"error": "Image too large"}), 400
+
+                content = b"".join(chunks)
+                if not is_valid_image_content(content, content_type):
+                    logger.warning("Invalid image content or MIME type (%s) for %s", content_type, img_url)
+                    _mark_failed_image(img_url, "invalid_content")
+                    return jsonify({"error": "Invalid image format"}), 400
+
+                # Atomic write: concurrent requests must never observe a partial file.
+                tmp_path = f"{filepath}.{uuid.uuid4().hex}.tmp"
                 try:
-                    if int(content_length) > max_img_bytes:
-                        logger.warning("Image too large according to Content-Length (%s bytes): %s", content_length, img_url)
-                        _failed_image_urls.add(img_url)
-                        return jsonify({"error": "Image too large"}), 400
-                except (ValueError, TypeError):
-                    pass
-
-            content_type = r.headers.get("Content-Type", "")
-            chunks = []
-            total_bytes = 0
-            for chunk in r.iter_content(chunk_size=64 * 1024):
-                if chunk:
-                    chunks.append(chunk)
-                    total_bytes += len(chunk)
-                    if total_bytes > max_img_bytes:
-                        logger.warning("Image exceeded 15MB limit during streaming: %s", img_url)
-                        _failed_image_urls.add(img_url)
-                        return jsonify({"error": "Image too large"}), 400
-
-            content = b"".join(chunks)
-            if not is_valid_image_content(content, content_type):
-                logger.warning("Invalid image content or MIME type (%s) for %s", content_type, img_url)
-                _failed_image_urls.add(img_url)
-                return jsonify({"error": "Invalid image format"}), 400
-
-            with open(filepath, "wb") as f:
-                f.write(content)
-            logger.debug("Image cached: %s", filename)
-            response = send_from_directory(cache_dir, filename)
-            response.headers['Cache-Control'] = 'public, max-age=31536000, immutable'
-            return response
+                    with open(tmp_path, "wb") as f:
+                        f.write(content)
+                    os.replace(tmp_path, filepath)
+                finally:
+                    if os.path.exists(tmp_path):
+                        try:
+                            os.remove(tmp_path)
+                        except OSError:
+                            pass
+                logger.debug("Image cached: %s", filename)
+                response = send_from_directory(cache_dir, filename)
+                response.headers['Cache-Control'] = 'public, max-age=31536000, immutable'
+                return response
+        finally:
+            sess.close()
 
     except requests.RequestException as exc:
-        logger.warning("Image cache error for %s: %s", img_url, exc)
-        _failed_image_urls.add(img_url)
+        logger.warning("Image cache network error for %s: %s", img_url, exc)
     except Exception as exc:
         logger.warning("Unexpected error caching image %s: %s", img_url, exc)
-        _failed_image_urls.add(img_url)
 
     return jsonify({"error": "Image error"}), 404

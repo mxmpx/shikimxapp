@@ -158,24 +158,55 @@ def _enrich_char_chunk(chars):
                     c["russian"] = t.get("russian") or c.get("russian")
 
 
+def _enrich_people_list(favs):
+    """Collect and normalize people/mangakas/seyu/producers into favs['people']."""
+    seen_ids = set()
+    merged = []
+    for key in ("people", "mangakas", "seyu", "producers"):
+        items = favs.get(key)
+        if not isinstance(items, list):
+            continue
+        for person in items:
+            if not isinstance(person, dict):
+                continue
+            pid = person.get("id")
+            if pid is None:
+                continue
+            pid_str = str(pid)
+            if pid_str in seen_ids:
+                continue
+            seen_ids.add(pid_str)
+            normalized = dict(person)
+            if normalized.get("image"):
+                normalized["image"] = fix_image_url(normalized["image"])
+            normalized["url"] = normalized.get("url") or f"/people/{pid_str}"
+            normalized["russian"] = normalized.get("russian") or normalized.get("name")
+            merged.append(normalized)
+    favs["people"] = merged
+
+
 def enrich_favourites(favs, headers):
     if not isinstance(favs, dict):
-        return {"characters": [], "animes": [], "mangas": []}
+        return {"characters": [], "animes": [], "mangas": [], "ranobe": [], "people": []}
 
     animes = favs.get("animes", [])
     mangas = favs.get("mangas", [])
+    ranobe = favs.get("ranobe", [])
     chars = favs.get("characters", [])
 
     # Parallelize enrichment across categories
-    with ThreadPoolExecutor(max_workers=3) as executor:
+    with ThreadPoolExecutor(max_workers=4) as executor:
         f_anime = executor.submit(_enrich_anime_chunk, animes)
         f_manga = executor.submit(_enrich_manga_chunk, mangas)
+        f_ranobe = executor.submit(_enrich_manga_chunk, ranobe)
         f_chars = executor.submit(_enrich_char_chunk, chars)
 
         f_anime.result()
         f_manga.result()
+        f_ranobe.result()
         f_chars.result()
 
+    _enrich_people_list(favs)
     return favs
 
 
@@ -184,18 +215,30 @@ def _fetch_fresh_favourites_sync(user_id, headers):
         r = requests.get(f"{SHIKIMORI_BASE}/api/users/{user_id}/favourites", headers=headers, timeout=10)
     except requests.RequestException as exc:
         logger.error("Failed to fetch favourites: %s", exc)
+        db_data, _ = _get_cached_favs_from_db(user_id)
+        if db_data is not None:
+            return db_data
         raise AppError("Не удалось загрузить избранное", 502, logging.ERROR)
 
-    if r.status_code == 200 and isinstance(r.json(), dict):
-        favs = enrich_favourites(r.json(), headers)
+    payload = None
+    if r.status_code == 200:
+        try:
+            payload = r.json()
+        except ValueError:
+            payload = None
+
+    if r.status_code == 200 and isinstance(payload, dict):
+        favs = enrich_favourites(payload, headers)
         logger.info("Favourites loaded and enriched for user_id=%s", user_id)
         _save_favs_to_db_and_mem(user_id, favs)
         return favs
 
     logger.warning("Favourites API returned %s for user_id=%s", r.status_code, user_id)
-    empty = {"characters": [], "animes": [], "mangas": []}
-    _save_favs_to_db_and_mem(user_id, empty)
-    return empty
+    db_data, _ = _get_cached_favs_from_db(user_id)
+    if db_data is not None:
+        return db_data
+    status = 502 if r.status_code >= 500 or r.status_code == 429 else r.status_code
+    raise AppError("Не удалось загрузить избранное", status)
 
 
 @favourites_bp.route("/api/tab/favourites", methods=["GET"])

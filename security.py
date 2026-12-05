@@ -1,6 +1,7 @@
 """
 Security middlewares: Inbound Rate Limiting and Origin/CSRF Verification.
 """
+import os
 import time
 import logging
 import threading
@@ -9,6 +10,12 @@ from typing import Dict, List, Tuple
 from flask import request, jsonify, Response, current_app
 
 logger = logging.getLogger("shikimxapp.security")
+
+# Only honour X-Forwarded-For when the app is explicitly deployed behind a
+# trusted reverse proxy. Otherwise clients could spoof their IP and bypass limits.
+_TRUST_PROXY_HEADERS = os.getenv("TRUST_PROXY_HEADERS", "").strip().lower() in (
+    "1", "true", "yes", "on",
+)
 
 
 class InboundRateLimiter:
@@ -29,10 +36,11 @@ class InboundRateLimiter:
         self._last_cleanup = time.time()
 
     def _get_client_ip(self) -> str:
-        # Check standard reverse proxy headers
-        forwarded = request.headers.get("X-Forwarded-For")
-        if forwarded:
-            return forwarded.split(",")[0].strip()
+        # Only trust proxy headers when explicitly configured to sit behind one.
+        if _TRUST_PROXY_HEADERS:
+            forwarded = request.headers.get("X-Forwarded-For")
+            if forwarded:
+                return forwarded.split(",")[0].strip()
         return request.remote_addr or "127.0.0.1"
 
     def _cleanup_old_records(self, now: float):
@@ -90,10 +98,15 @@ def verify_csrf_protection() -> Tuple[bool, str]:
         return True, ""
 
     expected_host = (request.host or "").lower()
+    if not expected_host:
+        # A missing Host header makes same-origin comparison meaningless.
+        return False, "CSRF check failed: missing Host header"
 
     # 1. Check Origin header
     origin = request.headers.get("Origin")
-    if origin:
+    if origin is not None:
+        if not origin.strip() or origin.strip().lower() == "null":
+            return False, "CSRF check failed: null or empty Origin header"
         try:
             parsed = urlparse(origin)
             if (parsed.netloc or "").lower() == expected_host:

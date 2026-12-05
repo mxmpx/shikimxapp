@@ -229,7 +229,8 @@ export function OngoingSection({
                   transition: 'border-color 0.15s ease, transform 0.15s ease',
                 }}
                 onMouseEnter={(e) => {
-                  e.currentTarget.style.borderColor = 'rgba(var(--accent-rgb), 0.5)'
+                  e.currentTarget.style.borderColor =
+                    'rgba(var(--accent-rgb), 0.5)'
                   e.currentTarget.style.transform = 'translateY(-2px)'
                 }}
                 onMouseLeave={(e) => {

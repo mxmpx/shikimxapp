@@ -33,9 +33,9 @@ export function AboutModal({ onClose }: AboutModalProps) {
   ]
 
   const defaultStack = [
-    'Python 3.12',
+    'Python 3.13',
     'Flask',
-    'React 18',
+    'React 19',
     'TypeScript',
     'Vite',
     'Cinema UI CSS',
@@ -136,7 +136,7 @@ export function AboutModal({ onClose }: AboutModalProps) {
                     fontFamily: 'ui-monospace, SFMono-Regular, monospace',
                   }}
                 >
-                  v{info?.version || '2.0.0'}
+                  v{info?.version || '2.3.1'}
                 </span>
               </div>
               <div

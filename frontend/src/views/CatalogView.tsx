@@ -23,22 +23,37 @@ const GENRES = [
 export function CatalogView({ onOpenAnime }: CatalogViewProps) {
   const [items, setItems] = useState<CatalogItem[]>([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [selectedGenre, setSelectedGenre] = useState('')
   const [order, setOrder] = useState('popularity')
   const [page, setPage] = useState(1)
+  const [reloadTick, setReloadTick] = useState(0)
 
   useEffect(() => {
+    let cancelled = false
     setLoading(true)
+    setError(null)
     fetchCatalog({
       page,
       genre: selectedGenre,
       order,
     })
       .then((data) => {
-        setItems(data)
+        if (!cancelled) setItems(data)
       })
-      .finally(() => setLoading(false))
-  }, [page, selectedGenre, order])
+      .catch((err) => {
+        if (!cancelled) {
+          setItems([])
+          setError(err?.message || 'Не удалось загрузить каталог')
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [page, selectedGenre, order, reloadTick])
 
   return (
     <div className="page-container">
@@ -82,7 +97,10 @@ export function CatalogView({ onOpenAnime }: CatalogViewProps) {
             id="catalog-sort-order"
             aria-label="Сортировка аниме"
             value={order}
-            onChange={(e) => setOrder(e.target.value)}
+            onChange={(e) => {
+              setOrder(e.target.value)
+              setPage(1)
+            }}
             style={{
               padding: '6px 12px',
               borderRadius: 8,
@@ -142,7 +160,9 @@ export function CatalogView({ onOpenAnime }: CatalogViewProps) {
                 background: isActive
                   ? 'var(--primary-container)'
                   : 'var(--sub-bg)',
-                color: isActive ? 'var(--on-primary-container, #e0e7ff)' : 'var(--text-muted)',
+                color: isActive
+                  ? 'var(--on-primary-container, #e0e7ff)'
+                  : 'var(--text-muted)',
                 border: isActive
                   ? '1px solid rgba(var(--accent-rgb), 0.5)'
                   : '1px solid var(--border-subtle)',
@@ -172,6 +192,32 @@ export function CatalogView({ onOpenAnime }: CatalogViewProps) {
             style={{ fontSize: 24, marginRight: 10, color: 'var(--accent)' }}
           />{' '}
           Загрузка каталога...
+        </div>
+      ) : error ? (
+        <div
+          style={{
+            textAlign: 'center',
+            padding: '60px 0',
+            color: 'var(--text-dim)',
+          }}
+        >
+          <div style={{ color: '#f87171', marginBottom: 12, fontSize: 14 }}>
+            {error}
+          </div>
+          <button
+            onClick={() => setReloadTick((t) => t + 1)}
+            style={{
+              padding: '8px 16px',
+              borderRadius: 8,
+              border: '1px solid var(--border-subtle)',
+              background: 'var(--sub-bg)',
+              color: 'var(--text-primary)',
+              cursor: 'pointer',
+              fontSize: 13,
+            }}
+          >
+            Повторить попытку
+          </button>
         </div>
       ) : items.length === 0 ? (
         <div

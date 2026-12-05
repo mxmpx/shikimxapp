@@ -9,10 +9,9 @@ export type { TabKey }
 export interface AppHeaderProps {
   activeTab: TabKey
   setActiveTab: (tab: TabKey) => void
-  theme: string
-  setTheme: (t: string) => void
   userProfile: UserProfile | null
   onOpenAnime: (id: number) => void
+  onOpenManga?: (id: number) => void
   onOpenStats: () => void
   onOpenSettings: () => void
   onOpenAbout: () => void
@@ -22,10 +21,9 @@ export interface AppHeaderProps {
 export function AppHeader({
   activeTab,
   setActiveTab,
-  theme,
-  setTheme,
   userProfile,
   onOpenAnime,
+  onOpenManga,
   onOpenStats,
   onOpenSettings,
   onOpenAbout,
@@ -53,11 +51,9 @@ export function AppHeader({
       }}
     >
       <NavigationTabs activeTab={activeTab} setActiveTab={setActiveTab} />
-      <SearchBar onOpenAnime={onOpenAnime} />
+      <SearchBar onOpenAnime={onOpenAnime} onOpenManga={onOpenManga} />
       <UserMenu
         userProfile={userProfile}
-        theme={theme}
-        setTheme={setTheme}
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         onOpenStats={onOpenStats}

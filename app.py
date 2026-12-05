@@ -2,6 +2,7 @@ import os
 import sys
 import time
 import logging
+import secrets
 
 from flask import Flask, jsonify, request, send_file, Response
 from flask_compress import Compress
@@ -29,8 +30,16 @@ from routes.manga import manga_bp
 from routes.about import about_bp
 from routes.settings import settings_bp
 
+def _env_flag(name, default=False):
+    """Parse a boolean environment variable robustly."""
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+    return raw.strip().lower() in ("1", "true", "yes", "on")
+
+
 # Initialize comprehensive logger immediately
-if not os.getenv("DISABLE_CUSTOM_LOGGING"):
+if not _env_flag("DISABLE_CUSTOM_LOGGING", default=False):
     logger = setup_logging(debug=True)
 else:
     logger = logging.getLogger("shikimxapp")
@@ -54,23 +63,34 @@ _env_secret = os.getenv("FLASK_SECRET_KEY")
 if _env_secret and _env_secret.strip() not in ("", "change_this_to_a_random_secret_string"):
     app.secret_key = _env_secret
 else:
-    # Use/generate a persistent random secret key file to prevent session forgery across restarts
+    # Use/generate a persistent random secret key file to prevent session forgery across restarts.
+    # The file is created atomically (O_EXCL) so concurrent Gunicorn workers agree on one key.
     _secret_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".flask_secret")
-    if os.path.exists(_secret_file):
+
+    def _read_secret_file(path):
+        with open(path, "r", encoding="utf-8") as _f:
+            value = _f.read().strip()
+        if value:
+            return value
+        raise ValueError("empty secret file")
+
+    try:
+        app.secret_key = _read_secret_file(_secret_file)
+    except (FileNotFoundError, ValueError, OSError):
+        _new_secret = secrets.token_hex(32)
         try:
-            with open(_secret_file, "r", encoding="utf-8") as _f:
-                app.secret_key = _f.read().strip()
+            _fd = os.open(_secret_file, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+            with os.fdopen(_fd, "w", encoding="utf-8") as _f:
+                _f.write(_new_secret)
+            app.secret_key = _new_secret
+        except FileExistsError:
+            # Another worker won the race; use the key it wrote.
+            try:
+                app.secret_key = _read_secret_file(_secret_file)
+            except Exception:
+                app.secret_key = _new_secret
         except Exception:
-            import secrets
-            app.secret_key = secrets.token_hex(32)
-    else:
-        import secrets
-        app.secret_key = secrets.token_hex(32)
-        try:
-            with open(_secret_file, "w", encoding="utf-8") as _f:
-                _f.write(app.secret_key)
-        except Exception:
-            pass
+            app.secret_key = _new_secret
     logger.info("FLASK_SECRET_KEY not set or placeholder; using secure persistent local key.")
 
 app.jinja_env.filters['bbcode'] = parse_shikimori_bbcode
@@ -105,18 +125,21 @@ def add_security_and_caching_headers(response):
     response.headers["X-Frame-Options"] = "SAMEORIGIN"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
 
-    # Robust Content-Security-Policy (CSP) protecting against XSS and injection while supporting embedded video CDNs
+    # Content-Security-Policy (CSP) protecting against XSS and injection while supporting embedded video players
     csp_directives = [
         "default-src 'self'",
-        "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://shikimori.one https://*.shikimori.one https://*.shikimori.me https://*.shikimori.io https://kodik.info https://*.kodik.info",
+        "script-src 'self'",
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-        "img-src 'self' data: blob: https: http:",
+        "img-src 'self' data: blob: https:",
         "font-src 'self' data: https://fonts.gstatic.com",
-        "connect-src 'self' https: http: ws: wss:",
-        "frame-src 'self' https: http: blob:",
-        "media-src 'self' blob: https: http:",
+        "connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com",
+        "frame-src 'self' https:",
+        "media-src 'self' blob:",
+        "worker-src 'self' blob:",
         "object-src 'none'",
         "base-uri 'self'",
+        "form-action 'self'",
+        "frame-ancestors 'self'",
     ]
     response.headers["Content-Security-Policy"] = "; ".join(csp_directives)
 
@@ -142,12 +165,17 @@ def add_security_and_caching_headers(response):
         ):
             response.headers["Cache-Control"] = "public, max-age=60, stale-while-revalidate=300"
         elif (
-            (request.path.startswith("/api/anime/") and not request.path.endswith("/user_rate"))
-            or (request.path.startswith("/api/manga/") and not request.path.endswith("/user_rate"))
-            or request.path.startswith("/api/character/")
-            or request.path.startswith("/api/club/")
+            (request.path.startswith("/api/anime/") and not request.path.endswith("/anicli") and not request.path.endswith("/video"))
+            or request.path.startswith("/api/manga/")
         ):
-            response.headers["Cache-Control"] = "private, max-age=30, stale-while-revalidate=300"
+            # Responses include per-session user_rate / friends state
+            response.headers["Cache-Control"] = "private, no-store"
+        elif (
+            request.path.startswith("/api/character/")
+            or request.path.startswith("/api/club/")
+            or request.path.startswith("/api/anime/")
+        ):
+            response.headers["Cache-Control"] = "public, max-age=60, stale-while-revalidate=300"
 
     return response
 
@@ -278,7 +306,7 @@ def _log_startup_diagnostics():
     logger.info(" Database: %s (exists=%s)", DB_PATH, os.path.exists(DB_PATH))
     logger.info(" User-Agent: %s", APP_NAME)
     logger.info(" OAuth Client ID: %s", "Configured" if CLIENT_ID else "NOT CONFIGURED (Check .env)")
-    logger.info(" Frontend: React 18 SPA (static/dist)")
+    logger.info(" Frontend: React 19 SPA (static/dist)")
     logger.info(" Registered Blueprints: %d", len(app.blueprints))
     logger.info("=" * 60)
 

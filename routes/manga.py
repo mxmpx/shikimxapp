@@ -137,6 +137,7 @@ def _save_manga_persistent(manga_id: int, manga_obj: dict, ttl: int = 86400):
     expires_at = now + ttl
     with _manga_cache_lock:
         _manga_base_cache[manga_id] = {"data": dict(manga_obj), "expires_at": expires_at}
+    conn = None
     try:
         conn = get_connection()
         conn.execute(
@@ -146,6 +147,9 @@ def _save_manga_persistent(manga_id: int, manga_obj: dict, ttl: int = 86400):
         conn.commit()
     except Exception as exc:
         logger.debug("Failed writing manga persistent cache: %s", exc)
+    finally:
+        if conn is not None:
+            conn.close()
 
 
 @manga_bp.route("/api/manga/<int:manga_id>", methods=["GET"])
@@ -162,6 +166,7 @@ def get_manga_details(manga_id):
 
     # 2. SQLite Persistent Cache check (1-2ms, survives restarts)
     cache_key = f"manga_full:{manga_id}"
+    conn = None
     try:
         conn = get_connection()
         row = conn.execute(
@@ -176,6 +181,9 @@ def get_manga_details(manga_id):
             return jsonify(result)
     except Exception as exc:
         logger.debug("Manga SQLite cache lookup error: %s", exc)
+    finally:
+        if conn is not None:
+            conn.close()
 
     # 3. Single unified GraphQL query
     query = """
@@ -257,18 +265,29 @@ def get_manga_details(manga_id):
 
     characters = []
     for r in roles_data:
+        if not isinstance(r, dict):
+            continue
         ch = r.get("character")
         if ch:
+            roles_ru = r.get("roles_russian")
+            roles_en = r.get("roles")
+            first_role = ""
+            if isinstance(roles_ru, list) and roles_ru:
+                first_role = roles_ru[0] or ""
+            elif isinstance(roles_en, list) and roles_en:
+                first_role = roles_en[0] or ""
             characters.append({
                 "id": ch.get("id"),
                 "name": ch.get("name"),
                 "russian": ch.get("russian") or ch.get("name"),
                 "image": fix_image_url(ch.get("image")),
-                "role": r.get("roles_russian", [None])[0] or (r.get("roles", [None])[0]) or ""
+                "role": first_role
             })
 
     related = []
     for r in related_data:
+        if not isinstance(r, dict):
+            continue
         rel_ru = r.get("relation_russian") or r.get("relation") or ""
         item = r.get("anime") or r.get("manga")
         if item:

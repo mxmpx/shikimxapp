@@ -8,7 +8,7 @@ AUTHOR = Mxmpx
 SHIKIMORI_STATUS = Подключено
 
 # Технологический стек (элементы разделяются точкой с запятой)
-STACK = Python 3; Flask; Shikimori REST & GraphQL API; Anicli-API; Vanilla JS; HTML5 / CSS3; SQLite; Service Worker (PWA); JetBrains Mono; Google Sans
+STACK = Python 3.13; Flask; React 19; TypeScript; Vite; Shikimori REST & GraphQL API; Anicli-API; SQLite; Service Worker (PWA); JetBrains Mono; Google Sans
 
 # Возможности приложения (каждый пункт с новой строки)
 [FEATURES]
@@ -35,8 +35,7 @@ STACK = Python 3; Flask; Shikimori REST & GraphQL API; Anicli-API; Vanilla JS; H
 Оптимизация производительности (60fps скролл, content-visibility, async decoding, GPU-изоляция)
 PWA поддержка с оффлайн-режимом (Service Worker) и установкой на устройства
 Полная статистика профиля, список друзей, история и избранное с защитой от rate-limit 429
-Адаптивный дизайн с поддержкой тёмной и светлой тем, мобильная нижняя навигация
-Настройка вида навбара: иконки + названия, только иконки, только названия с синхронизацией в БД
+Адаптивный темный дизайн и мобильная нижняя навигация
 
 # Чейнджлог: заголовок версии — "### версия | дата | название", изменения — строки с "-"
 [CHANGELOG]

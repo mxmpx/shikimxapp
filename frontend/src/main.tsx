@@ -1,9 +1,14 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import { Agentation } from 'agentation'
 import App from './App'
 import './index.css'
 import { applyConfigToDOM } from './config/appConfig'
+
+const DevAgentation = import.meta.env.DEV
+  ? React.lazy(() =>
+      import('agentation').then((m) => ({ default: m.Agentation }))
+    )
+  : null
 
 // Инициализация токенов, геометрии и глобального конфига в DOM
 applyConfigToDOM()
@@ -23,6 +28,10 @@ if (
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <App />
-    {import.meta.env.DEV && <Agentation endpoint="http://localhost:4747" />}
+    {DevAgentation && (
+      <React.Suspense fallback={null}>
+        <DevAgentation endpoint="http://localhost:4747" />
+      </React.Suspense>
+    )}
   </React.StrictMode>
 )

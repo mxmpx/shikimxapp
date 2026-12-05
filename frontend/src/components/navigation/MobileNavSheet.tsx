@@ -27,7 +27,11 @@ const SHEET_GROUPS = [
     items: [
       { id: 'forum' as TabKey, label: 'Форум', icon: 'ti-messages' },
       { id: 'clubs' as TabKey, label: 'Клубы', icon: 'ti-circles-relation' },
-      { id: 'collections' as TabKey, label: 'Коллекции', icon: 'ti-layout-grid' },
+      {
+        id: 'collections' as TabKey,
+        label: 'Коллекции',
+        icon: 'ti-layout-grid',
+      },
       { id: 'critiques' as TabKey, label: 'Рецензии', icon: 'ti-pencil' },
       { id: 'articles' as TabKey, label: 'Статьи', icon: 'ti-file-text' },
       { id: 'users' as TabKey, label: 'Пользователи', icon: 'ti-user' },
@@ -36,7 +40,11 @@ const SHEET_GROUPS = [
   {
     title: 'Разное',
     items: [
-      { id: 'recommendations' as TabKey, label: 'Рекомендации', icon: 'ti-thumb-up' },
+      {
+        id: 'recommendations' as TabKey,
+        label: 'Рекомендации',
+        icon: 'ti-thumb-up',
+      },
       { id: 'calendar' as TabKey, label: 'Календарь', icon: 'ti-calendar' },
     ],
   },
@@ -99,7 +107,13 @@ export function MobileNavSheet({
             borderBottom: '1px solid var(--modal-border)',
           }}
         >
-          <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)' }}>
+          <div
+            style={{
+              fontSize: 16,
+              fontWeight: 700,
+              color: 'var(--text-primary)',
+            }}
+          >
             Все разделы
           </div>
           <button
@@ -173,7 +187,9 @@ export function MobileNavSheet({
                             ? 'rgba(var(--accent-rgb), 0.35)'
                             : 'var(--card-border)'
                         }`,
-                        color: isActive ? 'var(--accent)' : 'var(--text-primary)',
+                        color: isActive
+                          ? 'var(--accent)'
+                          : 'var(--text-primary)',
                         display: 'flex',
                         alignItems: 'center',
                         gap: 10,
@@ -188,10 +204,18 @@ export function MobileNavSheet({
                         className={`ti ${item.icon}`}
                         style={{
                           fontSize: 17,
-                          color: isActive ? 'var(--accent)' : 'var(--text-muted)',
+                          color: isActive
+                            ? 'var(--accent)'
+                            : 'var(--text-muted)',
                         }}
                       />
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      <span
+                        style={{
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
                         {item.label}
                       </span>
                     </button>
@@ -202,7 +226,12 @@ export function MobileNavSheet({
           ))}
 
           {/* Quick Settings & Info actions */}
-          <div style={{ paddingTop: 12, borderTop: '1px solid var(--modal-border)' }}>
+          <div
+            style={{
+              paddingTop: 12,
+              borderTop: '1px solid var(--modal-border)',
+            }}
+          >
             <div
               style={{
                 display: 'flex',

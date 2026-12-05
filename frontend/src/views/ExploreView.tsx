@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import {
   CatalogItem,
   UserProfile,
@@ -42,11 +42,14 @@ export function ExploreView({
   const [news, setNews] = useState<NewsTopic[]>([])
   const [continueList, setContinueList] = useState<ContinueWatchingItem[]>([])
   const [loadingExplore, setLoadingExplore] = useState(true)
+  const [exploreError, setExploreError] = useState<string | null>(null)
+  const [exploreReloadTick, setExploreReloadTick] = useState(0)
 
   // Inline catalog with 6 filters
   const [catalogItems, setCatalogItems] = useState<CatalogItem[]>([])
   const [catalogPage, setCatalogPage] = useState(1)
   const [catalogLoading, setCatalogLoading] = useState(false)
+  const [catalogError, setCatalogError] = useState<string | null>(null)
   const [genre, setGenre] = useState('')
   const [season, setSeason] = useState('')
   const [kind, setKind] = useState('')
@@ -54,23 +57,59 @@ export function ExploreView({
   const [score, setScore] = useState('')
   const [order, setOrder] = useState('popularity')
 
-  // Load explore & continue watching
+  const isAuthenticated = Boolean(userProfile)
+
+  // Load explore feed
   useEffect(() => {
-    Promise.all([fetchExplore(), fetchContinueWatching()])
-      .then(([exp, cont]) => {
+    let cancelled = false
+    setLoadingExplore(true)
+    setExploreError(null)
+    fetchExplore()
+      .then((exp) => {
+        if (cancelled) return
         setOnScreens(exp.on_screens)
         setUpdates(exp.anime_updates)
         setCommunityContent(exp.content)
         setHotTopics(exp.hot)
         setNews([...exp.latest, ...exp.other])
-        setContinueList(Array.isArray(cont) ? cont : [])
       })
-      .finally(() => setLoadingExplore(false))
-  }, [])
+      .catch((err) => {
+        if (!cancelled) {
+          setExploreError(err?.message || 'Не удалось загрузить ленту обзора')
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingExplore(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [exploreReloadTick])
 
-  // Load inline catalog
+  // Load continue watching (re-sync when auth state changes)
+  useEffect(() => {
+    let cancelled = false
+    fetchContinueWatching(isAuthenticated)
+      .then((cont) => {
+        if (!cancelled) {
+          setContinueList(Array.isArray(cont) ? cont : [])
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setContinueList([])
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [isAuthenticated])
+
+  const catalogReqIdRef = useRef(0)
+
+  // Load inline catalog (guarded against out-of-order responses)
   const loadCatalog = async (page = 1, append = false) => {
+    const reqId = ++catalogReqIdRef.current
     setCatalogLoading(true)
+    if (!append) setCatalogError(null)
     try {
       const items = await fetchCatalog(
         page,
@@ -81,14 +120,25 @@ export function ExploreView({
         score,
         order
       )
+      if (reqId !== catalogReqIdRef.current) return
       if (append) {
         setCatalogItems((prev) => [...prev, ...items])
       } else {
         setCatalogItems(items)
       }
       setCatalogPage(page)
+    } catch (err: any) {
+      if (reqId === catalogReqIdRef.current) {
+        console.error('Ошибка каталога:', err)
+        if (!append) {
+          setCatalogItems([])
+          setCatalogError(err?.message || 'Не удалось загрузить каталог')
+        }
+      }
     } finally {
-      setCatalogLoading(false)
+      if (reqId === catalogReqIdRef.current) {
+        setCatalogLoading(false)
+      }
     }
   }
 
@@ -106,15 +156,13 @@ export function ExploreView({
 
   const handleDeleteContinue = async (id: number, e: React.MouseEvent) => {
     e.stopPropagation()
-    await deleteContinueWatching(id)
-    setContinueList((prev) => prev.filter((item) => item.id !== id))
+    await deleteContinueWatching(id, isAuthenticated)
+    setContinueList((prev) =>
+      prev.filter((item) => String(item.id) !== String(id))
+    )
   }
 
-  const featuredAnime = onScreens[0] || {
-    id: 55701,
-    russian: 'Реинкарнация бездельника 2',
-    name: 'Mushoku Tensei II',
-  }
+  const featuredAnime = onScreens[0] || null
 
   return (
     <div className="page-container">
@@ -125,12 +173,47 @@ export function ExploreView({
         onDeleteContinue={handleDeleteContinue}
       />
 
+      {exploreError && (
+        <div
+          style={{
+            marginBottom: 24,
+            padding: '14px 18px',
+            borderRadius: 12,
+            background: 'rgba(239, 68, 68, 0.08)',
+            border: '1px solid rgba(239, 68, 68, 0.25)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            flexWrap: 'wrap',
+          }}
+        >
+          <span style={{ color: '#fca5a5', fontSize: 13 }}>{exploreError}</span>
+          <button
+            onClick={() => setExploreReloadTick((t) => t + 1)}
+            style={{
+              padding: '6px 12px',
+              borderRadius: 8,
+              border: '1px solid var(--border-subtle)',
+              background: 'var(--sub-bg)',
+              color: 'var(--text-primary)',
+              fontSize: 12,
+              cursor: 'pointer',
+            }}
+          >
+            Повторить
+          </button>
+        </div>
+      )}
+
       {/* 2. Seasonal Hero Banner */}
-      <SeasonalHeroBanner
-        featuredAnime={featuredAnime}
-        onOpenAnime={onOpenAnime}
-        onRandomAnime={handleRandomAnime}
-      />
+      {featuredAnime && (
+        <SeasonalHeroBanner
+          featuredAnime={featuredAnime}
+          onOpenAnime={onOpenAnime}
+          onRandomAnime={handleRandomAnime}
+        />
+      )}
 
       {/* 3. News & Hot Topics Row */}
       <NewsAndTopicsRow
@@ -166,6 +249,40 @@ export function ExploreView({
           setOrder={setOrder}
           onRandomAnime={handleRandomAnime}
         />
+
+        {catalogError && !catalogLoading && (
+          <div
+            style={{
+              marginBottom: 16,
+              padding: '12px 16px',
+              borderRadius: 10,
+              background: 'rgba(239, 68, 68, 0.08)',
+              border: '1px solid rgba(239, 68, 68, 0.25)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+            }}
+          >
+            <span style={{ color: '#fca5a5', fontSize: 13 }}>
+              {catalogError}
+            </span>
+            <button
+              onClick={() => loadCatalog(1, false)}
+              style={{
+                padding: '6px 12px',
+                borderRadius: 8,
+                border: '1px solid var(--border-subtle)',
+                background: 'var(--sub-bg)',
+                color: 'var(--text-primary)',
+                fontSize: 12,
+                cursor: 'pointer',
+              }}
+            >
+              Повторить
+            </button>
+          </div>
+        )}
 
         <CatalogGrid
           catalogLoading={catalogLoading}

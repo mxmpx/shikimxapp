@@ -8,7 +8,7 @@ import requests
 from flask import Blueprint, redirect, request, session, url_for, jsonify, current_app
 from utils import CLIENT_ID, CLIENT_SECRET, REDIRECT_URI, APP_NAME, AUTH_URL, TOKEN_URL, WHOAMI_URL, BoundedDict
 from errors import AppError, api_route
-from database import get_or_create_user
+from database import get_or_create_user, get_connection
 
 logger = logging.getLogger("shikimxapp.auth")
 auth_bp = Blueprint('auth', __name__)
@@ -16,6 +16,104 @@ auth_bp = Blueprint('auth', __name__)
 _oauth_lock = threading.Lock()
 _processed_oauth_codes = BoundedDict(maxsize=1000)  # code -> timestamp
 _pending_oauth_states = BoundedDict(maxsize=1000)   # state -> timestamp
+_OAUTH_STATE_TTL = 600
+
+
+def _store_oauth_state(state: str):
+    now = time.time()
+    with _oauth_lock:
+        _pending_oauth_states[state] = now
+    conn = None
+    try:
+        conn = get_connection()
+        conn.execute(
+            "INSERT OR REPLACE INTO api_cache (url, data, expires_at) VALUES (?, ?, ?)",
+            (f"oauth_state:{state}", "1", now + _OAUTH_STATE_TTL),
+        )
+        conn.commit()
+    except Exception as exc:
+        logger.debug("Failed to persist OAuth state to DB: %s", exc)
+    finally:
+        if conn is not None:
+            conn.close()
+
+
+def _consume_oauth_state(state: str) -> bool:
+    if not state:
+        return False
+    now = time.time()
+    mem_valid = False
+    with _oauth_lock:
+        if state in _pending_oauth_states:
+            created_at = _pending_oauth_states.pop(state, 0.0)
+            if now - created_at < _OAUTH_STATE_TTL:
+                mem_valid = True
+
+    db_valid = False
+    conn = None
+    try:
+        conn = get_connection()
+        row = conn.execute(
+            "SELECT expires_at FROM api_cache WHERE url = ?",
+            (f"oauth_state:{state}",),
+        ).fetchone()
+        if row:
+            conn.execute("DELETE FROM api_cache WHERE url = ?", (f"oauth_state:{state}",))
+            conn.commit()
+            if now < float(row["expires_at"]):
+                db_valid = True
+    except Exception as exc:
+        logger.debug("Failed to consume OAuth state from DB: %s", exc)
+    finally:
+        if conn is not None:
+            conn.close()
+
+    return mem_valid or db_valid
+
+
+def _is_code_processed(code: str) -> bool:
+    if not code:
+        return False
+    with _oauth_lock:
+        if code in _processed_oauth_codes:
+            return True
+    now = time.time()
+    conn = None
+    try:
+        conn = get_connection()
+        row = conn.execute(
+            "SELECT expires_at FROM api_cache WHERE url = ?",
+            (f"oauth_code:{code}",),
+        ).fetchone()
+        if row and now < float(row["expires_at"]):
+            return True
+    except Exception:
+        pass
+    finally:
+        if conn is not None:
+            conn.close()
+    return False
+
+
+def _mark_code_processed(code: str):
+    if not code:
+        return
+    now = time.time()
+    with _oauth_lock:
+        _processed_oauth_codes[code] = now
+    conn = None
+    try:
+        conn = get_connection()
+        conn.execute(
+            "INSERT OR REPLACE INTO api_cache (url, data, expires_at) VALUES (?, ?, ?)",
+            (f"oauth_code:{code}", "1", now + _OAUTH_STATE_TTL),
+        )
+        conn.commit()
+    except Exception as exc:
+        logger.debug("Failed to persist redeemed OAuth code to DB: %s", exc)
+    finally:
+        if conn is not None:
+            conn.close()
 
 
 @auth_bp.route("/api/auth/status", methods=["GET"])
@@ -48,8 +146,7 @@ def login():
 
     state = secrets.token_urlsafe(32)
     session["oauth_state"] = state
-    with _oauth_lock:
-        _pending_oauth_states[state] = time.time()
+    _store_oauth_state(state)
 
     params = {
         "client_id": CLIENT_ID,
@@ -69,34 +166,21 @@ def callback():
     error = request.args.get("error")
     state = request.args.get("state")
 
-    # If the user is already authenticated in this session, safely redirect home
-    if session.get("user_id") and session.get("access_token"):
-        logger.info("User already authenticated in session, redirecting to index")
+    # Deduplicate parallel/retried callbacks for the exact same OAuth code,
+    # while still allowing an already-logged-in user to re-authenticate or switch accounts.
+    if code and _is_code_processed(code):
+        logger.info("Duplicate OAuth callback for already redeemed code, redirecting to index")
         return redirect(url_for("profile.index"))
 
-    now = time.time()
-    with _oauth_lock:
-        # Check if code was already redeemed in parallel thread
-        if code and code in _processed_oauth_codes:
-            logger.info("Duplicate OAuth callback for already redeemed code, redirecting to index")
-            return redirect(url_for("profile.index"))
-
     saved_state = session.pop("oauth_state", None)
-
-    is_valid_server_state = False
-    with _oauth_lock:
-        if state and state in _pending_oauth_states:
-            created_at = _pending_oauth_states.pop(state, 0.0)
-            if now - created_at < 600:  # 10 minutes TTL
-                is_valid_server_state = True
+    is_valid_server_state = _consume_oauth_state(state)
 
     if error or not code:
         logger.warning("OAuth callback error: %s", error or "missing code")
         raise AppError(f"Ошибка авторизации: {error or 'код не получен'}", 400)
 
     if not state or not (is_valid_server_state or (saved_state and state == saved_state)):
-        # Check if parallel thread already processed this callback
-        if session.get("user_id"):
+        if code and _is_code_processed(code):
             return redirect(url_for("profile.index"))
         logger.warning("OAuth CSRF state mismatch: received=%s, expected=%s, server_valid=%s", state, saved_state, is_valid_server_state)
         raise AppError("Ошибка безопасности: неверный CSRF токен (state)", 400)
@@ -115,20 +199,27 @@ def callback():
         raise AppError("Не удалось связаться с Shikimori для получения токена", 502, logging.ERROR)
 
     if response.status_code != 200:
-        if session.get("user_id") or (code and code in _processed_oauth_codes):
-            logger.info("Token exchange returned %s but user/code already processed in race, redirecting to index", response.status_code)
+        if code and _is_code_processed(code):
+            logger.info("Token exchange returned %s but code already processed in race, redirecting to index", response.status_code)
             return redirect(url_for("profile.index"))
         logger.error("Token exchange failed (%s): %s", response.status_code, response.text[:200])
         raise AppError("Не удалось получить токен авторизации от Shikimori", response.status_code, logging.ERROR)
 
-    with _oauth_lock:
-        if code:
-            _processed_oauth_codes[code] = time.time()
+    _mark_code_processed(code)
 
-    access_token = response.json().get("access_token")
+    token_payload = response.json()
+    access_token = token_payload.get("access_token")
     if not access_token:
         logger.error("Token response missing access_token")
         raise AppError("Ответ Shikimori не содержит access_token", 502, logging.ERROR)
+
+    refresh_token = token_payload.get("refresh_token")
+    expires_in = token_payload.get("expires_in")
+    session["refresh_token"] = refresh_token
+    try:
+        session["token_expires_at"] = time.time() + int(expires_in)
+    except (TypeError, ValueError):
+        session.pop("token_expires_at", None)
 
     try:
         whoami_res = requests.get(
@@ -162,19 +253,21 @@ def callback():
     return redirect(url_for("profile.index"))
 
 
-@auth_bp.route("/logout", methods=["GET", "POST"])
+@auth_bp.route("/logout", methods=["POST"])
 @auth_bp.route("/api/auth/logout", methods=["POST"])
 def logout():
-    # Protect GET /logout against cross-site link/img triggers
-    if request.method == "GET":
-        sec_site = request.headers.get("Sec-Fetch-Site", "").lower()
-        if sec_site == "cross-site":
-            logger.warning("Blocked cross-site GET /logout invocation")
-            return redirect(url_for("profile.index"))
-
+    # Logout is state-changing, so it must never be triggered by a cross-site
+    # GET (link, image, prefetch). Only POST requests clear the session.
     user_id = session.get("user_id")
     session.clear()
     logger.info("User logged out (user_id=%s)", user_id)
     if request.is_json or request.path.startswith("/api/"):
         return jsonify({"success": True})
+    return redirect(url_for("profile.index"))
+
+
+@auth_bp.route("/logout", methods=["GET"])
+def logout_get_not_allowed():
+    """GET /logout is kept only as a safe redirect; it does not clear the session."""
+    logger.warning("Rejected state-changing GET /logout; use POST instead")
     return redirect(url_for("profile.index"))

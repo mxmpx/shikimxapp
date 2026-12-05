@@ -6,6 +6,8 @@ import json
 import logging
 import threading
 import requests
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from typing import Optional, Dict, Any, Union
 from flask import session
 from dotenv import load_dotenv
@@ -38,6 +40,33 @@ _NO_RETRY_STATUSES = {401, 403, 404}
 _FETCH_MAX_ELAPSED = 30.0
 
 
+def _parse_retry_after(value) -> Optional[float]:
+    """Parse Retry-After as either delta-seconds or an HTTP date."""
+    if value is None:
+        return None
+    try:
+        return max(0.0, float(value))
+    except (TypeError, ValueError):
+        pass
+    try:
+        parsed = parsedate_to_datetime(str(value))
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return max(0.0, (parsed - datetime.now(timezone.utc)).total_seconds())
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def _auth_scope(headers: Optional[Dict[str, str]]) -> str:
+    """Return a short, non-reversible scope marker for authenticated requests."""
+    if not headers:
+        return ""
+    auth = headers.get("Authorization")
+    if not auth:
+        return ""
+    return hashlib.sha256(auth.encode("utf-8")).hexdigest()[:16]
+
+
 class ShikimoriRateLimiter:
     """
     Thread-safe Rate Limiter for the Shikimori API.
@@ -53,29 +82,33 @@ class ShikimoriRateLimiter:
         self.lock = threading.Lock()
 
     def wait(self):
+        # Two-phase reservation: compute the delay under the lock, then sleep
+        # outside it so other worker threads are not blocked unnecessarily.
         with self.lock:
             now = time.time()
-            if now < self.paused_until:
-                sleep_time = self.paused_until - now
+            pause_until = self.paused_until
+            if pause_until > now:
+                sleep_time = pause_until - now
                 logger.warning("RateLimiter: 429 global pause active, sleeping %.2f s", sleep_time)
-                time.sleep(sleep_time)
-                now = time.time()
+            else:
+                sleep_time = 0.0
+        if sleep_time > 0:
+            time.sleep(sleep_time)
 
-            elapsed = now - self.last_request_time
-            if elapsed < self.min_interval:
-                time.sleep(self.min_interval - elapsed)
-
-            self.last_request_time = time.time()
+        with self.lock:
+            now = time.time()
+            earliest = self.last_request_time + self.min_interval
+            wait_for = max(0.0, earliest - now)
+            # Reserve this slot before releasing the lock.
+            self.last_request_time = now + wait_for
+        if wait_for > 0:
+            time.sleep(wait_for)
 
     def report_429(self, retry_after: Optional[Union[str, float]] = None):
         with self.lock:
             now = time.time()
-            if retry_after is not None:
-                try:
-                    pause_duration = float(retry_after)
-                except (ValueError, TypeError):
-                    pause_duration = 3.0
-            else:
+            pause_duration = _parse_retry_after(retry_after)
+            if pause_duration is None:
                 pause_duration = 2.5
             pause_duration += random.uniform(0.2, 0.5)
             self.paused_until = max(self.paused_until, now + pause_duration)
@@ -100,15 +133,71 @@ def _cleanup_api_cache(force: bool = False):
         logger.error("Error cleaning API cache: %s", exc)
 
 
+def refresh_access_token() -> Optional[str]:
+    """Exchange the stored refresh token for a new access token."""
+    refresh_token = session.get("refresh_token")
+    if not refresh_token or not CLIENT_ID or not CLIENT_SECRET:
+        return None
+    try:
+        response = requests.post(
+            TOKEN_URL,
+            headers={"User-Agent": APP_NAME},
+            data={
+                "grant_type": "refresh_token",
+                "client_id": CLIENT_ID,
+                "client_secret": CLIENT_SECRET,
+                "refresh_token": refresh_token,
+            },
+            timeout=10,
+        )
+    except requests.RequestException as exc:
+        logger.warning("OAuth token refresh failed: %s", exc)
+        return None
+
+    if response.status_code != 200:
+        logger.warning("OAuth token refresh returned %s", response.status_code)
+        return None
+
+    payload = response.json()
+    access_token = payload.get("access_token")
+    if not access_token:
+        return None
+
+    session["access_token"] = access_token
+    if payload.get("refresh_token"):
+        session["refresh_token"] = payload["refresh_token"]
+    expires_in = payload.get("expires_in")
+    try:
+        session["token_expires_at"] = time.time() + int(expires_in)
+    except (TypeError, ValueError):
+        session.pop("token_expires_at", None)
+    logger.info("OAuth access token refreshed successfully")
+    return access_token
+
+
 def get_auth_headers() -> Optional[Dict[str, str]]:
     """Return Authorization headers if user is logged into Shikimori in the active session."""
     access_token = session.get("access_token")
     if not access_token:
         return None
+
+    expires_at = session.get("token_expires_at")
+    if expires_at is not None:
+        try:
+            expired = time.time() >= float(expires_at) - 60
+        except (TypeError, ValueError):
+            expired = False
+        if expired:
+            access_token = refresh_access_token() or access_token
+
     return {"User-Agent": APP_NAME, "Authorization": f"Bearer {access_token}"}
 
 
-def fetch_with_retry(url: str, headers: Optional[Dict[str, str]] = None) -> Optional[Any]:
+def fetch_with_retry(
+    url: str,
+    headers: Optional[Dict[str, str]] = None,
+    stale_cache_key: Optional[str] = None,
+) -> Optional[Any]:
     """Execute GET request with 429 rate limit protection, Retry-After handling, and exponential backoff."""
     last_status = None
     start_t = time.monotonic()
@@ -125,11 +214,10 @@ def fetch_with_retry(url: str, headers: Optional[Dict[str, str]] = None) -> Opti
                 return r.json()
             last_status = r.status_code
             if r.status_code == 429:
-                retry_after = r.headers.get("Retry-After")
-                shiki_rate_limiter.report_429(retry_after)
-                wait_sec = float(retry_after) if retry_after else (1.2 * (2 ** attempt) + random.uniform(0.1, 0.4))
-                logger.warning("Rate limit 429 for %s (attempt %d/5), sleeping %.2f s", url, attempt + 1, wait_sec)
-                time.sleep(wait_sec)
+                retry_after = _parse_retry_after(r.headers.get("Retry-After"))
+                backoff = retry_after if retry_after is not None else (1.2 * (2 ** attempt) + random.uniform(0.1, 0.4))
+                shiki_rate_limiter.report_429(backoff)
+                logger.warning("Rate limit 429 for %s (attempt %d/5), paused %.2f s", url, attempt + 1, backoff)
             elif r.status_code in _NO_RETRY_STATUSES:
                 logger.warning("API %s returned %s — fast-exit without retrying", url, r.status_code)
                 break
@@ -143,10 +231,11 @@ def fetch_with_retry(url: str, headers: Optional[Dict[str, str]] = None) -> Opti
     logger.error("All retry attempts exhausted for %s (last status: %s)", url, last_status)
 
     # Stale-while-error fallback
+    lookup_key = stale_cache_key or url
     try:
         conn = get_connection()
         try:
-            row = conn.execute("SELECT data FROM api_cache WHERE url = ?", (url,)).fetchone()
+            row = conn.execute("SELECT data FROM api_cache WHERE url = ?", (lookup_key,)).fetchone()
             if row:
                 logger.warning("Returning stale cache data for %s after failure", url)
                 return json.loads(row["data"])
@@ -174,7 +263,10 @@ def fetch_graphql(
             req_headers[k] = v
 
     cache_payload = json.dumps({"query": query.strip(), "variables": variables or {}}, sort_keys=True)
+    scope = _auth_scope(req_headers)
     cache_key = f"graphql:{hashlib.sha256(cache_payload.encode('utf-8')).hexdigest()}"
+    if scope:
+        cache_key = f"{cache_key}:auth={scope}"
 
     try:
         conn = get_connection()
@@ -212,15 +304,27 @@ def fetch_graphql(
             )
             if r.status_code == 200:
                 resp_json = r.json()
+                if resp_json.get("errors"):
+                    logger.warning(
+                        "GraphQL returned errors (attempt %d/5): %s",
+                        attempt + 1, str(resp_json.get("errors"))[:200],
+                    )
+                    # Never cache a response that contains only errors.
+                    if resp_json.get("data") is None:
+                        last_status = "graphql_error"
+                        time.sleep(0.4 * (attempt + 1))
+                        continue
                 data = resp_json.get("data")
+                if data is not None:
+                    break
+                last_status = "empty_data"
                 break
             last_status = r.status_code
             if r.status_code == 429:
-                retry_after = r.headers.get("Retry-After")
-                shiki_rate_limiter.report_429(retry_after)
-                wait_sec = float(retry_after) if retry_after else (1.2 * (2 ** attempt) + random.uniform(0.1, 0.4))
-                logger.warning("GraphQL 429 rate limit (attempt %d/5), sleeping %.2f s", attempt + 1, wait_sec)
-                time.sleep(wait_sec)
+                retry_after = _parse_retry_after(r.headers.get("Retry-After"))
+                backoff = retry_after if retry_after is not None else (1.2 * (2 ** attempt) + random.uniform(0.1, 0.4))
+                shiki_rate_limiter.report_429(backoff)
+                logger.warning("GraphQL 429 rate limit (attempt %d/5), paused %.2f s", attempt + 1, backoff)
             elif r.status_code in _NO_RETRY_STATUSES:
                 logger.warning("GraphQL returned %s — fast-exit", r.status_code)
                 break
@@ -265,30 +369,33 @@ def fetch_cached_api(url: str, headers: Optional[Dict[str, str]], ttl: int = 180
     _cleanup_api_cache()
     now = time.time()
 
+    scope = _auth_scope(headers)
+    cache_key = f"{url}#auth={scope}" if scope else url
+
     try:
         conn = get_connection()
         try:
             row = conn.execute(
-                "SELECT data, expires_at FROM api_cache WHERE url = ?", (url,)
+                "SELECT data, expires_at FROM api_cache WHERE url = ?", (cache_key,)
             ).fetchone()
             if row:
                 if now < row["expires_at"]:
                     return json.loads(row["data"])
-                conn.execute("DELETE FROM api_cache WHERE url = ?", (url,))
+                conn.execute("DELETE FROM api_cache WHERE url = ?", (cache_key,))
                 conn.commit()
         finally:
             conn.close()
     except Exception as exc:
         logger.error("Error reading API cache: %s", exc)
 
-    data = fetch_with_retry(url, headers)
+    data = fetch_with_retry(url, headers, stale_cache_key=cache_key)
     if data is not None:
         try:
             conn = get_connection()
             try:
                 conn.execute(
                     "INSERT OR REPLACE INTO api_cache (url, data, expires_at) VALUES (?, ?, ?)",
-                    (url, json.dumps(data), now + ttl),
+                    (cache_key, json.dumps(data), now + ttl),
                 )
                 conn.commit()
             finally:
@@ -324,17 +431,18 @@ def fetch_user_rate(target_id: Union[int, str], target_type: str) -> Optional[Di
             conn.close()
 
         if row and row["data"]:
-            rates_list = json.loads(row["data"])
             expires_at = (
                 float(row["expires_at"])
-                if "expires_at" in row.keys()
-                else (time.time() + 1800)
+                if "expires_at" in row.keys() and row["expires_at"] is not None
+                else 0.0
             )
-            set_cached_user_rates(user_id, rates_list, expires_at)
-            found, rate = get_cached_user_rate(user_id, target_id, target_type)
-            if found:
-                return rate
-            return None
+            if time.time() < expires_at:
+                rates_list = json.loads(row["data"])
+                set_cached_user_rates(user_id, rates_list, expires_at)
+                found, rate = get_cached_user_rate(user_id, target_id, target_type)
+                if found:
+                    return rate
+                return None
     except Exception as exc:
         logger.debug("DB rate lookup failed: %s", exc)
 
@@ -370,15 +478,19 @@ def invalidate_user_rates_cache():
     if not user_id:
         return
     prefix = f"{SHIKIMORI_BASE}/api/v2/user_rates"
+    conn = None
     try:
         conn = get_connection()
         conn.execute("DELETE FROM api_cache WHERE url LIKE ?", (f"{prefix}%{user_id}%",))
+        conn.execute("DELETE FROM api_cache WHERE url LIKE ?", (f"{SHIKIMORI_BASE}/api/users/{user_id}/history%",))
         conn.execute("DELETE FROM api_cache WHERE url = ?", (f"history:user_{user_id}",))
         conn.execute("DELETE FROM api_cache WHERE url = ?", (f"rates:user_{user_id}",))
         conn.commit()
-        conn.close()
     except Exception as exc:
         logger.error("Error invalidating API cache: %s", exc)
+    finally:
+        if conn is not None:
+            conn.close()
     try:
         from routes.history import invalidate_user_history_cache
         invalidate_user_history_cache(user_id)

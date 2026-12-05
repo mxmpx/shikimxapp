@@ -37,7 +37,7 @@ def api_profile():
 
     profile = get_fast_user_profile(user_id, headers)
     if not profile:
-        return jsonify({"authenticated": False, "nickname": None}), 200
+        return jsonify({"error": "Profile temporarily unavailable"}), 502
 
     avatar = profile.get("avatar")
     if not avatar and isinstance(profile.get("image"), dict):
