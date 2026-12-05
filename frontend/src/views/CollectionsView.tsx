@@ -7,6 +7,7 @@ export function CollectionsView() {
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [page, setPage] = useState(1)
   const [hasMore, setHasMore] = useState(true)
 
@@ -15,6 +16,7 @@ export function CollectionsView() {
       setLoadingMore(true)
     } else {
       setLoading(true)
+      setError(null)
     }
 
     try {
@@ -28,7 +30,13 @@ export function CollectionsView() {
       } else {
         setCollections(data)
       }
-      setHasMore(data.length >= 25)
+      setHasMore(data.length === 60)
+    } catch (err: any) {
+      if (!append) {
+        setCollections([])
+        setError(err?.message || 'Не удалось загрузить коллекции')
+      }
+      setHasMore(false)
     } finally {
       if (append) {
         setLoadingMore(false)
@@ -165,6 +173,32 @@ export function CollectionsView() {
           />{' '}
           Загрузка коллекций...
         </div>
+      ) : error ? (
+        <div
+          style={{
+            textAlign: 'center',
+            padding: '60px 0',
+            color: 'var(--text-dim)',
+          }}
+        >
+          <div style={{ color: '#f87171', marginBottom: 12, fontSize: 14 }}>
+            {error}
+          </div>
+          <button
+            onClick={() => loadCollections(search, 1, false)}
+            style={{
+              padding: '8px 16px',
+              borderRadius: 8,
+              border: '1px solid var(--border-subtle)',
+              background: 'var(--sub-bg)',
+              color: 'var(--text-primary)',
+              cursor: 'pointer',
+              fontSize: 13,
+            }}
+          >
+            Повторить попытку
+          </button>
+        </div>
       ) : collections.length === 0 ? (
         <div
           style={{
@@ -189,7 +223,8 @@ export function CollectionsView() {
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(min(270px, 100%), 1fr))',
+              gridTemplateColumns:
+                'repeat(auto-fill, minmax(min(270px, 100%), 1fr))',
               gap: 14,
             }}
           >
@@ -198,12 +233,9 @@ export function CollectionsView() {
               return (
                 <a
                   key={c.id}
-                  href={
-                    (c.url || `https://shikimori.io/collections/${c.id}`).replace(
-                      'shikimori.one',
-                      'shikimori.io'
-                    )
-                  }
+                  href={(
+                    c.url || `https://shikimori.io/collections/${c.id}`
+                  ).replace('shikimori.one', 'shikimori.io')}
                   target="_blank"
                   rel="noreferrer"
                   style={{

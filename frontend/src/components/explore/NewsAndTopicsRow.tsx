@@ -19,7 +19,8 @@ export function NewsAndTopicsRow({
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))',
+          gridTemplateColumns:
+            'repeat(auto-fit, minmax(min(280px, 100%), 1fr))',
           gap: 16,
         }}
       >
@@ -51,12 +52,15 @@ export function NewsAndTopicsRow({
                   color: 'var(--text-primary)',
                 }}
               >
-                <i className="ti ti-news" style={{ color: 'var(--text-dim)' }} />
+                <i
+                  className="ti ti-news"
+                  style={{ color: 'var(--text-dim)' }}
+                />
                 <span>Новости индустрии</span>
               </div>
               {onNavigateTab && (
                 <button
-                  onClick={() => onNavigateTab('forum')}
+                  onClick={() => onNavigateTab('forum:news')}
                   className="touch-btn"
                   style={{
                     background: 'none',
@@ -80,12 +84,9 @@ export function NewsAndTopicsRow({
               {news.slice(0, 5).map((n) => (
                 <a
                   key={n.id}
-                  href={
-                    (n.url || `https://shikimori.io/forum/news/${n.id}`).replace(
-                      'shikimori.one',
-                      'shikimori.io'
-                    )
-                  }
+                  href={(
+                    n.url || `https://shikimori.io/forum/news/${n.id}`
+                  ).replace('shikimori.one', 'shikimori.io')}
                   target="_blank"
                   rel="noreferrer"
                   style={{
@@ -100,7 +101,8 @@ export function NewsAndTopicsRow({
                     alignItems: 'center',
                   }}
                   onMouseEnter={(e) =>
-                    (e.currentTarget.style.background = 'var(--subtle-hover-bg)')
+                    (e.currentTarget.style.background =
+                      'var(--subtle-hover-bg)')
                   }
                   onMouseLeave={(e) =>
                     (e.currentTarget.style.background = 'transparent')
@@ -191,7 +193,10 @@ export function NewsAndTopicsRow({
                   color: 'var(--text-primary)',
                 }}
               >
-                <i className="ti ti-flame" style={{ color: 'var(--text-dim)' }} />
+                <i
+                  className="ti ti-flame"
+                  style={{ color: 'var(--text-dim)' }}
+                />
                 <span>Темы дня</span>
               </div>
               {onNavigateTab && (
@@ -220,12 +225,9 @@ export function NewsAndTopicsRow({
               {hotTopics.slice(0, 5).map((t) => (
                 <a
                   key={t.id}
-                  href={
-                    (t.url || `https://shikimori.io/forum/animanga/${t.id}`).replace(
-                      'shikimori.one',
-                      'shikimori.io'
-                    )
-                  }
+                  href={(
+                    t.url || `https://shikimori.io/forum/animanga/${t.id}`
+                  ).replace('shikimori.one', 'shikimori.io')}
                   target="_blank"
                   rel="noreferrer"
                   style={{
@@ -237,7 +239,8 @@ export function NewsAndTopicsRow({
                     transition: 'background 0.15s ease',
                   }}
                   onMouseEnter={(e) =>
-                    (e.currentTarget.style.background = 'var(--subtle-hover-bg)')
+                    (e.currentTarget.style.background =
+                      'var(--subtle-hover-bg)')
                   }
                   onMouseLeave={(e) =>
                     (e.currentTarget.style.background = 'transparent')

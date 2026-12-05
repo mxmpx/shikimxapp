@@ -17,6 +17,59 @@ rates_bp = Blueprint('rates', __name__)
 
 RATES_CACHE_TTL = 1800  # 30 minutes
 
+VALID_TARGET_TYPES = {"Anime", "Manga"}
+VALID_RATE_STATUSES = {
+    "planned", "watching", "rewatching", "rereading", "completed", "on_hold", "dropped",
+}
+MAX_RATE_TEXT_LENGTH = 4000
+
+
+def _coerce_non_negative_int(value, default=0, max_value=None):
+    """Convert a client-supplied value to a bounded non-negative integer."""
+    if value is None or value == "":
+        return default
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        raise AppError("Некорректное числовое значение", 400)
+    if number < 0:
+        raise AppError("Числовое значение не может быть отрицательным", 400)
+    if max_value is not None:
+        number = min(number, max_value)
+    return number
+
+
+def _validate_rate_input(data):
+    """Validate and normalise the user rate payload coming from the client."""
+    target_type = data.get("target_type", "Anime")
+    if target_type not in VALID_TARGET_TYPES:
+        raise AppError("Некорректный target_type", 400)
+
+    status = data.get("status", "watching")
+    if status not in VALID_RATE_STATUSES:
+        raise AppError("Некорректный статус оценки", 400)
+    if status == "rereading" and target_type == "Anime":
+        status = "rewatching"
+
+    score = _coerce_non_negative_int(data.get("score", 0), max_value=10)
+    text = data.get("text", "") or ""
+    if not isinstance(text, str):
+        raise AppError("Некорректный текст оценки", 400)
+    if len(text) > MAX_RATE_TEXT_LENGTH:
+        raise AppError("Текст оценки слишком длинный", 400)
+
+    return {
+        "target_type": target_type,
+        "status": status,
+        "score": score,
+        "episodes": _coerce_non_negative_int(data.get("episodes", 0)),
+        "chapters": _coerce_non_negative_int(data.get("chapters", 0)),
+        "volumes": _coerce_non_negative_int(data.get("volumes", 0)),
+        "text": text,
+        "rewatches": _coerce_non_negative_int(data.get("rewatches", 0)),
+    }
+
+
 from services.rates_cache import (
     _rates_mem_cache,
     _rates_locks,
@@ -26,22 +79,22 @@ from services.rates_cache import (
 )
 
 
-def _verify_rate_ownership(user_id, rate_id, headers):
-    """Check that rate_id belongs to user_id to defeat IDOR attacks."""
+def _get_verified_rate_record(user_id, rate_id, headers):
+    """Verify rate ownership and return the rate dict if found, or raise 403 on IDOR."""
     if not user_id or not rate_id:
-        return False
+        return None
     uid = str(user_id)
     rid = str(rate_id)
 
-    # 1. Check in-memory rates cache
+    # 1. Check in-memory or DB rates cache
     mem = _rates_mem_cache.get(uid)
     rates_data = mem.get("data") if mem else None
     if not rates_data:
         rates_data, _ = _get_cached_rates_from_db(uid)
     if rates_data:
         for r in rates_data:
-            if str(r.get("id")) == rid:
-                return True
+            if str(r.get("id")) == rid and r.get("target_id") is not None and r.get("target_type"):
+                return r
 
     # 2. Check directly via Shikimori API
     try:
@@ -50,14 +103,24 @@ def _verify_rate_ownership(user_id, rate_id, headers):
         if r.status_code == 200:
             rate_info = r.json()
             if str(rate_info.get("user_id")) == uid:
-                return True
+                return rate_info
             logger.warning("IDOR attempt: user %s tried accessing rate %s owned by user %s", uid, rid, rate_info.get("user_id"))
-            return False
+            raise AppError("Доступ запрещен: оценка не принадлежит текущему пользователю", 403)
         elif r.status_code == 404:
-            return False
+            return None
+    except AppError:
+        raise
     except Exception as exc:
         logger.warning("Error verifying rate ownership for rate_id=%s: %s", rid, exc)
-    return False
+    return None
+
+
+def _verify_rate_ownership(user_id, rate_id, headers):
+    """Check that rate_id belongs to user_id to defeat IDOR attacks."""
+    try:
+        return _get_verified_rate_record(user_id, rate_id, headers) is not None
+    except AppError:
+        return False
 
 
 def _get_cached_rates_from_db(user_id):
@@ -500,24 +563,46 @@ def save_user_rate():
 
     data = request.get_json(silent=True) or {}
     target_id = data.get("target_id")
-    target_type = data.get("target_type", "Anime")  # Anime or Manga
     rate_id = data.get("id")
 
     if not target_id:
         raise AppError("Не указан target_id", 400)
+    try:
+        target_id = int(target_id)
+    except (TypeError, ValueError):
+        raise AppError("Некорректный target_id", 400)
+    if target_id <= 0:
+        raise AppError("Некорректный target_id", 400)
 
+    validated = _validate_rate_input(data)
+    target_type = validated["target_type"]
     rate_payload = {
-        "status": data.get("status", "watching"),
-        "score": data.get("score", 0),
-        "episodes": data.get("episodes", 0),
-        "chapters": data.get("chapters", 0),
-        "volumes": data.get("volumes", 0),
-        "text": data.get("text", "") or "",
+        "status": validated["status"],
+        "score": validated["score"],
+        "text": validated["text"],
     }
+    if target_type == "Anime":
+        rate_payload["episodes"] = validated["episodes"]
+    else:
+        rate_payload["chapters"] = validated["chapters"]
+        rate_payload["volumes"] = validated["volumes"]
     if "rewatches" in data:
-        rate_payload["rewatches"] = data.get("rewatches", 0)
+        rate_payload["rewatches"] = validated["rewatches"]
 
-    # If rate_id is missing, check if user already has a rate for this target
+    if rate_id:
+        existing_record = _get_verified_rate_record(user_id, rate_id, headers)
+        if (
+            not existing_record
+            or str(existing_record.get("target_id")) != str(target_id)
+            or existing_record.get("target_type") != target_type
+        ):
+            logger.warning(
+                "Rate id=%s does not match target %s(%s) for user=%s; resolving by target",
+                rate_id, target_id, target_type, user_id,
+            )
+            rate_id = None
+
+    # If rate_id is missing or mismatched, check if user already has a rate for this target
     if not rate_id:
         check_url = f"{SHIKIMORI_BASE}/api/v2/user_rates?user_id={user_id}&target_id={target_id}&target_type={target_type}"
         try:
@@ -531,8 +616,6 @@ def save_user_rate():
 
     try:
         if rate_id:
-            if not _verify_rate_ownership(user_id, rate_id, headers):
-                raise AppError("Доступ запрещен: оценка не принадлежит текущему пользователю", 403)
             # PATCH existing
             url = f"{SHIKIMORI_BASE}/api/v2/user_rates/{rate_id}"
             r = requests.patch(url, headers=headers, json={"user_rate": rate_payload}, timeout=10)
@@ -574,38 +657,56 @@ def increment_user_rate():
 
     if not target_id:
         raise AppError("Не указан target_id", 400)
+    try:
+        target_id = int(target_id)
+    except (TypeError, ValueError):
+        raise AppError("Некорректный target_id", 400)
+    if target_type not in VALID_TARGET_TYPES:
+        raise AppError("Некорректный target_type", 400)
+    total_count = _coerce_non_negative_int(total_count)
 
     # Fetch existing rate
     check_url = f"{SHIKIMORI_BASE}/api/v2/user_rates?user_id={user_id}&target_id={target_id}&target_type={target_type}"
     existing_rate = None
     try:
         chk_res = requests.get(check_url, headers=headers, timeout=8)
-        if chk_res.status_code == 200 and isinstance(chk_res.json(), list) and len(chk_res.json()) > 0:
-            existing_rate = chk_res.json()[0]
-    except Exception as exc:
+        if chk_res.status_code == 200:
+            chk_payload = chk_res.json()
+            if isinstance(chk_payload, list) and len(chk_payload) > 0:
+                existing_rate = chk_payload[0]
+        elif chk_res.status_code not in (404,):
+            logger.warning("Rate lookup for increment returned %s", chk_res.status_code)
+            raise AppError("Не удалось получить текущий прогресс", 502)
+    except requests.RequestException as exc:
         logger.error("Failed to query rate for increment: %s", exc)
+        raise AppError("Не удалось получить текущий прогресс", 502)
+    except ValueError as exc:
+        logger.error("Invalid JSON from rate lookup for increment: %s", exc)
+        raise AppError("Не удалось получить текущий прогресс", 502)
 
     headers["Content-Type"] = "application/json"
 
-    if existing_rate:
+    field = "episodes" if target_type == "Anime" else "chapters"
+    if existing_rate and existing_rate.get("id"):
         rate_id = existing_rate.get("id")
-        current_ep = existing_rate.get("episodes" if target_type == "Anime" else "chapters") or 0
+        try:
+            current_ep = int(existing_rate.get(field) or 0)
+        except (TypeError, ValueError):
+            current_ep = 0
         new_ep = current_ep + 1
-        new_status = existing_rate.get("status")
+        new_status = existing_rate.get("status") or "watching"
 
-        if total_count and new_ep >= total_count:
+        if total_count > 0 and new_ep >= total_count:
             new_status = "completed"
         elif new_status == "planned":
             new_status = "watching"
 
-        field = "episodes" if target_type == "Anime" else "chapters"
         payload = {"user_rate": {field: new_ep, "status": new_status}}
         url = f"{SHIKIMORI_BASE}/api/v2/user_rates/{rate_id}"
-        r = requests.patch(url, headers=headers, json=payload, timeout=10)
     else:
+        existing_rate = None
         new_ep = 1
-        new_status = "completed" if total_count and new_ep >= total_count else "watching"
-        field = "episodes" if target_type == "Anime" else "chapters"
+        new_status = "completed" if total_count > 0 and new_ep >= total_count else "watching"
         payload = {
             "user_rate": {
                 "user_id": user_id,
@@ -616,7 +717,15 @@ def increment_user_rate():
             }
         }
         url = f"{SHIKIMORI_BASE}/api/v2/user_rates"
-        r = requests.post(url, headers=headers, json=payload, timeout=10)
+
+    try:
+        if existing_rate:
+            r = requests.patch(url, headers=headers, json=payload, timeout=10)
+        else:
+            r = requests.post(url, headers=headers, json=payload, timeout=10)
+    except requests.RequestException as exc:
+        logger.error("Rate increment request failed: %s", exc)
+        raise AppError("Не удалось обновить прогресс", 502)
 
     if r.status_code not in (200, 201):
         logger.warning("Rate increment error %s: %s", r.status_code, r.text[:200])
@@ -625,8 +734,13 @@ def increment_user_rate():
     from utils import invalidate_user_rates_cache
     invalidate_user_rates_cache()
 
+    try:
+        rate_resp = r.json()
+    except ValueError:
+        rate_resp = {}
+
     logger.info("Incremented progress for user=%s target=%s -> %s", user_id, target_id, new_ep)
-    return jsonify({"success": True, "rate": r.json()})
+    return jsonify({"success": True, "rate": rate_resp})
 
 
 @rates_bp.route("/api/rate/<int:rate_id>", methods=["DELETE"])
@@ -644,10 +758,16 @@ def delete_user_rate(rate_id=None):
         if not rate_id and data.get("target_id"):
             target_id = data.get("target_id")
             target_type = data.get("target_type", "Anime")
+            if target_type not in VALID_TARGET_TYPES:
+                raise AppError("Некорректный target_type", 400)
             check_url = f"{SHIKIMORI_BASE}/api/v2/user_rates?user_id={user_id}&target_id={target_id}&target_type={target_type}"
-            chk = requests.get(check_url, headers=headers, timeout=8)
-            if chk.status_code == 200 and len(chk.json()) > 0:
-                rate_id = chk.json()[0].get("id")
+            try:
+                chk = requests.get(check_url, headers=headers, timeout=8)
+                payload = chk.json() if chk.status_code == 200 else None
+                if isinstance(payload, list) and payload:
+                    rate_id = payload[0].get("id")
+            except (requests.RequestException, ValueError) as exc:
+                logger.warning("Failed to look up rate for deletion: %s", exc)
 
     if not rate_id:
         raise AppError("Не указан ID оценки", 400)

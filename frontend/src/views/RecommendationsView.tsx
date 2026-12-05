@@ -11,6 +11,7 @@ export function RecommendationsView({ onOpenAnime }: RecommendationsViewProps) {
   const [items, setItems] = useState<CatalogItem[]>([])
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [page, setPage] = useState(1)
   const [hasMore, setHasMore] = useState(true)
 
@@ -19,6 +20,7 @@ export function RecommendationsView({ onOpenAnime }: RecommendationsViewProps) {
       setLoadingMore(true)
     } else {
       setLoading(true)
+      setError(null)
     }
 
     try {
@@ -33,6 +35,12 @@ export function RecommendationsView({ onOpenAnime }: RecommendationsViewProps) {
         setItems(data)
       }
       setHasMore(data.length >= 18)
+    } catch (err: any) {
+      if (!append) {
+        setItems([])
+        setError(err?.message || 'Не удалось загрузить рекомендации')
+      }
+      setHasMore(false)
     } finally {
       if (append) {
         setLoadingMore(false)
@@ -112,6 +120,32 @@ export function RecommendationsView({ onOpenAnime }: RecommendationsViewProps) {
             style={{ fontSize: 24, marginRight: 10, color: 'var(--accent)' }}
           />{' '}
           Подбор рекомендаций...
+        </div>
+      ) : error ? (
+        <div
+          style={{
+            textAlign: 'center',
+            padding: '60px 0',
+            color: 'var(--text-dim)',
+          }}
+        >
+          <div style={{ color: '#f87171', marginBottom: 12, fontSize: 14 }}>
+            {error}
+          </div>
+          <button
+            onClick={() => loadRecommendations(1, false)}
+            style={{
+              padding: '8px 16px',
+              borderRadius: 8,
+              border: '1px solid var(--border-subtle)',
+              background: 'var(--sub-bg)',
+              color: 'var(--text-primary)',
+              cursor: 'pointer',
+              fontSize: 13,
+            }}
+          >
+            Повторить попытку
+          </button>
         </div>
       ) : items.length === 0 ? (
         <div

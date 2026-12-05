@@ -1,9 +1,11 @@
 import json
 import logging
+import re
+from urllib.parse import urlparse
 from flask import Blueprint, jsonify, request, session
 from database import (
-    get_or_create_user, get_user_settings, set_user_settings,
-    get_user_setting, set_user_setting
+    get_or_create_user, get_user_by_shikimori_id, get_user_settings,
+    set_user_settings, get_user_setting, set_user_setting
 )
 
 logger = logging.getLogger("shikimxapp.settings")
@@ -11,29 +13,119 @@ settings_bp = Blueprint('settings', __name__)
 
 DEFAULT_SETTINGS = {
     "background": {
-        "mode": "theme",  # theme — фон темы | color — свой цвет | image — своё фото
+        "mode": "color",  # color — свой цвет | image — своё фото
         "color": "",
         "image": "",
     },
-    "navbar_view": "full",
     "section_visibility": {},
     "language": "ru"
 }
 
 
-ALLOWED_SETTINGS_KEYS = set(DEFAULT_SETTINGS.keys()) | {"theme", "player", "sidebar", "video_player"}
+ALLOWED_SETTINGS_KEYS = set(DEFAULT_SETTINGS.keys()) | {"player", "sidebar", "video_player"}
+MAX_AUTH_SETTING_VAL_BYTES = 16384
 MAX_GUEST_SETTING_VAL_BYTES = 512
+MAX_AUTH_CONTINUE_WATCHING = 30
 MAX_GUEST_CONTINUE_WATCHING = 5
+_SAFE_COLOR_RE = re.compile(r'^(?:#[0-9a-fA-F]{3,8}|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\))?$')
 
 
-def _get_current_user_id():
-    """Get the current logged-in user's internal database ID from session."""
+def _sanitize_background_setting(value):
+    """Validate and normalize background setting to prevent CSS injection."""
+    if not isinstance(value, dict):
+        return dict(DEFAULT_SETTINGS["background"])
+    mode = value.get("mode", "color")
+    if mode not in ("color", "image"):
+        mode = "color"
+
+    raw_color = value.get("color", "")
+    color = raw_color.strip() if isinstance(raw_color, str) else ""
+    if not _SAFE_COLOR_RE.match(color):
+        color = ""
+
+    raw_image = value.get("image", "")
+    image = ""
+    if isinstance(raw_image, str):
+        candidate = raw_image.strip()
+        if candidate and len(candidate) <= 1024 and not any(c in candidate for c in ('"', "'", "(", ")", ";", "\\", "\n", "\r")):
+            parsed = urlparse(candidate)
+            if parsed.scheme in ("http", "https") and parsed.netloc:
+                image = candidate
+
+    return {"mode": mode, "color": color, "image": image}
+
+
+def _validate_setting_entry(key, value, max_bytes):
+    """Validate a setting key and serialized size; return (ok, normalized_value)."""
+    if key not in ALLOWED_SETTINGS_KEYS:
+        return False, None
+    if key == "background":
+        value = _sanitize_background_setting(value)
+    try:
+        serialized = json.dumps(value)
+    except (TypeError, ValueError):
+        return False, None
+    if len(serialized.encode("utf-8")) > max_bytes:
+        return False, None
+    return True, value
+
+
+def _normalize_continue_watching_item(item):
+    """Normalize and bound a single continue_watching item."""
+    if not isinstance(item, dict):
+        return None
+    anime_id = item.get("id") or item.get("anime_id")
+    if not anime_id:
+        return None
+    try:
+        norm_id = int(anime_id)
+    except (ValueError, TypeError):
+        return None
+    if norm_id <= 0:
+        return None
+
+    title = str(item.get("title") or item.get("name") or "")[:160]
+    image = str(item.get("image") or "")[:512]
+    try:
+        episode = max(1, int(item.get("episode") or item.get("ep") or 1))
+    except (ValueError, TypeError):
+        episode = 1
+    try:
+        total_episodes = max(0, int(item.get("total_episodes") or 0))
+    except (ValueError, TypeError):
+        total_episodes = 0
+
+    normalized = {
+        "id": norm_id,
+        "title": title,
+        "image": image,
+        "episode": episode,
+        "total_episodes": total_episodes,
+        "translation": str(item.get("translation") or "")[:120],
+        "updated_at": str(item.get("updated_at") or "")[:40],
+    }
+    for num_key in ("time", "duration"):
+        if item.get(num_key) is not None:
+            try:
+                normalized[num_key] = max(0, int(item[num_key]))
+            except (ValueError, TypeError):
+                pass
+    return normalized
+
+
+def _get_current_user_id(create=False):
+    """Get the current logged-in user's internal database ID from session.
+
+    Read-only by default: GET requests must never insert rows as a side effect.
+    """
     shikimori_id = session.get("user_id")
 
     if shikimori_id:
-        # Find or create user by shikimori_id
-        user = get_or_create_user(shikimori_id=shikimori_id)
-        return user["id"]
+        if create:
+            user = get_or_create_user(shikimori_id=shikimori_id)
+        else:
+            user = get_user_by_shikimori_id(shikimori_id)
+        return user["id"] if user else None
     return None
 
 
@@ -65,27 +157,32 @@ def save_settings():
     if not data or not isinstance(data, dict):
         return jsonify({"error": "Некорректные данные"}), 400
 
-    user_id = _get_current_user_id()
-    if user_id:
-        set_user_settings(user_id, data)
-        logger.info("Settings saved in DB for user_id=%s: %s", user_id, list(data.keys()))
-    else:
-        for k, v in data.items():
-            if k in ALLOWED_SETTINGS_KEYS:
-                # Prevent cookie overflow on guest sessions
-                try:
-                    val_str = json.dumps(v)
-                    if len(val_str) <= MAX_GUEST_SETTING_VAL_BYTES:
-                        session[f"setting_{k}"] = v
-                except (TypeError, ValueError):
-                    pass
+    user_id = _get_current_user_id(create=True)
+    max_bytes = MAX_AUTH_SETTING_VAL_BYTES if user_id else MAX_GUEST_SETTING_VAL_BYTES
+    filtered = {}
+    for k, v in data.items():
+        ok, normalized = _validate_setting_entry(k, v, max_bytes)
+        if ok:
+            filtered[k] = normalized
 
-    return jsonify({"success": True, "settings": data})
+    if not filtered:
+        return jsonify({"error": "Нет допустимых настроек для сохранения"}), 400
+
+    if user_id:
+        set_user_settings(user_id, filtered)
+        logger.info("Settings saved in DB for user_id=%s: %s", user_id, list(filtered.keys()))
+    else:
+        for k, v in filtered.items():
+            session[f"setting_{k}"] = v
+
+    return jsonify({"success": True, "settings": filtered})
 
 
 @settings_bp.route("/api/settings/<key>", methods=["GET"])
 def get_setting(key):
     """Get a single setting for the current user."""
+    if key not in ALLOWED_SETTINGS_KEYS:
+        return jsonify({"error": "Недопустимый ключ настройки"}), 400
     user_id = _get_current_user_id()
 
     if user_id:
@@ -101,25 +198,27 @@ def get_setting(key):
 @settings_bp.route("/api/settings/<key>", methods=["POST"])
 def save_setting(key):
     """Save a single setting for the current user."""
+    if key not in ALLOWED_SETTINGS_KEYS:
+        return jsonify({"error": "Недопустимый ключ настройки"}), 400
+
     data = request.get_json(silent=True)
     if data is None:
         return jsonify({"error": "Некорректные данные"}), 400
 
     val = data.get("value", data) if isinstance(data, dict) else data
-    user_id = _get_current_user_id()
+    user_id = _get_current_user_id(create=True)
+    max_bytes = MAX_AUTH_SETTING_VAL_BYTES if user_id else MAX_GUEST_SETTING_VAL_BYTES
+    ok, normalized = _validate_setting_entry(key, val, max_bytes)
+    if not ok:
+        return jsonify({"error": "Некорректное значение настройки"}), 400
+
     if user_id:
-        set_user_setting(user_id, key, val)
+        set_user_setting(user_id, key, normalized)
         logger.info("Setting '%s' saved in DB for user_id=%s", key, user_id)
     else:
-        if key in ALLOWED_SETTINGS_KEYS:
-            try:
-                val_str = json.dumps(val)
-                if len(val_str) <= MAX_GUEST_SETTING_VAL_BYTES:
-                    session[f"setting_{key}"] = val
-            except (TypeError, ValueError):
-                pass
+        session[f"setting_{key}"] = normalized
 
-    return jsonify({"success": True, "key": key, "value": val})
+    return jsonify({"success": True, "key": key, "value": normalized})
 
 
 # ==================== CONTINUE WATCHING DB API ====================
@@ -141,7 +240,7 @@ def get_continue_watching():
 @settings_bp.route("/api/continue_watching", methods=["POST"])
 def save_continue_watching():
     """Save or update continue watching list for the current user in database or session."""
-    user_id = _get_current_user_id()
+    user_id = _get_current_user_id(create=True)
     req_data = request.get_json(silent=True)
     if not req_data:
         return jsonify({"error": "Некорректные данные"}), 400
@@ -155,27 +254,33 @@ def save_continue_watching():
         current_list = []
 
     if isinstance(req_data, list):
-        new_list = req_data
+        new_list = []
+        seen_ids = set()
+        for raw_item in req_data:
+            norm = _normalize_continue_watching_item(raw_item)
+            if norm and norm["id"] not in seen_ids:
+                seen_ids.add(norm["id"])
+                new_list.append(norm)
+                if len(new_list) >= MAX_AUTH_CONTINUE_WATCHING:
+                    break
     elif isinstance(req_data, dict):
-        anime_id = req_data.get("id") or req_data.get("anime_id")
-        if not anime_id:
-            return jsonify({"error": "Missing anime id"}), 400
-        try:
-            req_data["id"] = int(anime_id)
-        except (ValueError, TypeError):
-            req_data["id"] = anime_id
+        norm = _normalize_continue_watching_item(req_data)
+        if not norm:
+            return jsonify({"error": "Missing or invalid anime id"}), 400
+        anime_id = norm["id"]
         current_list = [
             item for item in current_list
-            if str(item.get("id")) != str(anime_id) and str(item.get("anime_id")) != str(anime_id)
+            if isinstance(item, dict) and str(item.get("id")) != str(anime_id) and str(item.get("anime_id")) != str(anime_id)
         ]
-        current_list.insert(0, req_data)
-        new_list = current_list[:30]
+        current_list.insert(0, norm)
+        new_list = current_list[:MAX_AUTH_CONTINUE_WATCHING]
     else:
         return jsonify({"error": "Invalid format"}), 400
 
     if user_id:
         set_user_settings(user_id, {"continue_watching": new_list})
         logger.info("Saved continue_watching for user_id=%s (%d items)", user_id, len(new_list))
+        response_data = new_list
     else:
         # Keep minimal fields and small count in session cookie for guests to prevent overflow
         slim_list = [
@@ -190,8 +295,9 @@ def save_continue_watching():
         session["continue_watching"] = slim_list
         session.modified = True
         logger.info("Saved compact continue_watching in session for guest (%d items)", len(slim_list))
+        response_data = slim_list
 
-    return jsonify({"success": True, "data": new_list})
+    return jsonify({"success": True, "data": response_data})
 
 
 @settings_bp.route("/api/continue_watching/<int:anime_id>", methods=["DELETE"])

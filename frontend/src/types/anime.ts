@@ -121,9 +121,11 @@ export interface AnicliStreamData {
 
 export interface CatalogItem {
   id: number
+  content_type?: 'anime' | 'manga'
   name: string
   russian: string
   image: string
+  url?: string
   score?: number | string | null
   kind?: string
   status?: string

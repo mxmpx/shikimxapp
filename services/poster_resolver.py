@@ -1,10 +1,11 @@
 import re
 import logging
 from typing import Dict, List, Optional, Union, Any
+from services.cache_utils import BoundedDict
 
 logger = logging.getLogger("shikimxapp.poster_resolver")
 
-_franchise_poster_mem_cache: Dict[tuple, str] = {}
+_franchise_poster_mem_cache = BoundedDict(maxsize=1000)
 
 
 def unwrap_camo_url(url: str) -> str:

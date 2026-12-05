@@ -89,9 +89,7 @@ export function AnimeRelatedTimeline({ related }: AnimeRelatedTimelineProps) {
                     width: isMain ? 14 : 10,
                     height: isMain ? 14 : 10,
                     borderRadius: '50%',
-                    background: isMain
-                      ? '#6366f1'
-                      : 'rgba(255, 255, 255, 0.2)',
+                    background: isMain ? '#6366f1' : 'rgba(255, 255, 255, 0.2)',
                     border: isMain
                       ? '2px solid #818cf8'
                       : '1px solid rgba(255, 255, 255, 0.1)',

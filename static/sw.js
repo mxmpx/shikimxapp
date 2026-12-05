@@ -1,7 +1,7 @@
-const CACHE_NAME = 'shikimx-v10-full-site-turbo';
+const CACHE_NAME = 'shikimx-v11-full-site-turbo';
 const FONT_CACHE_NAME = 'shikimx-fonts-v1';
 const IMAGE_CACHE_NAME = 'shikimx-images-v1';
-const API_CACHE_NAME = 'shikimx-api-v1';
+const API_CACHE_NAME = 'shikimx-api-v2';
 
 const STATIC_ASSETS = [
   '/',
@@ -72,12 +72,22 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // 2. Skip OAuth and dynamic mutation routes
+  // 2. Skip OAuth, mutation, and personalized/session-scoped routes
   if (
     requestUrl.pathname.startsWith('/login') ||
     requestUrl.pathname.startsWith('/auth') ||
     requestUrl.pathname.startsWith('/logout') ||
-    requestUrl.pathname.startsWith('/api/rate')
+    requestUrl.pathname.startsWith('/api/rate') ||
+    requestUrl.pathname.startsWith('/api/profile') ||
+    requestUrl.pathname.startsWith('/api/settings') ||
+    requestUrl.pathname.startsWith('/api/continue_watching') ||
+    requestUrl.pathname.startsWith('/api/tab/rates') ||
+    requestUrl.pathname.startsWith('/api/tab/favourites') ||
+    requestUrl.pathname.startsWith('/api/tab/friends') ||
+    requestUrl.pathname.startsWith('/api/tab/history') ||
+    requestUrl.pathname.startsWith('/api/history') ||
+    (requestUrl.pathname.startsWith('/api/anime/') && !requestUrl.pathname.endsWith('/anicli') && !requestUrl.pathname.endsWith('/video')) ||
+    requestUrl.pathname.startsWith('/api/manga/')
   ) {
     return;
   }
@@ -201,13 +211,11 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // 6. Stale-While-Revalidate for Anime, Manga, Characters, Catalog, Explore, Calendar, Top100, News (Instant 0-2ms response)
+  // 6. Stale-While-Revalidate for public catalog/reference endpoints (never personal user_rate/friends data)
   const isCachableApiEndpoint =
     request.method === 'GET' &&
     requestUrl.origin === self.location.origin &&
     (
-      (requestUrl.pathname.startsWith('/api/anime/') && !requestUrl.pathname.includes('/user_rate')) ||
-      (requestUrl.pathname.startsWith('/api/manga/') && !requestUrl.pathname.includes('/user_rate')) ||
       requestUrl.pathname.startsWith('/api/character/') ||
       requestUrl.pathname.startsWith('/api/club/') ||
       requestUrl.pathname.startsWith('/api/catalog') ||

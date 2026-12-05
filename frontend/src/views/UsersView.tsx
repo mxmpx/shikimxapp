@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { UserSearchItem } from '../types/anime'
 import { fetchUsersSearch } from '../api/client'
 
@@ -12,12 +12,10 @@ function UserCard({ user }: { user: UserSearchItem; index: number }) {
 
   return (
     <a
-      href={
-        (user.url || `https://shikimori.io/${user.nickname}`).replace(
-          'shikimori.one',
-          'shikimori.io'
-        )
-      }
+      href={(user.url || `https://shikimori.io/${user.nickname}`).replace(
+        'shikimori.one',
+        'shikimori.io'
+      )}
       target="_blank"
       rel="noreferrer"
       style={{
@@ -134,18 +132,38 @@ export function UsersView() {
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [page, setPage] = useState(1)
   const [hasMore, setHasMore] = useState(true)
+  const requestIdRef = useRef(0)
+  const abortRef = useRef<AbortController | null>(null)
 
   const loadUsers = async (query = '', pageNum = 1, append = false) => {
+    if (!append && abortRef.current) {
+      abortRef.current.abort()
+    }
+    const controller = new AbortController()
+    if (!append) {
+      abortRef.current = controller
+    }
+    const reqId = ++requestIdRef.current
+
     if (append) {
       setLoadingMore(true)
     } else {
       setLoading(true)
+      setError(null)
     }
 
     try {
-      const data = await fetchUsersSearch(query, pageNum, 60)
+      const limit = 30
+      const data = await fetchUsersSearch(
+        query,
+        pageNum,
+        limit,
+        controller.signal
+      )
+      if (reqId !== requestIdRef.current || controller.signal.aborted) return
       if (append) {
         setUsers((prev) => {
           const existingIds = new Set(prev.map((u) => u.id))
@@ -155,12 +173,21 @@ export function UsersView() {
       } else {
         setUsers(data)
       }
-      setHasMore(data.length >= 25)
+      setHasMore(data.length === limit)
+    } catch (err: any) {
+      if (err?.name === 'AbortError' || reqId !== requestIdRef.current) return
+      if (!append) {
+        setUsers([])
+        setError(err?.message || 'Не удалось загрузить пользователей')
+      }
+      setHasMore(false)
     } finally {
-      if (append) {
-        setLoadingMore(false)
-      } else {
-        setLoading(false)
+      if (reqId === requestIdRef.current) {
+        if (append) {
+          setLoadingMore(false)
+        } else {
+          setLoading(false)
+        }
       }
     }
   }
@@ -170,7 +197,10 @@ export function UsersView() {
     const timer = setTimeout(() => {
       loadUsers(search, 1, false)
     }, 250)
-    return () => clearTimeout(timer)
+    return () => {
+      clearTimeout(timer)
+      abortRef.current?.abort()
+    }
   }, [search])
 
   const handleLoadMore = () => {
@@ -292,6 +322,32 @@ export function UsersView() {
           />{' '}
           Загрузка пользователей...
         </div>
+      ) : error ? (
+        <div
+          style={{
+            textAlign: 'center',
+            padding: '60px 0',
+            color: 'var(--text-dim)',
+          }}
+        >
+          <div style={{ color: '#f87171', marginBottom: 12, fontSize: 14 }}>
+            {error}
+          </div>
+          <button
+            onClick={() => loadUsers(search, 1, false)}
+            style={{
+              padding: '8px 16px',
+              borderRadius: 8,
+              border: '1px solid var(--border-subtle)',
+              background: 'var(--sub-bg)',
+              color: 'var(--text-primary)',
+              cursor: 'pointer',
+              fontSize: 13,
+            }}
+          >
+            Повторить попытку
+          </button>
+        </div>
       ) : users.length === 0 ? (
         <div
           style={{
@@ -316,7 +372,8 @@ export function UsersView() {
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(min(240px, 100%), 1fr))',
+              gridTemplateColumns:
+                'repeat(auto-fill, minmax(min(240px, 100%), 1fr))',
               gap: 12,
             }}
           >

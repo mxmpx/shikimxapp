@@ -55,7 +55,8 @@ export function ContinueWatchingBanner({
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(min(260px, 100%), 1fr))',
+          gridTemplateColumns:
+            'repeat(auto-fill, minmax(min(260px, 100%), 1fr))',
           gap: 12,
         }}
       >
@@ -92,8 +93,12 @@ export function ContinueWatchingBanner({
               decoding="async"
               onError={(e) => {
                 const target = e.currentTarget as HTMLImageElement
-                if (target.src !== 'https://shikimori.io/assets/globals/missing_original.jpg') {
-                  target.src = 'https://shikimori.io/assets/globals/missing_original.jpg'
+                if (
+                  target.src !==
+                  'https://shikimori.io/assets/globals/missing_original.jpg'
+                ) {
+                  target.src =
+                    'https://shikimori.io/assets/globals/missing_original.jpg'
                 }
               }}
               style={{
@@ -127,9 +132,28 @@ export function ContinueWatchingBanner({
                 }}
               >
                 Серия {item.episode || 1}
+                {item.total_episodes ? ` из ${item.total_episodes}` : ''}
                 {item.translation && ` • ${item.translation}`}
               </div>
-              {item.duration && item.time ? (
+              {item.total_episodes && item.total_episodes > 0 ? (
+                <div
+                  style={{
+                    marginTop: 5,
+                    height: 3,
+                    borderRadius: 2,
+                    background: 'rgba(255,255,255,0.08)',
+                    overflow: 'hidden',
+                  }}
+                >
+                  <div
+                    style={{
+                      width: `${Math.min(100, Math.round(((item.episode || 1) / item.total_episodes) * 100))}%`,
+                      height: '100%',
+                      background: 'var(--accent)',
+                    }}
+                  />
+                </div>
+              ) : item.duration && item.time ? (
                 <div
                   style={{
                     fontSize: 10.5,
@@ -137,7 +161,8 @@ export function ContinueWatchingBanner({
                     marginTop: 2,
                   }}
                 >
-                  {Math.floor(item.time / 60)} мин. / {Math.floor(item.duration / 60)} мин.
+                  {Math.floor(item.time / 60)} мин. /{' '}
+                  {Math.floor(item.duration / 60)} мин.
                 </div>
               ) : null}
             </div>

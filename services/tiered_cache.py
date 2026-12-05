@@ -36,23 +36,28 @@ class TieredCache:
             logger.debug("[%s] Background refresh failed for %s: %s", self.name, key, exc)
 
     def get(self, key: str) -> Optional[Any]:
-        """Fetch item if available in memory and still within memory_ttl."""
+        """Fetch item if available in memory and still within memory_ttl and DB expires_at."""
         now = time.time()
         cached = self._mem_cache.get(key)
-        if cached and (now - cached[1] < self.memory_ttl):
-            return cached[0]
+        if not cached:
+            return None
+        data, cached_at = cached[0], cached[1]
+        expires_at = cached[2] if len(cached) > 2 else (cached_at + self.memory_ttl)
+        if now < expires_at and (now - cached_at < self.memory_ttl):
+            return data
         return None
 
     def set(self, key: str, data: Any, ttl: int = 1800):
         """Store item in both memory and SQLite."""
         now = time.time()
-        self._mem_cache[key] = (data, now)
+        expires_at = now + ttl
+        self._mem_cache[key] = (data, now, expires_at)
         try:
             conn = get_connection()
             try:
                 conn.execute(
                     "INSERT OR REPLACE INTO api_cache (url, data, expires_at) VALUES (?, ?, ?)",
-                    (key, json.dumps(data), now + ttl)
+                    (key, json.dumps(data), expires_at)
                 )
                 conn.commit()
             finally:
@@ -84,16 +89,17 @@ class TieredCache:
         Fast SWR read:
         1. Return in-memory if fresh.
         2. Else read SQLite:
-           - If SQLite entry is expired and background_refresh=True, return stale and queue async refresh.
-           - If fresh in SQLite, populate memory and return.
-        3. If no cache exists at all, run fetch_fn synchronously and cache result.
+           - If SQLite entry is expired and background_refresh=True, return stale without
+             promoting it as fresh in RAM and queue async refresh.
+           - If fresh in SQLite, populate memory with original expires_at and return.
+        3. If no valid cache exists, run fetch_fn synchronously and cache result.
         """
         now = time.time()
 
         # 1. Memory check (< 0.01ms)
-        cached = self._mem_cache.get(key)
-        if cached and (now - cached[1] < self.memory_ttl):
-            return cached[0]
+        mem_hit = self.get(key)
+        if mem_hit is not None:
+            return mem_hit
 
         # 2. SQLite check
         try:
@@ -104,10 +110,13 @@ class TieredCache:
                 ).fetchone()
                 if row:
                     data = json.loads(row["data"])
-                    self._mem_cache[key] = (data, now)
-                    if now >= row["expires_at"] and background_refresh:
+                    expires_at = float(row["expires_at"])
+                    if now < expires_at:
+                        self._mem_cache[key] = (data, now, expires_at)
+                        return data
+                    if background_refresh:
                         self._executor.submit(self._refresh_in_background, key, fetch_fn, ttl)
-                    return data
+                        return data
             finally:
                 conn.close()
         except Exception as exc:

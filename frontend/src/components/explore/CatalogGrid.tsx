@@ -40,11 +40,7 @@ export function CatalogGrid({
     <div>
       <div className="responsive-card-grid">
         {catalogItems.map((anime) => (
-          <AnimeCard
-            key={anime.id}
-            anime={anime}
-            onSelect={onOpenAnime}
-          />
+          <AnimeCard key={anime.id} anime={anime} onSelect={onOpenAnime} />
         ))}
       </div>
 

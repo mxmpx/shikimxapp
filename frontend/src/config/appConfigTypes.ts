@@ -2,16 +2,6 @@
  * Universal configuration interfaces for Shiki MX App
  */
 
-export interface ThemePreset {
-  id: string
-  name: string
-  accent: string
-  rgb: string
-  glow: string
-  previewColor: string
-  bgDarkHex?: string
-}
-
 export interface AppConfig {
   brand: {
     name: string
@@ -27,38 +17,11 @@ export interface AppConfig {
     contentPaddingY: number
   }
 
-  theme: {
-    defaultTheme: 'dark' | 'light'
-    defaultPreset: string
-    allowThemeToggle: boolean
-    presets: ThemePreset[]
-    darkTokens: {
-      bgMain: string
-      bgSecondary: string
-      cardBg: string
-      textMain: string
-      textMuted: string
-      borderColor: string
-      glassBlur: number
-    }
-    lightTokens: {
-      bgMain: string
-      bgSecondary: string
-      cardBg: string
-      textMain: string
-      textMuted: string
-      borderColor: string
-      glassBlur: number
-    }
-  }
-
   backgroundCustomization: {
     allowCustomBg: boolean
     defaultBgMode: 'color' | 'image'
     defaultBgColor: string
     defaultBgImageUrl: string
-    navbarViewModes: { id: 'full' | 'icons' | 'titles'; label: string }[]
-    defaultNavbarView: 'full' | 'icons' | 'titles'
   }
 
   dimensions: {
@@ -440,7 +403,6 @@ export interface AppConfig {
 
   settingsModal: {
     title: string
-    showThemeSection: boolean
     showPlayerSection: boolean
     showInterfaceSection: boolean
     showSystemSection: boolean

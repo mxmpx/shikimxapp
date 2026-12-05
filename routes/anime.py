@@ -216,6 +216,7 @@ def _get_cached_external_links_or_fetch_bg(anime_id: int) -> list:
     """Return cached external links immediately; fetch in background if not cached yet."""
     ext_url = f"{SHIKIMORI_BASE}/api/animes/{anime_id}/external_links"
     now = time.time()
+    conn = None
     try:
         conn = get_connection()
         row = conn.execute("SELECT data, expires_at FROM api_cache WHERE url = ?", (ext_url,)).fetchone()
@@ -223,6 +224,9 @@ def _get_cached_external_links_or_fetch_bg(anime_id: int) -> list:
             return json.loads(row["data"])
     except Exception:
         pass
+    finally:
+        if conn is not None:
+            conn.close()
 
     # Not cached: trigger non-blocking background fetch so subsequent requests have it
     def _bg_fetch_ext():
@@ -245,6 +249,7 @@ def _save_anime_persistent(anime_id: int, anime_obj: dict, ttl: int = 86400):
     expires_at = now + ttl
     with _anime_cache_lock:
         _anime_base_cache[anime_id] = {"data": dict(anime_obj), "expires_at": expires_at}
+    conn = None
     try:
         conn = get_connection()
         conn.execute(
@@ -254,6 +259,9 @@ def _save_anime_persistent(anime_id: int, anime_obj: dict, ttl: int = 86400):
         conn.commit()
     except Exception as exc:
         logger.debug("Failed writing anime persistent cache: %s", exc)
+    finally:
+        if conn is not None:
+            conn.close()
 
 
 @anime_bp.route("/api/anime/<int:anime_id>", methods=["GET"])
@@ -270,6 +278,7 @@ def get_anime_details(anime_id):
 
     # 2. SQLite Persistent Cache check (1-2ms, survives restarts)
     cache_key = f"anime_full:{anime_id}"
+    conn = None
     try:
         conn = get_connection()
         row = conn.execute(
@@ -284,6 +293,9 @@ def get_anime_details(anime_id):
             return jsonify(result)
     except Exception as exc:
         logger.debug("Anime SQLite cache lookup error: %s", exc)
+    finally:
+        if conn is not None:
+            conn.close()
 
     # 3. Попытка загрузки через единый GraphQL-запрос со всеми связями
     query = """
@@ -401,6 +413,9 @@ def get_anime_community_members(anime_id):
         if entry and now < entry["expires_at"]:
             cached_community = entry["data"]
 
+    if not isinstance(cached_community, list):
+        cached_community = None
+
     if not cached_community:
         # Fetch real user rates for this anime from Shikimori
         rates_url = f"{SHIKIMORI_BASE}/api/v2/user_rates?target_id={anime_id}&target_type=Anime&limit=40"
@@ -429,7 +444,8 @@ def get_anime_community_members(anime_id):
                         "score": rate.get("score", 0),
                     }
 
-        uids = list(user_rate_info.keys())[:24]
+        # Only numeric Shikimori user ids may be interpolated into the GraphQL query.
+        uids = [str(uid) for uid in user_rate_info.keys() if str(uid).isdigit()][:24]
         community_users = []
         if uids:
             alias_queries = "\n".join(
@@ -444,10 +460,14 @@ def get_anime_community_members(anime_id):
                         u_list = gql_res.get(f"u{uid}") or []
                         if u_list and isinstance(u_list, list) and u_list[0].get("avatarUrl"):
                             u = u_list[0]
+                            try:
+                                user_numeric_id = int(u["id"])
+                            except (KeyError, TypeError, ValueError):
+                                continue
                             info = user_rate_info.get(uid, {})
                             avatar = fix_image_url(u.get("avatarUrl"))
                             community_users.append({
-                                "id": int(u["id"]),
+                                "id": user_numeric_id,
                                 "name": u.get("nickname") or f"Пользователь {uid}",
                                 "avatar": avatar,
                                 "status": info.get("status", "Смотрю"),
@@ -633,7 +653,9 @@ def get_club_details(club_id):
         raise AppError("Не удалось получить данные о клубе", 502)
 
     logo = fix_image_url(data.get("logo") or data.get("image"))
-    members = data.get("members", [])
+    members = data.get("members") or []
+    if not isinstance(members, list):
+        members = []
 
     logger.debug("Club loaded: club_id=%s members=%d", club_id, len(members))
     return jsonify({

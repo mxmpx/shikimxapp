@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { fetchRates } from '../api/client'
+import { fetchRates, incrementUserRate } from '../api/client'
 import { RateItem } from '../types/anime'
 
 interface RatesViewProps {
@@ -7,6 +7,7 @@ interface RatesViewProps {
   onOpenManga?: (id: number) => void
   initialTargetType?: 'Anime' | 'Manga'
   isGuest?: boolean
+  profileLoading?: boolean
 }
 
 const ANIME_STATUSES = [
@@ -32,6 +33,7 @@ export function RatesView({
   onOpenManga,
   initialTargetType = 'Anime',
   isGuest = false,
+  profileLoading = false,
 }: RatesViewProps) {
   const [targetType, setTargetType] = useState<'Anime' | 'Manga'>(
     initialTargetType
@@ -39,18 +41,40 @@ export function RatesView({
   const [activeStatus, setActiveStatus] = useState('watching')
   const [rates, setRates] = useState<RateItem[]>([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [reloadTick, setReloadTick] = useState(0)
 
   useEffect(() => {
+    if (profileLoading) {
+      setLoading(true)
+      return
+    }
     if (isGuest) {
       setLoading(false)
       setRates([])
+      setError(null)
       return
     }
+    let cancelled = false
     setLoading(true)
+    setError(null)
     fetchRates()
-      .then((data) => setRates(Array.isArray(data) ? data : []))
-      .finally(() => setLoading(false))
-  }, [isGuest])
+      .then((data) => {
+        if (!cancelled) setRates(Array.isArray(data) ? data : [])
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setRates([])
+          setError(err?.message || 'Не удалось загрузить списки')
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [isGuest, profileLoading, reloadTick])
 
   const statuses = targetType === 'Anime' ? ANIME_STATUSES : MANGA_STATUSES
 
@@ -69,16 +93,12 @@ export function RatesView({
         targetType === 'Anime'
           ? item.target_data?.episodes
           : item.target_data?.chapters
-      const res = await fetch('/api/rate/increment', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          target_id: item.target_id,
-          target_type: item.target_type,
-          total_count: total || 0,
-        }),
-      })
-      if (res.ok) {
+      const ok = await incrementUserRate(
+        item.target_id,
+        item.target_type,
+        total || 0
+      )
+      if (ok) {
         setRates((prev) =>
           prev.map((r) =>
             r.target_id === item.target_id && r.target_type === item.target_type
@@ -328,7 +348,9 @@ export function RatesView({
               margin: '0 0 24px',
             }}
           >
-            Войдите через официальный аккаунт Shikimori, чтобы получить доступ к своим спискам аниме и манги, отмечать просмотренные серии и выставлять оценки.
+            Войдите через официальный аккаунт Shikimori, чтобы получить доступ к
+            своим спискам аниме и манги, отмечать просмотренные серии и
+            выставлять оценки.
           </p>
           <a
             href="/login"
@@ -366,6 +388,32 @@ export function RatesView({
           />{' '}
           Загрузка списков...
         </div>
+      ) : error ? (
+        <div
+          style={{
+            textAlign: 'center',
+            padding: '60px 0',
+            color: 'var(--text-dim)',
+          }}
+        >
+          <div style={{ color: '#f87171', marginBottom: 12, fontSize: 14 }}>
+            {error}
+          </div>
+          <button
+            onClick={() => setReloadTick((t) => t + 1)}
+            style={{
+              padding: '8px 16px',
+              borderRadius: 8,
+              border: '1px solid var(--border-subtle)',
+              background: 'var(--sub-bg)',
+              color: 'var(--text-primary)',
+              cursor: 'pointer',
+              fontSize: 13,
+            }}
+          >
+            Повторить попытку
+          </button>
+        </div>
       ) : filteredRates.length === 0 ? (
         <div
           style={{
@@ -392,7 +440,8 @@ export function RatesView({
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(min(270px, 100%), 1fr))',
+            gridTemplateColumns:
+              'repeat(auto-fill, minmax(min(270px, 100%), 1fr))',
             gap: 12,
           }}
         >
@@ -439,10 +488,7 @@ export function RatesView({
                     if (onOpenManga) {
                       onOpenManga(id)
                     } else {
-                      window.open(
-                        `https://shikimori.io/mangas/${id}`,
-                        '_blank'
-                      )
+                      window.open(`https://shikimori.io/mangas/${id}`, '_blank')
                     }
                   }
                 }}
@@ -454,10 +500,7 @@ export function RatesView({
                     } else if (onOpenManga) {
                       onOpenManga(id)
                     } else {
-                      window.open(
-                        `https://shikimori.io/mangas/${id}`,
-                        '_blank'
-                      )
+                      window.open(`https://shikimori.io/mangas/${id}`, '_blank')
                     }
                   }
                 }}

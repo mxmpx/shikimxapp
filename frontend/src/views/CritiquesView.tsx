@@ -14,6 +14,7 @@ export function CritiquesView({
   const [critiques, setCritiques] = useState<CritiqueItem[]>([])
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [page, setPage] = useState(1)
   const [hasMore, setHasMore] = useState(true)
 
@@ -22,6 +23,7 @@ export function CritiquesView({
       setLoadingMore(true)
     } else {
       setLoading(true)
+      setError(null)
     }
 
     try {
@@ -35,7 +37,13 @@ export function CritiquesView({
       } else {
         setCritiques(data)
       }
-      setHasMore(data.length >= 10)
+      setHasMore(data.length === 30)
+    } catch (err: any) {
+      if (!append) {
+        setCritiques([])
+        setError(err?.message || 'Не удалось загрузить рецензии')
+      }
+      setHasMore(false)
     } finally {
       if (append) {
         setLoadingMore(false)
@@ -115,6 +123,32 @@ export function CritiquesView({
             style={{ fontSize: 24, marginRight: 10, color: 'var(--accent)' }}
           />{' '}
           Загрузка рецензий...
+        </div>
+      ) : error ? (
+        <div
+          style={{
+            textAlign: 'center',
+            padding: '60px 0',
+            color: 'var(--text-dim)',
+          }}
+        >
+          <div style={{ color: '#f87171', marginBottom: 12, fontSize: 14 }}>
+            {error}
+          </div>
+          <button
+            onClick={() => loadCritiques(1, false)}
+            style={{
+              padding: '8px 16px',
+              borderRadius: 8,
+              border: '1px solid var(--border-subtle)',
+              background: 'var(--sub-bg)',
+              color: 'var(--text-primary)',
+              cursor: 'pointer',
+              fontSize: 13,
+            }}
+          >
+            Повторить попытку
+          </button>
         </div>
       ) : critiques.length === 0 ? (
         <div
@@ -199,8 +233,12 @@ export function CritiquesView({
                         decoding="async"
                         onError={(e) => {
                           const target = e.currentTarget as HTMLImageElement
-                          if (target.src !== 'https://shikimori.io/assets/globals/missing_original.jpg') {
-                            target.src = 'https://shikimori.io/assets/globals/missing_original.jpg'
+                          if (
+                            target.src !==
+                            'https://shikimori.io/assets/globals/missing_original.jpg'
+                          ) {
+                            target.src =
+                              'https://shikimori.io/assets/globals/missing_original.jpg'
                           }
                         }}
                         style={{
@@ -307,12 +345,10 @@ export function CritiquesView({
                       </div>
 
                       <a
-                        href={
-                          (c.url || `https://shikimori.io/forum/critiques/${c.id}`).replace(
-                            'shikimori.one',
-                            'shikimori.io'
-                          )
-                        }
+                        href={(
+                          c.url ||
+                          `https://shikimori.io/forum/critiques/${c.id}`
+                        ).replace('shikimori.one', 'shikimori.io')}
                         target="_blank"
                         rel="noreferrer"
                         aria-label={`Читать на Shikimori: ${c.title || 'рецензия'}`}

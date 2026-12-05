@@ -119,7 +119,15 @@ export function AnimePlayer({
           boxSizing: 'border-box',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, flexWrap: 'wrap' }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12,
+            minWidth: 0,
+            flexWrap: 'wrap',
+          }}
+        >
           <div
             style={{
               width: 40,
@@ -159,9 +167,9 @@ export function AnimePlayer({
             >
               <span>Серия {selectedEpisode}</span>
               <span>•</span>
-              <span>{selectedDub || 'AniLibria'}</span>
+              <span>{selectedDub || 'Озвучка не выбрана'}</span>
               <span>•</span>
-              <span>{selectedSource || 'Kodik'}</span>
+              <span>{selectedSource || 'Источник не выбран'}</span>
             </div>
           </div>
         </div>
@@ -182,10 +190,7 @@ export function AnimePlayer({
               transform: playerOpen ? 'rotate(180deg)' : 'rotate(0deg)',
             }}
           >
-            <i
-              className="ti ti-chevron-down"
-              style={{ fontSize: 16 }}
-            />
+            <i className="ti ti-chevron-down" style={{ fontSize: 16 }} />
           </div>
         </div>
       </button>
@@ -302,13 +307,11 @@ export function AnimePlayer({
                 >
                   <i
                     className={
-                      isPlaying
-                        ? 'ti ti-player-play-filled'
-                        : 'ti ti-history'
+                      isPlaying ? 'ti ti-player-play-filled' : 'ti ti-history'
                     }
                     style={{ fontSize: 20 }}
                   />
-            </div>
+                </div>
                 <div>
                   <div
                     style={{
@@ -320,7 +323,7 @@ export function AnimePlayer({
                     }}
                   >
                     {isPlaying ? 'Сейчас играет:' : 'Вы остановились на:'}
-            </div>
+                  </div>
                   <div
                     style={{
                       display: 'flex',
@@ -346,7 +349,7 @@ export function AnimePlayer({
                         fontSize: 13,
                       }}
                     >
-                      {selectedDub || 'AniLibria'}
+                      {selectedDub || 'Озвучка не выбрана'}
                     </span>
                     <span style={{ color: 'var(--text-dim)' }}>•</span>
                     <span
@@ -355,11 +358,11 @@ export function AnimePlayer({
                         fontSize: 12,
                       }}
                     >
-                      {selectedSource || 'Kodik'}
+                      {selectedSource || 'Источник не выбран'}
                     </span>
-            </div>
-            </div>
-            </div>
+                  </div>
+                </div>
+              </div>
 
               <button
                 type="button"
@@ -387,12 +390,8 @@ export function AnimePlayer({
                   cursor: 'pointer',
                   transition: 'all 0.15s ease',
                 }}
-                onMouseEnter={(e) =>
-                  (e.currentTarget.style.opacity = '0.9')
-                }
-                onMouseLeave={(e) =>
-                  (e.currentTarget.style.opacity = '1')
-                }
+                onMouseEnter={(e) => (e.currentTarget.style.opacity = '0.9')}
+                onMouseLeave={(e) => (e.currentTarget.style.opacity = '1')}
               >
                 <i
                   className={
@@ -488,7 +487,7 @@ export function AnimePlayer({
                     <span style={{ color: 'var(--text-dim)' }}>
                       {selectedSource || 'AnimeGo CDN'}
                     </span>
-            </div>
+                  </div>
 
                   <button
                     type="button"
@@ -516,7 +515,7 @@ export function AnimePlayer({
                     />
                     <span>Выйти</span>
                   </button>
-            </div>
+                </div>
               )}
 
               {isPlaying ? (
@@ -568,8 +567,7 @@ export function AnimePlayer({
                               width: 44,
                               height: 44,
                               borderRadius: '50%',
-                              border:
-                                '3px solid rgba(var(--accent-rgb), 0.2)',
+                              border: '3px solid rgba(var(--accent-rgb), 0.2)',
                               borderTopColor: 'var(--accent)',
                               animation: 'spin 0.8s linear infinite',
                               marginBottom: 14,
@@ -592,8 +590,8 @@ export function AnimePlayer({
                               maxWidth: 360,
                             }}
                           >
-                            Опрашиваем базы Kodik, AnimeGo, AniLibria
-                            и Sibnet для серии {selectedEpisode}
+                            Опрашиваем базы Kodik, AnimeGo, AniLibria и Sibnet
+                            для серии {selectedEpisode}
                           </p>
                         </>
                       ) : (
@@ -604,8 +602,7 @@ export function AnimePlayer({
                               height: 52,
                               borderRadius: '50%',
                               background: 'rgba(239, 68, 68, 0.15)',
-                              border:
-                                '1px solid rgba(239, 68, 68, 0.3)',
+                              border: '1px solid rgba(239, 68, 68, 0.3)',
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'center',
@@ -615,7 +612,7 @@ export function AnimePlayer({
                             }}
                           >
                             <i className="ti ti-video-off" />
-            </div>
+                          </div>
                           <h3
                             style={{
                               color: '#fff',
@@ -624,8 +621,8 @@ export function AnimePlayer({
                               marginBottom: 6,
                             }}
                           >
-                            Видеопоток для серии {selectedEpisode}{' '}
-                            пока недоступен
+                            Видеопоток для серии {selectedEpisode} пока
+                            недоступен
                           </h3>
                           <p
                             style={{
@@ -636,9 +633,9 @@ export function AnimePlayer({
                               lineHeight: 1.5,
                             }}
                           >
-                            В мульти-агрегаторе пока нет прямой ссылки
-                            на эту серию. Вы можете переключить серию,
-                            озвучку или открыть внешний источник.
+                            В мульти-агрегаторе пока нет прямой ссылки на эту
+                            серию. Вы можете переключить серию, озвучку или
+                            открыть внешний источник.
                           </p>
                           <div
                             style={{
@@ -656,8 +653,7 @@ export function AnimePlayer({
                                     const firstAvail = Number(
                                       Object.keys(streamData.episodes)[0]
                                     )
-                                    if (firstAvail)
-                                      onEpisodeChange(firstAvail)
+                                    if (firstAvail) onEpisodeChange(firstAvail)
                                   }}
                                   style={{
                                     padding: '8px 16px',
@@ -698,7 +694,7 @@ export function AnimePlayer({
                                 style={{ fontSize: 13 }}
                               />
                             </a>
-            </div>
+                          </div>
                           <button
                             type="button"
                             onClick={() => setIsPlaying(false)}
@@ -720,16 +716,13 @@ export function AnimePlayer({
                               cursor: 'pointer',
                             }}
                           >
-                            <i
-                              className="ti ti-x"
-                              style={{ fontSize: 15 }}
-                            />
+                            <i className="ti ti-x" style={{ fontSize: 15 }} />
                           </button>
                         </>
                       )}
-            </div>
+                    </div>
                   )}
-            </div>
+                </div>
               ) : (
                 <>
                   {/* Poster Art blurred background */}
@@ -790,7 +783,7 @@ export function AnimePlayer({
                       }}
                     >
                       <PlayIcon size={30} color="#fff" />
-            </div>
+                    </div>
 
                     <div
                       style={{
@@ -824,7 +817,7 @@ export function AnimePlayer({
                           }}
                         />
                         <span>Серия {selectedEpisode}</span>
-            </div>
+                      </div>
                       <div
                         style={{
                           display: 'inline-flex',
@@ -845,9 +838,9 @@ export function AnimePlayer({
                           style={{ fontSize: 12 }}
                         />
                         <span>{selectedDub || 'AniLibria'}</span>
-            </div>
-            </div>
-            </div>
+                      </div>
+                    </div>
+                  </div>
                 </>
               )}
             </div>
@@ -891,10 +884,7 @@ export function AnimePlayer({
                         : 'var(--text-primary)',
                     fontSize: 12,
                     fontWeight: 600,
-                    cursor:
-                      selectedEpisode <= 1
-                        ? 'not-allowed'
-                        : 'pointer',
+                    cursor: selectedEpisode <= 1 ? 'not-allowed' : 'pointer',
                     display: 'flex',
                     alignItems: 'center',
                     gap: 6,
@@ -907,7 +897,9 @@ export function AnimePlayer({
                   type="button"
                   disabled={selectedEpisode >= totalEpisodes}
                   onClick={() =>
-                    onEpisodeChange(Math.min(totalEpisodes, selectedEpisode + 1))
+                    onEpisodeChange(
+                      Math.min(totalEpisodes, selectedEpisode + 1)
+                    )
                   }
                   style={{
                     padding: '6px 12px',
@@ -932,7 +924,7 @@ export function AnimePlayer({
                   <i className="ti ti-player-skip-forward" />
                   <span>След. серия ({selectedEpisode + 1})</span>
                 </button>
-            </div>
+              </div>
 
               <div
                 style={{
@@ -959,9 +951,7 @@ export function AnimePlayer({
                   }}
                 >
                   <i className="ti ti-picture-in-picture-top" />
-                  <span>
-                    {miniPlayerActive ? 'Обычный вид' : 'Мини-плеер'}
-                  </span>
+                  <span>{miniPlayerActive ? 'Обычный вид' : 'Мини-плеер'}</span>
                 </button>
                 <button
                   type="button"
@@ -997,7 +987,7 @@ export function AnimePlayer({
                     {isPlayerFullscreen ? 'Обычный экран' : 'Во весь экран'}
                   </span>
                 </button>
-            </div>
+              </div>
             </div>
           </div>
         </div>

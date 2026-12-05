@@ -8,12 +8,10 @@ function ClubCard({ club }: { club: ClubItem; index: number }) {
 
   return (
     <a
-      href={
-        (club.url || `https://shikimori.io/clubs/${club.id}`).replace(
-          'shikimori.one',
-          'shikimori.io'
-        )
-      }
+      href={(club.url || `https://shikimori.io/clubs/${club.id}`).replace(
+        'shikimori.one',
+        'shikimori.io'
+      )}
       target="_blank"
       rel="noreferrer"
       style={{
@@ -140,6 +138,7 @@ export function ClubsView() {
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [page, setPage] = useState(1)
   const [hasMore, setHasMore] = useState(true)
 
@@ -148,6 +147,7 @@ export function ClubsView() {
       setLoadingMore(true)
     } else {
       setLoading(true)
+      setError(null)
     }
 
     try {
@@ -161,7 +161,13 @@ export function ClubsView() {
       } else {
         setClubs(data)
       }
-      setHasMore(data.length >= 30)
+      setHasMore(data.length === 60)
+    } catch (err: any) {
+      if (!append) {
+        setClubs([])
+        setError(err?.message || 'Не удалось загрузить клубы')
+      }
+      setHasMore(false)
     } finally {
       if (append) {
         setLoadingMore(false)
@@ -301,6 +307,32 @@ export function ClubsView() {
           />{' '}
           Загрузка клубов...
         </div>
+      ) : error ? (
+        <div
+          style={{
+            textAlign: 'center',
+            padding: '60px 0',
+            color: 'var(--text-dim)',
+          }}
+        >
+          <div style={{ color: '#f87171', marginBottom: 12, fontSize: 14 }}>
+            {error}
+          </div>
+          <button
+            onClick={() => loadClubs(search, 1, false)}
+            style={{
+              padding: '8px 16px',
+              borderRadius: 8,
+              border: '1px solid var(--border-subtle)',
+              background: 'var(--sub-bg)',
+              color: 'var(--text-primary)',
+              cursor: 'pointer',
+              fontSize: 13,
+            }}
+          >
+            Повторить попытку
+          </button>
+        </div>
       ) : clubs.length === 0 ? (
         <div
           style={{
@@ -325,7 +357,8 @@ export function ClubsView() {
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(min(260px, 100%), 1fr))',
+              gridTemplateColumns:
+                'repeat(auto-fill, minmax(min(260px, 100%), 1fr))',
               gap: 12,
             }}
           >

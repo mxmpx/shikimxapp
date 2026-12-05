@@ -351,7 +351,7 @@ class VideoAggregator:
                             "source": "kodik_api",
                             "quality": quality_str
                         })
-                        total_eps = max(total_eps, int(ep_num) if ep_num.isdigit() else 1)
+                        total_eps = max(total_eps, int(ep_num) if str(ep_num).isdigit() else 1)
             else:
                 # Полнометражный фильм / OVA
                 link = res.get("link")
@@ -396,9 +396,25 @@ class VideoAggregator:
                         time.sleep(0.2)
             return ep_num, []
 
-        # Параллельный сбор источников для всех серий тайтла
-        with ThreadPoolExecutor(max_workers=8) as ep_executor:
-            raw_ep_results = list(ep_executor.map(fetch_ep_sources, enumerate(episodes, start=1)))
+        # Параллельный сбор источников для всех серий тайтла.
+        # The executor is shut down without waiting so a single hung provider
+        # cannot block the whole request until Gunicorn's timeout.
+        ep_executor = ThreadPoolExecutor(max_workers=8)
+        raw_ep_results = []
+        try:
+            futures = [
+                ep_executor.submit(fetch_ep_sources, item)
+                for item in enumerate(episodes, start=1)
+            ]
+            for future in as_completed(futures, timeout=15):
+                try:
+                    raw_ep_results.append(future.result())
+                except Exception:
+                    continue
+        except Exception as exc:
+            logger.debug("Episode source collection timed out for %s: %s", mod_name, exc)
+        finally:
+            ep_executor.shutdown(wait=False, cancel_futures=True)
 
         episodes_map = {}
         for ep_key, sources in raw_ep_results:
@@ -561,8 +577,11 @@ class VideoAggregator:
 
                     # Проверка на соответствие количества эпизодов
                     cand_total_eps = result.get("total_episodes", len(result["episodes"]))
-                    if expected_episodes is not None and int(expected_episodes) > 0:
-                        exp_eps = int(expected_episodes)
+                    try:
+                        exp_eps = int(expected_episodes) if expected_episodes is not None else 0
+                    except (TypeError, ValueError):
+                        exp_eps = 0
+                    if exp_eps > 0:
                         # Если ожидается 1 серия (спешл или фильм), а у кандидата больше 3 серий - это явно не тот тайтл!
                         if exp_eps == 1 and cand_total_eps > 3:
                             logger.warning(
@@ -602,13 +621,13 @@ class VideoAggregator:
                     return cached_data
 
         # 2. Быстрая проверка в постоянном SQLite кэше
+        conn = None
         try:
             from database import get_connection
             conn = get_connection()
             row = conn.execute("SELECT data, expires_at FROM api_cache WHERE url = ?", (cache_key,)).fetchone()
             if row:
                 if now < row['expires_at']:
-                    conn.close()
                     data = json.loads(row['data'])
                     with _stream_cache_lock:
                         STREAM_CACHE[cache_key] = (data, now + 14400)
@@ -616,20 +635,25 @@ class VideoAggregator:
                     return data
                 conn.execute("DELETE FROM api_cache WHERE url = ?", (cache_key,))
                 conn.commit()
-            conn.close()
         except Exception as exc:
             logger.debug("Stream cache SQLite check failed: %s", exc)
+        finally:
+            if conn is not None:
+                conn.close()
 
         merged_episodes = {}
         sources_found = set()
         max_episodes = 0
 
-        # Пул параллельных задач с адаптивным fast-path отсечением
+        # Пул параллельных задач с адаптивным fast-path отсечением.
+        # Shut down without waiting so a hung extractor cannot hold the request
+        # open after the fast-path cutoff already produced a usable payload.
+        executor = ThreadPoolExecutor(max_workers=5)
         tasks = []
-        with ThreadPoolExecutor(max_workers=5) as executor:
+        try:
             if self.kodik_token or os.getenv("KODIK_API_KEY"):
                 tasks.append(executor.submit(self.fetch_kodik_direct, anime_id, titles))
-            
+
             for mod_name in self.extractors.keys():
                 tasks.append(executor.submit(self.fetch_single_anicli_source, mod_name, titles, expected_episodes, anime_id))
 
@@ -693,12 +717,14 @@ class VideoAggregator:
                         logger.warning("Video aggregation task failed: %s", e)
             except Exception as e:
                 logger.warning("Video aggregation timeout or error: %s", e)
+        finally:
+            executor.shutdown(wait=False, cancel_futures=True)
 
         # Сортировка зеркал: Kodik, Aksor TV, AnimeGo CDN, Sibnet, AniLibria всегда первыми
         priority_order = {"Kodik": 1, "Aksor TV": 2, "AnimeGo CDN": 3, "Sibnet": 4, "AniLibria": 5}
         
         sorted_episodes = {}
-        for ep_key in sorted(merged_episodes.keys(), key=lambda x: int(x) if x.isdigit() else 9999):
+        for ep_key in sorted(merged_episodes.keys(), key=lambda x: int(x) if str(x).isdigit() else 9999):
             sorted_episodes[ep_key] = {}
             for trans_name, players in merged_episodes[ep_key].items():
                 sorted_players = sorted(players, key=lambda p: priority_order.get(p.get("player"), 10))
@@ -729,13 +755,18 @@ class VideoAggregator:
 
         if sorted_episodes:
             # Для неполных результатов используем короткий TTL кэша (5 минут), чтобы не блокировать дозагрузку
-            is_partial = expected_episodes and int(expected_episodes) > 2 and len(sorted_episodes) <= 1
+            try:
+                exp_eps_val = int(expected_episodes) if expected_episodes is not None else 0
+            except (TypeError, ValueError):
+                exp_eps_val = 0
+            is_partial = exp_eps_val > 2 and len(sorted_episodes) <= 1
             cache_ttl = 300 if is_partial else 14400
             db_ttl = 300 if is_partial else 86400
 
             with _stream_cache_lock:
                 STREAM_CACHE[cache_key] = (payload, now + cache_ttl)
             # Сохранение в постоянный SQLite кэш
+            conn = None
             try:
                 from database import get_connection
                 conn = get_connection()
@@ -744,9 +775,11 @@ class VideoAggregator:
                     (cache_key, json.dumps(payload), int(now + db_ttl))
                 )
                 conn.commit()
-                conn.close()
             except Exception as exc:
                 logger.error("Error writing stream SQLite cache: %s", exc)
+            finally:
+                if conn is not None:
+                    conn.close()
 
         return payload
 

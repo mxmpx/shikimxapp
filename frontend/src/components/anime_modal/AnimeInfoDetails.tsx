@@ -1,6 +1,7 @@
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import { AnimeDetail } from '../../types/anime'
 import { SectionLabel, StudioBadge, Pill } from '../AnimeModalIcons'
+import { sanitizeHtml } from '../../utils/sanitizeHtml'
 
 interface AnimeInfoDetailsProps {
   anime: AnimeDetail
@@ -8,6 +9,10 @@ interface AnimeInfoDetailsProps {
 
 export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
   const [showFullDesc, setShowFullDesc] = useState(false)
+  const safeDescription = useMemo(
+    () => sanitizeHtml(anime.description || ''),
+    [anime.description]
+  )
 
   return (
     <>
@@ -46,10 +51,7 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
               flexWrap: 'wrap',
             }}
           >
-            <SectionLabel
-              icon="ti ti-info-circle"
-              style={{ marginBottom: 0 }}
-            >
+            <SectionLabel icon="ti ti-info-circle" style={{ marginBottom: 0 }}>
               ИНФОРМАЦИЯ О ТАЙТЛЕ
             </SectionLabel>
             {anime.studios && anime.studios.length > 0 && (
@@ -90,7 +92,8 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))',
+            gridTemplateColumns:
+              'repeat(auto-fit, minmax(min(220px, 100%), 1fr))',
             gap: '4px 36px',
             maxWidth: '100%',
             minWidth: 0,
@@ -131,8 +134,13 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             <div className="info-table-row reveal-item">
               <span className="info-key">Студия:</span>
-              <span className="info-val" style={{ color: 'var(--accent)', fontWeight: 600 }}>
-                {anime.studios && anime.studios.length > 0 ? anime.studios.join(', ') : '—'}
+              <span
+                className="info-val"
+                style={{ color: 'var(--accent)', fontWeight: 600 }}
+              >
+                {anime.studios && anime.studios.length > 0
+                  ? anime.studios.join(', ')
+                  : '—'}
               </span>
             </div>
             {anime.source && (
@@ -143,18 +151,28 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
             )}
             <div className="info-table-row reveal-item">
               <span className="info-key">Рейтинг:</span>
-              <span className="info-val" style={{ color: '#fbbf24', fontWeight: 700 }}>
+              <span
+                className="info-val"
+                style={{ color: '#fbbf24', fontWeight: 700 }}
+              >
                 {anime.rating || '—'}
               </span>
             </div>
             <div className="info-table-row reveal-item">
               <span className="info-key">Длительность:</span>
-              <span className="info-val">{anime.duration ? `${anime.duration} мин.` : '—'}</span>
+              <span className="info-val">
+                {anime.duration ? `${anime.duration} мин.` : '—'}
+              </span>
             </div>
             {anime.franchise && (
               <div className="info-table-row reveal-item">
                 <span className="info-key">Франшиза:</span>
-                <span className="info-val" style={{ color: 'var(--text-muted)' }}>{anime.franchise}</span>
+                <span
+                  className="info-val"
+                  style={{ color: 'var(--text-muted)' }}
+                >
+                  {anime.franchise}
+                </span>
               </div>
             )}
           </div>
@@ -162,8 +180,22 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
 
         {/* Genres & Themes */}
         {anime.genres && anime.genres.length > 0 && (
-          <div style={{ marginTop: 16, paddingTop: 14, borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-            <div style={{ color: 'var(--text-dim)', fontSize: 11, marginBottom: 8, fontWeight: 600, textTransform: 'uppercase' }}>
+          <div
+            style={{
+              marginTop: 16,
+              paddingTop: 14,
+              borderTop: '1px solid rgba(255,255,255,0.06)',
+            }}
+          >
+            <div
+              style={{
+                color: 'var(--text-dim)',
+                fontSize: 11,
+                marginBottom: 8,
+                fontWeight: 600,
+                textTransform: 'uppercase',
+              }}
+            >
               Жанры и тематика
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
@@ -196,7 +228,7 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
               overflow: 'hidden',
               position: 'relative',
             }}
-            dangerouslySetInnerHTML={{ __html: anime.description }}
+            dangerouslySetInnerHTML={{ __html: safeDescription }}
           />
           <button
             onClick={() => setShowFullDesc(!showFullDesc)}

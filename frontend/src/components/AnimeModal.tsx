@@ -10,6 +10,7 @@ import {
   fetchAnimeCommunity,
   fetchAnimeStreams,
   updateUserRate,
+  deleteUserRate,
   saveContinueWatching,
 } from '../api/client'
 import { MxSelectOption, MxSelectGroup } from './MxSelect'
@@ -20,7 +21,6 @@ import {
   MalIcon,
   StarIcon,
   ExternalSiteIcon,
-  MOCK_COLLECTIONS,
 } from './AnimeModalIcons'
 import { AnimeCommunitySection } from './anime_modal/AnimeCommunitySection'
 import { AnimeListTracker } from './anime_modal/AnimeListTracker'
@@ -43,7 +43,9 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
 
   // Player state
   const [playerOpen, setPlayerOpen] = useState(true)
-  const [activePlayerType, setActivePlayerType] = useState<'anicli' | 'kodik'>('anicli')
+  const [activePlayerType, setActivePlayerType] = useState<'anicli' | 'kodik'>(
+    'anicli'
+  )
   const [streamData, setStreamData] = useState<AnicliStreamData | null>(null)
   const [loadingStream, setLoadingStream] = useState(false)
   const [selectedEpisode, setSelectedEpisode] = useState(1)
@@ -62,7 +64,6 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
 
   // UI state
   const [lightbox, setLightbox] = useState<number | null>(null)
-  const [showAllCollections, setShowAllCollections] = useState(false)
 
   const scrollRef = useRef<HTMLDivElement>(null)
   const topVignetteRef = useRef<HTMLDivElement>(null)
@@ -301,13 +302,16 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
 
   const handleDeleteRate = async () => {
     try {
-      setUserStatus('planned')
-      setUserEpisode(0)
-      setUserRating(0)
-      setUserNote('')
-      await updateUserRate(animeId, 'planned', 0, 0, '', 'Anime')
+      const ok = await deleteUserRate(animeId, 'Anime', anime?.user_rate?.id)
+      if (ok) {
+        setUserStatus('planned')
+        setUserEpisode(0)
+        setUserRating(0)
+        setUserNote('')
+        setAnime((prev) => (prev ? { ...prev, user_rate: null } : prev))
+      }
     } catch (err) {
-      console.error('Ошибка сброса:', err)
+      console.error('Ошибка удаления из списка:', err)
     }
   }
 
@@ -608,71 +612,33 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
       : {})
   const dubList = Object.keys(currentEpDubs)
 
-  const dubGroups: MxSelectGroup[] = [
-    {
-      label: 'Озвучка',
-      options: (dubList.length > 0
-        ? dubList
-        : ['AniLibria', 'Studio Band', 'SHIZA Project', 'Dream Cast']
-      ).map((d) => ({
-        value: d,
-        label: d,
-        sublabel: currentEpDubs[d]
-          ? `${currentEpDubs[d].length} источника`
-          : 'HD качество',
-        badge: d === 'AniLibria' ? 'Рекомендуем' : undefined,
-        badgeColor: 'accent' as const,
-      })),
-    },
-    {
-      label: 'Субтитры',
-      options: [
-        {
-          value: 'Субтитры (SR)',
-          label: 'Субтитры (Sovet Romantica)',
-          sublabel: 'Русские сабы',
-        },
-        {
-          value: 'Субтитры (CR)',
-          label: 'Субтитры (Crunchyroll)',
-          sublabel: 'Официальные сабы',
-        },
-      ],
-    },
-  ]
+  const dubGroups: MxSelectGroup[] =
+    dubList.length > 0
+      ? [
+          {
+            label: 'Озвучка / Субтитры',
+            options: dubList.map((d) => ({
+              value: d,
+              label: d,
+              sublabel: currentEpDubs[d]
+                ? `${currentEpDubs[d].length} ист.`
+                : undefined,
+            })),
+          },
+        ]
+      : []
 
   const currentSources =
     currentEpDubs[selectedDub] ||
     (dubList.length > 0 ? currentEpDubs[dubList[0]] : []) ||
     []
-  const sourceOptions: MxSelectOption[] =
-    currentSources.length > 0
-      ? currentSources.map((s) => ({
-          value: s.player,
-          label: s.player,
-          sublabel: s.quality || '1080p',
-          badge: 'HD',
-          badgeColor: 'accent' as const,
-        }))
-      : [
-          {
-            value: 'Kodik',
-            label: 'Kodik',
-            sublabel: 'Стабильный поток • 1080p',
-            badge: 'HD',
-            badgeColor: 'accent' as const,
-          },
-          {
-            value: 'AniLibria (Direct)',
-            label: 'AniLibria (Direct)',
-            sublabel: 'Прямой видеосервер',
-          },
-          {
-            value: 'AnimeGo CDN',
-            label: 'AnimeGo CDN',
-            sublabel: 'Зеркало плеера',
-          },
-        ]
+  const sourceOptions: MxSelectOption[] = currentSources.map((s) => ({
+    value: s.player,
+    label: s.player,
+    sublabel: s.quality || undefined,
+    badge: s.quality || undefined,
+    badgeColor: 'accent' as const,
+  }))
 
   const handleDubChange = (newDub: string | number) => {
     const dubStr = String(newDub)
@@ -723,10 +689,15 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
           ? 'AniLibria'
           : selectedDub
         fixed = fixed
-          .replace(/\/cdn-iframe\/([^/]+)\/[^/]+\//, `/cdn-iframe/$1/${encodeURIComponent(dubParam)}/`)
+          .replace(
+            /\/cdn-iframe\/([^/]+)\/[^/]+\//,
+            `/cdn-iframe/$1/${encodeURIComponent(dubParam)}/`
+          )
           .replace(/([?&]dubbing=)[^&]+/, `$1${encodeURIComponent(dubParam)}`)
         if (!fixed.includes('dubbing=')) {
-          fixed += (fixed.includes('?') ? '&' : '?') + `dubbing=${encodeURIComponent(dubParam)}`
+          fixed +=
+            (fixed.includes('?') ? '&' : '?') +
+            `dubbing=${encodeURIComponent(dubParam)}`
         }
       }
       return fixed
@@ -743,13 +714,7 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
       url: anime.image,
       thumb: anime.image,
     },
-    ...(
-      anime.screenshots || [
-        'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=1200&h=675&fit=crop',
-        'https://images.unsplash.com/photo-1493711662062-fa541adb3fc8?w=1200&h=675&fit=crop',
-        'https://images.unsplash.com/photo-1504701954957-2010ec3bcec1?w=1200&h=675&fit=crop',
-      ]
-    ).map((url, idx) => ({
+    ...(anime.screenshots || []).map((url, idx) => ({
       id: `screenshot-${idx}`,
       type: 'screenshot' as const,
       title: `Кадр ${idx + 1}`,
@@ -758,15 +723,8 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
     })),
   ]
 
-  // External ratings values
-  const shikiScore = anime.score ? Number(anime.score).toFixed(2) : '8.64'
-  const kpScore = anime.score
-    ? Math.max(6.5, Number(anime.score) - 0.26).toFixed(2)
-    : '8.30'
-  const malScore = anime.score
-    ? Math.min(9.5, Number(anime.score) + 0.04).toFixed(2)
-    : '8.66'
-  const topRank = Math.max(1, Math.round(100 - Number(anime.score || 8) * 10))
+  const shikiScore = anime.score ? Number(anime.score).toFixed(2) : '—'
+  const firstTrailer = (anime.video || []).find((v) => v && v.url)
 
   // Direct External Links
   const extLinks = anime.external_links || []
@@ -995,7 +953,9 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
                     cursor: 'default',
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <div
+                    style={{ display: 'flex', alignItems: 'center', gap: 6 }}
+                  >
                     <StarIcon filled={true} size={16} />
                     <span
                       style={{
@@ -1007,7 +967,9 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
                     >
                       {shikiScore}
                     </span>
-                    <span style={{ color: 'rgba(255,255,255,0.45)', fontSize: 11 }}>
+                    <span
+                      style={{ color: 'rgba(255,255,255,0.45)', fontSize: 11 }}
+                    >
                       / 10
                     </span>
                   </div>
@@ -1095,8 +1057,10 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
                 {/* КиноПоиск Badge */}
                 <div
                   className="reveal-pop stagger-3"
-                  title={`КиноПоиск: ${kpScore}`}
-                  onClick={() => kpUrl && window.open(kpUrl, '_blank')}
+                  title="Найти на КиноПоиск"
+                  onClick={() =>
+                    kpUrl && window.open(kpUrl, '_blank', 'noopener,noreferrer')
+                  }
                   style={{
                     flex: 1.1,
                     display: 'flex',
@@ -1121,30 +1085,30 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
                   <KinopoiskIcon size={16} />
                   <span
                     style={{
-                      fontWeight: 800,
-                      fontSize: 13,
-                      background:
-                        'linear-gradient(90deg, #ff7a00 0%, #a3e635 100%)',
-                      WebkitBackgroundClip: 'text',
-                      WebkitTextFillColor: 'transparent',
+                      fontWeight: 700,
+                      fontSize: 11.5,
+                      color: '#ff7a00',
                     }}
                   >
-                    {kpScore}
+                    КП
                   </span>
                 </div>
 
                 {/* MyAnimeList Badge */}
                 <div
                   className="reveal-pop stagger-4"
-                  title={`MyAnimeList: ${malScore}`}
-                  onClick={() => malUrl && window.open(malUrl, '_blank')}
+                  title="Открыть на MyAnimeList"
+                  onClick={() =>
+                    malUrl &&
+                    window.open(malUrl, '_blank', 'noopener,noreferrer')
+                  }
                   style={{
                     flex: 1.18,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                     gap: 5,
-                    padding: '5px 6px',
+                    padding: '6px 8px',
                     borderRadius: 8,
                     background: '#2e51a2',
                     color: '#ffffff',
@@ -1162,48 +1126,6 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
                   }
                 >
                   <MalIcon width={26} height={12} color="#ffffff" />
-                  <span>{malScore}</span>
-                </div>
-              </div>
-
-              {/* Top Rank Delta Row */}
-              <div
-                className="reveal-on-scroll stagger-2"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '0 4px',
-                }}
-              >
-                <span
-                  style={{
-                    color: 'var(--text-dim)',
-                    fontSize: 12,
-                    fontWeight: 600,
-                  }}
-                >
-                  Позиция в топе
-                </span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span
-                    style={{
-                      color: 'var(--accent)',
-                      fontWeight: 800,
-                      fontSize: 12.5,
-                    }}
-                  >
-                    #{topRank} в топе
-                  </span>
-                  <span
-                    style={{
-                      color: '#4ade80',
-                      fontWeight: 800,
-                      fontSize: 11.5,
-                    }}
-                  >
-                    ▲ 2
-                  </span>
                 </div>
               </div>
 
@@ -1246,37 +1168,37 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
                   <span>Смотреть онлайн</span>
                 </button>
 
-                <button
-                  onClick={() => {
-                    setPlayerOpen(true)
-                    setIsPlaying(true)
-                    document
-                      .getElementById('player-section')
-                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-                  }}
-                  style={{
-                    width: '100%',
-                    padding: '11px 14px',
-                    borderRadius: 12,
-                    fontWeight: 600,
-                    fontSize: 12.5,
-                    cursor: 'pointer',
-                    background: 'rgba(255, 255, 255, 0.05)',
-                    border: '1px solid var(--input-border)',
-                    color: 'var(--text-primary)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 8,
-                    transition: 'all 0.2s ease',
-                  }}
-                >
-                  <i
-                    className="ti ti-movie"
-                    style={{ fontSize: 16, color: 'var(--accent)' }}
-                  />
-                  <span>Смотреть трейлер</span>
-                </button>
+                {firstTrailer && (
+                  <a
+                    href={firstTrailer.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{
+                      width: '100%',
+                      padding: '11px 14px',
+                      borderRadius: 12,
+                      fontWeight: 600,
+                      fontSize: 12.5,
+                      cursor: 'pointer',
+                      background: 'rgba(255, 255, 255, 0.05)',
+                      border: '1px solid var(--input-border)',
+                      color: 'var(--text-primary)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 8,
+                      textDecoration: 'none',
+                      boxSizing: 'border-box',
+                      transition: 'all 0.2s ease',
+                    }}
+                  >
+                    <i
+                      className="ti ti-movie"
+                      style={{ fontSize: 16, color: 'var(--accent)' }}
+                    />
+                    <span>Смотреть трейлер</span>
+                  </a>
+                )}
 
                 {anime.shikimori_url && (
                   <a
@@ -1326,93 +1248,6 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
             {/* ── Friends & Community Avatars Subcomponent ── */}
             <div className="cv-auto-section">
               <AnimeCommunitySection community={community} />
-            </div>
-
-            {/* ── In Collections (В КОЛЛЕКЦИЯХ) ── */}
-            <div
-              className="reveal-on-scroll"
-              style={{
-                background: 'var(--card-bg)',
-                border: '1px solid var(--card-border)',
-                borderRadius: 16,
-                padding: '16px 14px',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 10,
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <span
-                  style={{
-                    color: '#818cf8',
-                    fontWeight: 800,
-                    fontSize: 13,
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.04em',
-                  }}
-                >
-                  В КОЛЛЕКЦИЯХ
-                </span>
-                <span
-                  style={{ color: '#d97706', fontWeight: 700, fontSize: 13 }}
-                >
-                  (12)
-                </span>
-              </div>
-              <div
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 6,
-                  marginTop: 2,
-                }}
-              >
-                {(showAllCollections
-                  ? MOCK_COLLECTIONS
-                  : MOCK_COLLECTIONS.slice(0, 3)
-                ).map((c) => (
-                  <a
-                    key={c.id}
-                    href="#"
-                    className="reveal-item"
-                    style={{
-                      color: 'var(--accent)',
-                      textDecoration: 'none',
-                      fontSize: 12.5,
-                      fontWeight: 600,
-                      lineHeight: 1.35,
-                      display: 'block',
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      padding: '7px 10px',
-                      borderRadius: 8,
-                      background: 'rgba(255, 255, 255, 0.03)',
-                      minHeight: 32,
-                      boxSizing: 'border-box',
-                      transition: 'all 0.15s ease',
-                    }}
-                  >
-                    {c.title}
-                  </a>
-                ))}
-                <button
-                  onClick={() => setShowAllCollections(!showAllCollections)}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    color: '#a1a1aa',
-                    fontSize: 11.5,
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                    padding: '6px 0',
-                    minHeight: 32,
-                    fontWeight: 600,
-                  }}
-                >
-                  {showAllCollections ? '▲ скрыть' : '+ еще 9 коллекций'}
-                </button>
-              </div>
             </div>
 
             {/* ── External Links (НА ДРУГИХ САЙТАХ) ── */}
@@ -1469,9 +1304,7 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
                   { id: 'yt', name: 'YouTube', url: ytUrl },
                 ]
                   .filter(
-                    (
-                      link
-                    ): link is { id: string; name: string; url: string } =>
+                    (link): link is { id: string; name: string; url: string } =>
                       Boolean(link && link.url)
                   )
                   .map((link) => (

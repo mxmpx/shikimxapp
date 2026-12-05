@@ -1,13 +1,14 @@
 """
 Gunicorn production server configuration.
 """
-import multiprocessing
 import os
 
 bind = f"0.0.0.0:{os.getenv('PORT', '5000')}"
-workers = int(os.getenv("WEB_CONCURRENCY", multiprocessing.cpu_count() * 2 + 1))
+# Default to a single gthread worker so SQLite WAL writes, ShikimoriRateLimiter,
+# InboundRateLimiter, and in-memory LRU caches stay coherent in one process.
+workers = int(os.getenv("WEB_CONCURRENCY", "1"))
 worker_class = "gthread"
-threads = 4
+threads = int(os.getenv("GUNICORN_THREADS", "8"))
 timeout = 120
 keepalive = 5
 max_requests = 1000

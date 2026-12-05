@@ -61,7 +61,11 @@ const MENU_GROUPS = [
     items: [
       { id: 'forum' as TabKey, label: 'Форум', icon: 'ti-messages' },
       { id: 'clubs' as TabKey, label: 'Клубы', icon: 'ti-circles-relation' },
-      { id: 'collections' as TabKey, label: 'Коллекции', icon: 'ti-layout-grid' },
+      {
+        id: 'collections' as TabKey,
+        label: 'Коллекции',
+        icon: 'ti-layout-grid',
+      },
       { id: 'critiques' as TabKey, label: 'Рецензии', icon: 'ti-pencil' },
       { id: 'articles' as TabKey, label: 'Статьи', icon: 'ti-file-text' },
       { id: 'users' as TabKey, label: 'Пользователи', icon: 'ti-user' },
@@ -70,19 +74,29 @@ const MENU_GROUPS = [
   {
     category: 'РАЗНОЕ',
     items: [
-      { id: 'recommendations' as TabKey, label: 'Рекомендации', icon: 'ti-thumb-up' },
+      {
+        id: 'recommendations' as TabKey,
+        label: 'Рекомендации',
+        icon: 'ti-thumb-up',
+      },
       { id: 'calendar' as TabKey, label: 'Календарь', icon: 'ti-calendar' },
     ],
   },
 ]
 
-export function NavigationTabs({ activeTab, setActiveTab }: NavigationTabsProps) {
+export function NavigationTabs({
+  activeTab,
+  setActiveTab,
+}: NavigationTabsProps) {
   const [mainMenuOpen, setMainMenuOpen] = useState(false)
   const mainMenuRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (mainMenuRef.current && !mainMenuRef.current.contains(e.target as Node)) {
+      if (
+        mainMenuRef.current &&
+        !mainMenuRef.current.contains(e.target as Node)
+      ) {
         setMainMenuOpen(false)
       }
     }
@@ -100,7 +114,13 @@ export function NavigationTabs({ activeTab, setActiveTab }: NavigationTabsProps)
   const currentTabInfo = TAB_CONFIG[activeTab] || TAB_CONFIG.profile
 
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 'clamp(8px, 2vw, 20px)' }}>
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 'clamp(8px, 2vw, 20px)',
+      }}
+    >
       {/* Brand */}
       <div
         onClick={() => {
@@ -139,12 +159,18 @@ export function NavigationTabs({ activeTab, setActiveTab }: NavigationTabsProps)
           }}
         >
           {appConfig.brand.name}{' '}
-          <span style={{ color: 'var(--accent)' }}>{appConfig.brand.suffix}</span>
+          <span style={{ color: 'var(--accent)' }}>
+            {appConfig.brand.suffix}
+          </span>
         </span>
       </div>
 
       {/* Main Menu Dropdown (Desktop only - mobile uses bottom nav sheet) */}
-      <div ref={mainMenuRef} className="desktop-only" style={{ position: 'relative' }}>
+      <div
+        ref={mainMenuRef}
+        className="desktop-only"
+        style={{ position: 'relative' }}
+      >
         <button
           onClick={() => setMainMenuOpen((prev) => !prev)}
           aria-expanded={mainMenuOpen}

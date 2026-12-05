@@ -5,7 +5,7 @@ from utils import (
     SHIKIMORI_BASE, APP_NAME, fetch_cached_api, fix_image_url,
     fetch_graphql, resolve_posters_graphql
 )
-from errors import api_route
+from errors import AppError, api_route
 
 logger = logging.getLogger("shikimxapp.search")
 search_bp = Blueprint('search', __name__)
@@ -137,21 +137,31 @@ def search():
 @search_bp.route("/api/users/search")
 @api_route
 def search_users():
-    q = request.args.get("q", "").strip()
-    if not q or len(q) < 2:
-        return jsonify([])
+    q = (request.args.get("search") or request.args.get("q") or "").strip()
+    page = max(1, request.args.get("page", 1, type=int) or 1)
+    limit = max(1, min(request.args.get("limit", 30, type=int) or 30, 50))
 
     headers = {"User-Agent": APP_NAME}
-    url = f"{SHIKIMORI_BASE}/api/users?search={requests.utils.quote(q)}&limit=10"
-    data = fetch_cached_api(url, headers, ttl=300) or []
+    if q:
+        url = f"{SHIKIMORI_BASE}/api/users?search={requests.utils.quote(q)}&page={page}&limit={limit}"
+    else:
+        url = f"{SHIKIMORI_BASE}/api/users?page={page}&limit={limit}"
+
+    data = fetch_cached_api(url, headers, ttl=300)
+    if data is None:
+        raise AppError("Не удалось загрузить пользователей", 502)
 
     result = []
     if isinstance(data, list):
         for u in data:
+            if not isinstance(u, dict):
+                continue
+            nickname = u.get("nickname") or ""
             result.append({
                 "id": u.get("id"),
-                "nickname": u.get("nickname"),
+                "nickname": nickname,
                 "avatar": fix_image_url(u.get("avatar") or (u.get("image") or {}).get("x160") or ""),
-                "last_online": u.get("last_online_at"),
+                "last_online_at": u.get("last_online_at"),
+                "url": f"{SHIKIMORI_BASE}/{nickname}" if nickname else "",
             })
     return jsonify(result)
