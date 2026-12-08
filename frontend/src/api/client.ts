@@ -138,6 +138,57 @@ export async function fetchAnimeDetails(
   return fetchPromise
 }
 
+export interface HlsSkipRange {
+  start: number | null
+  stop: number | null
+}
+
+export interface HlsQualitySource {
+  label: string
+  url: string
+}
+
+export interface HlsEpisode {
+  id: string | number
+  ordinal: number
+  title?: string | null
+  duration?: number | null
+  opening?: HlsSkipRange | null
+  ending?: HlsSkipRange | null
+  sources: HlsQualitySource[]
+}
+
+export interface HlsStreamsData {
+  found: boolean
+  release_id?: number
+  title?: string
+  episodes: HlsEpisode[]
+}
+
+const hlsStreamsCache = new Map<number, HlsStreamsData>()
+
+export async function fetchAnimeHlsStreams(
+  id: number,
+  title = '',
+  english = '',
+  year?: string | number
+): Promise<HlsStreamsData> {
+  const cached = hlsStreamsCache.get(id)
+  if (cached) return cached
+  const params = new URLSearchParams()
+  if (title) params.set('title', title)
+  if (english) params.set('english', english)
+  if (year) params.set('year', String(year))
+  const qs = params.toString() ? `?${params.toString()}` : ''
+  const res = await fetch(`/api/anime/${id}/hls${qs}`)
+  if (!res.ok) {
+    return { found: false, episodes: [] }
+  }
+  const data: HlsStreamsData = await res.json()
+  hlsStreamsCache.set(id, data)
+  return data
+}
+
 export interface ExternalScoresData {
   mal: number | null
   kp: number | null
