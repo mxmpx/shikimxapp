@@ -88,7 +88,10 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
     }
 
     const url = activeSource.url
-    const isHls = /\.m3u8(\?|$)/i.test(url)
+    const isHls =
+      activeSource.type === 'm3u8' ||
+      /\.m3u8(\?|&|$|%3F)/i.test(url) ||
+      decodeURIComponent(url).toLowerCase().includes('.m3u8')
     const resumeAt = resumeTimeRef.current
     const autoplay = shouldAutoplayRef.current
     resumeTimeRef.current = 0

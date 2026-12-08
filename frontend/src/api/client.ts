@@ -146,6 +146,32 @@ export interface HlsSkipRange {
 export interface HlsQualitySource {
   label: string
   url: string
+  type?: string
+}
+
+export interface DirectResolveResult {
+  resolved: boolean
+  sources: HlsQualitySource[]
+}
+
+const directResolveCache = new Map<string, DirectResolveResult>()
+
+export async function resolveDirectStream(
+  embedUrl: string
+): Promise<DirectResolveResult> {
+  const key = embedUrl.trim()
+  if (!key) return { resolved: false, sources: [] }
+  const cached = directResolveCache.get(key)
+  if (cached) return cached
+  const res = await fetch(`/api/video/resolve?url=${encodeURIComponent(key)}`)
+  if (!res.ok) {
+    return { resolved: false, sources: [] }
+  }
+  const data: DirectResolveResult = await res.json()
+  if (data.resolved) {
+    directResolveCache.set(key, data)
+  }
+  return data
 }
 
 export interface HlsEpisode {
