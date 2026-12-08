@@ -224,42 +224,36 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
     }
   }, [animeId])
 
-  // Auto-sync selected episode, dub, and player source when streamData updates
+  // Auto-sync dub and player source when streamData or selectedEpisode updates
+  // (never forcefully reset selectedEpisode back to 1 when user picks an episode
+  //  whose stream isn't explicitly listed in streamData.episodes, e.g. ep 50+ on Kodik)
   useEffect(() => {
     if (!streamData?.episodes) return
     const epKeys = Object.keys(streamData.episodes)
     if (epKeys.length === 0) return
 
     const currentKey = String(selectedEpisode)
-    if (!streamData.episodes[currentKey]) {
-      const sortedKeys = epKeys
-        .map(Number)
-        .filter((n) => !isNaN(n))
-        .sort((a, b) => a - b)
-      const fallbackEp = sortedKeys[0] ?? Number(epKeys[0])
-      if (fallbackEp && fallbackEp !== selectedEpisode) {
-        setSelectedEpisode(fallbackEp)
-      }
-    } else {
-      const epDubs = streamData.episodes[currentKey]
-      const dubNames = Object.keys(epDubs)
-      if (dubNames.length > 0) {
-        if (!selectedDub || !epDubs[selectedDub]) {
-          const firstDub = dubNames[0]
-          setSelectedDub(firstDub)
-          const sources = epDubs[firstDub] || []
-          if (sources.length > 0) {
-            setSelectedSource(sources[0].player)
-          }
-        } else {
-          const sources = epDubs[selectedDub] || []
-          if (
-            sources.length > 0 &&
-            (!selectedSource ||
-              !sources.some((s) => s.player === selectedSource))
-          ) {
-            setSelectedSource(sources[0].player)
-          }
+    const epDubs =
+      streamData.episodes[currentKey] || streamData.episodes[epKeys[0]]
+    if (!epDubs) return
+
+    const dubNames = Object.keys(epDubs)
+    if (dubNames.length > 0) {
+      if (!selectedDub || !epDubs[selectedDub]) {
+        const firstDub = dubNames[0]
+        setSelectedDub(firstDub)
+        const sources = epDubs[firstDub] || []
+        if (sources.length > 0) {
+          setSelectedSource(sources[0].player)
+        }
+      } else {
+        const sources = epDubs[selectedDub] || []
+        if (
+          sources.length > 0 &&
+          (!selectedSource ||
+            !sources.some((s) => s.player === selectedSource))
+        ) {
+          setSelectedSource(sources[0].player)
         }
       }
     }
@@ -724,6 +718,20 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
         }
       }
       return fixed
+    }
+    // Keep Kodik episode query parameter synced with selectedEpisode
+    if (/kodik/i.test(rawIframeSrc) || /[?&]episode=\d+/i.test(rawIframeSrc)) {
+      if (/[?&]episode=\d+/i.test(rawIframeSrc)) {
+        return rawIframeSrc.replace(
+          /([?&]episode=)\d+/i,
+          `$1${selectedEpisode}`
+        )
+      }
+      return (
+        rawIframeSrc +
+        (rawIframeSrc.includes('?') ? '&' : '?') +
+        `episode=${selectedEpisode}`
+      )
     }
     return rawIframeSrc
   })()
