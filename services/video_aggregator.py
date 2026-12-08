@@ -379,10 +379,109 @@ class VideoAggregator:
             "total_episodes": total_eps
         }
 
+    def _process_yummy_videos_direct(self, anime) -> dict | None:
+        """Fast path for yummy_anime: fetch ALL episodes in a single API call.
+
+        Avoids anicli_api's `int(num)` crash on fractional recap episodes like '1168.5'
+        and skips per-episode thread pool overhead (returns 1000+ episodes in ~1s).
+        """
+        anime_data = getattr(anime, "data", None)
+        http_client = getattr(anime, "http", None)
+        if not isinstance(anime_data, dict) or not anime_data.get("anime_id") or http_client is None:
+            return None
+
+        try:
+            from anicli_api.source.yummy_anime import YummyAnimeApi
+        except Exception:
+            return None
+
+        res = YummyAnimeApi.anime_videos(http_client, id=anime_data["anime_id"])
+        if not getattr(res, "is_ok", False):
+            return None
+
+        raw_videos = (res.value or {}).get("response") or []
+        if not isinstance(raw_videos, list) or not raw_videos:
+            return None
+
+        episodes_map: dict = {}
+        max_ep_num = 0
+        for video in raw_videos:
+            if not isinstance(video, dict):
+                continue
+            raw_url = str(video.get("iframe_url") or "").strip()
+            if not raw_url or "alloha" in raw_url.lower():
+                continue
+            url_str = f"https:{raw_url}" if raw_url.startswith("//") else raw_url
+            if not is_valid_embed_player_url(url_str):
+                continue
+
+            ep_num_raw = str(video.get("number") or "").strip()
+            if not ep_num_raw.isdigit():
+                # Skip fractional recap episodes like "1168.5" that break integer episode lists
+                continue
+            ep_int = int(ep_num_raw)
+            if ep_int <= 0:
+                continue
+            ep_key = str(ep_int)
+            if ep_int > max_ep_num:
+                max_ep_num = ep_int
+
+            v_data = video.get("data") or {}
+            raw_trans = v_data.get("dubbing") or "Озвучка (yummy_anime)"
+            trans_title = clean_translation_name(str(raw_trans))
+
+            u_lower = url_str.lower()
+            if "kodik" in u_lower:
+                player_name = "Kodik"
+            elif "sibnet" in u_lower:
+                player_name = "Sibnet"
+            elif "aksor" in u_lower:
+                player_name = "Aksor TV"
+            elif "yummyani" in u_lower:
+                player_name = "Yummy Player"
+            else:
+                player_name = "Yummy_anime"
+
+            quality_match = re.search(r"/(360|480|720|1080|2160)p", u_lower)
+            quality_str = f"{quality_match.group(1)}p" if quality_match else None
+
+            if ep_key not in episodes_map:
+                episodes_map[ep_key] = {}
+            if trans_title not in episodes_map[ep_key]:
+                episodes_map[ep_key][trans_title] = []
+            if not any(item["url"] == url_str for item in episodes_map[ep_key][trans_title]):
+                episodes_map[ep_key][trans_title].append({
+                    "player": player_name,
+                    "url": url_str,
+                    "source": "yummy_anime",
+                    "quality": quality_str,
+                })
+
+        if not episodes_map:
+            return None
+
+        return {
+            "source_name": "yummy_anime",
+            "episodes": episodes_map,
+            "total_episodes": max(max_ep_num, len(episodes_map)),
+        }
+
     def _process_episodes(self, mod_name: str, anime) -> dict:
+        if mod_name == "yummy_anime":
+            direct = self._process_yummy_videos_direct(anime)
+            if direct is not None:
+                return direct
+
         episodes = anime.get_episodes()
         if not episodes:
             return {}
+
+        total_eps_count = len(episodes)
+        indexed_episodes = list(enumerate(episodes, start=1))
+        # Per-episode HTTP providers (e.g. animego) would flood sockets and time out on 100+ eps.
+        # Fetch first 24 + last 12 episodes so both start and latest ongoing episodes load fast.
+        if len(indexed_episodes) > 36:
+            indexed_episodes = indexed_episodes[:24] + indexed_episodes[-12:]
 
         def fetch_ep_sources(item):
             ep_idx, ep = item
@@ -396,7 +495,7 @@ class VideoAggregator:
                         time.sleep(0.2)
             return ep_num, []
 
-        # Параллельный сбор источников для всех серий тайтла.
+        # Параллельный сбор источников для выбранных серий тайтла.
         # The executor is shut down without waiting so a single hung provider
         # cannot block the whole request until Gunicorn's timeout.
         ep_executor = ThreadPoolExecutor(max_workers=8)
@@ -404,9 +503,9 @@ class VideoAggregator:
         try:
             futures = [
                 ep_executor.submit(fetch_ep_sources, item)
-                for item in enumerate(episodes, start=1)
+                for item in indexed_episodes
             ]
-            for future in as_completed(futures, timeout=15):
+            for future in as_completed(futures, timeout=12):
                 try:
                     raw_ep_results.append(future.result())
                 except Exception:
@@ -480,7 +579,7 @@ class VideoAggregator:
         return {
             "source_name": mod_name,
             "episodes": episodes_map,
-            "total_episodes": len(episodes)
+            "total_episodes": total_eps_count
         }
 
     def fetch_single_anicli_source(self, mod_name: str, titles: list, expected_episodes: int = None, anime_id: int = None) -> dict:
@@ -609,7 +708,7 @@ class VideoAggregator:
 
     def get_aggregated_streams(self, anime_id: int, titles: list, expected_episodes: int = None) -> dict:
         now = time.time()
-        cache_key = f"stream:{anime_id}"
+        cache_key = f"stream_v2:{anime_id}"
         _cleanup_stream_cache()
 
         # 1. Быстрая проверка в RAM кэше
