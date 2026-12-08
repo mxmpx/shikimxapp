@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { MangaItem } from '../types/anime'
 import { fetchMangaCatalog, prefetchMangaDetails } from '../api/client'
+import { formatKind } from '../utils/formatters'
 
 interface MangaViewProps {
   onOpenManga: (id: number) => void
@@ -340,10 +341,10 @@ export function MangaView({ onOpenManga }: MangaViewProps) {
                       fontSize: 10,
                       fontWeight: 500,
                       fontFamily: 'ui-monospace, SFMono-Regular, monospace',
-                      textTransform: 'uppercase',
+                      textTransform: 'none',
                     }}
                   >
-                    {manga.kind}
+                    {formatKind(manga.kind)}
                   </div>
                 )}
               </div>

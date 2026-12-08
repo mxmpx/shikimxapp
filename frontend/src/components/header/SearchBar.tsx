@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { CatalogItem } from '../../types/anime'
 import { searchAnime } from '../../api/client'
 import { appConfig } from '../../config/appConfig'
+import { formatKind } from '../../utils/formatters'
 
 interface SearchBarProps {
   onOpenAnime: (id: number) => void
@@ -361,7 +362,7 @@ export function SearchBar({ onOpenAnime, onOpenManga }: SearchBarProps) {
                         marginTop: 4,
                       }}
                     >
-                      <span>{item.kind || 'Аниме'}</span>
+                      <span>{formatKind(item.kind, 'Аниме')}</span>
                       {item.score ? (
                         <span
                           style={{
@@ -574,7 +575,7 @@ export function SearchBar({ onOpenAnime, onOpenManga }: SearchBarProps) {
                         marginTop: 2,
                       }}
                     >
-                      <span>{item.kind || 'Аниме'}</span>
+                      <span>{formatKind(item.kind, 'Аниме')}</span>
                       {item.score ? (
                         <span style={{ color: '#ffd700' }}>★ {item.score}</span>
                       ) : null}

@@ -1,6 +1,7 @@
 import React from 'react'
 import { CatalogItem } from '../types/anime'
 import { prefetchAnimeDetails } from '../api/client'
+import { formatKind, formatStatus } from '../utils/formatters'
 
 interface AnimeCardProps {
   anime: CatalogItem
@@ -125,11 +126,11 @@ export function AnimeCard({ anime, onSelect }: AnimeCardProps) {
               color: 'var(--text-muted)',
               fontSize: 11,
               fontWeight: 600,
-              textTransform: 'uppercase',
+              textTransform: 'none',
               fontFamily: 'ui-monospace, SFMono-Regular, monospace',
             }}
           >
-            {anime.kind}
+            {formatKind(anime.kind)}
           </div>
         )}
       </div>
@@ -167,24 +168,25 @@ export function AnimeCard({ anime, onSelect }: AnimeCardProps) {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
+            gap: 6,
             fontSize: 12,
             color: 'var(--text-dim)',
             marginTop: 'auto',
           }}
         >
           <span>
-            {year || (anime.episodes ? `${anime.episodes} эп.` : 'Онгоинг')}
+            {year || (anime.episodes ? `${anime.episodes} эп.` : '')}
           </span>
           {anime.status && (
             <span
               style={{
                 color:
-                  anime.status === 'Онгоинг'
+                  formatStatus(anime.status) === 'Онгоинг'
                     ? 'var(--accent)'
                     : 'var(--text-dim)',
               }}
             >
-              {anime.status}
+              {formatStatus(anime.status)}
             </span>
           )}
         </div>

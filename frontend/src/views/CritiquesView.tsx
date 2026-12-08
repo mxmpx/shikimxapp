@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { CritiqueItem } from '../types/anime'
 import { fetchCritiques } from '../api/client'
+import { decodeHtmlEntities } from '../utils/formatters'
 
 interface CritiquesViewProps {
   onOpenAnime: (id: number) => void
@@ -391,7 +392,9 @@ export function CritiquesView({
                           WebkitBoxOrient: 'vertical',
                         }}
                       >
-                        {c.snippet.replace(/\[\/?\w+.*?\]/g, '')}
+                        {decodeHtmlEntities(
+                          c.snippet.replace(/\[\/?\w+.*?\]/g, '')
+                        )}
                       </div>
                     )}
 

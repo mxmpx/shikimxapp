@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react'
 import { CalendarEntry, CalendarDay } from '../types/anime'
 import { fetchCalendar } from '../api/client'
 import { AnimeCard } from '../components/AnimeCard'
+import { pluralize } from '../utils/formatters'
 
 interface CalendarViewProps {
   onOpenAnime: (id: number) => void
@@ -243,7 +244,7 @@ export function CalendarView({ onOpenAnime }: CalendarViewProps) {
                     fontVariantNumeric: 'tabular-nums',
                   }}
                 >
-                  {day.items.length} релизов
+                  {pluralize(day.items.length, 'релиз', 'релиза', 'релизов')}
                 </span>
               </div>
 
