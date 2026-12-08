@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { MangaItem } from '../types/anime'
 import { fetchRanobeCatalog, prefetchMangaDetails } from '../api/client'
+import { SafeImage } from '../components/SafeImage'
 
 interface RanobeViewProps {
   onOpenManga: (id: number) => void
@@ -292,11 +293,11 @@ export function RanobeView({ onOpenManga }: RanobeViewProps) {
                   background: 'var(--sub-bg)',
                 }}
               >
-                <img
+                <SafeImage
                   src={ranobe.image}
                   alt={ranobe.russian || ranobe.name}
-                  loading="lazy"
-                  decoding="async"
+                  fallbackIcon="ti-notebook"
+                  fallbackIconSize={28}
                   style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                 />
                 {Number(ranobe.score) > 0 ? (

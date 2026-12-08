@@ -4,7 +4,7 @@ import { fetchPopularClubs } from '../api/client'
 
 function ClubCard({ club }: { club: ClubItem; index: number }) {
   const [imgError, setImgError] = useState(false)
-  const logo = club.logo || ''
+  const logo = (club.logo || '').trim()
 
   return (
     <a

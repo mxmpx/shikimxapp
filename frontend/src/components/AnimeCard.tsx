@@ -2,6 +2,7 @@ import React from 'react'
 import { CatalogItem } from '../types/anime'
 import { prefetchAnimeDetails } from '../api/client'
 import { formatKind, formatStatus } from '../utils/formatters'
+import { SafeImage } from './SafeImage'
 
 interface AnimeCardProps {
   anime: CatalogItem
@@ -63,24 +64,11 @@ export function AnimeCard({
           background: 'var(--sub-bg)',
         }}
       >
-        <img
-          src={
-            anime.image ||
-            'https://shikimori.io/assets/globals/missing_original.jpg'
-          }
+        <SafeImage
+          src={anime.image}
           alt={title}
-          loading="lazy"
-          decoding="async"
-          onError={(e) => {
-            const target = e.currentTarget as HTMLImageElement
-            if (
-              target.src !==
-              'https://shikimori.io/assets/globals/missing_original.jpg'
-            ) {
-              target.src =
-                'https://shikimori.io/assets/globals/missing_original.jpg'
-            }
-          }}
+          fallbackIcon="ti-movie"
+          fallbackIconSize={28}
           style={{
             width: '100%',
             height: '100%',
