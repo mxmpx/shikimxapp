@@ -55,6 +55,7 @@ export function CatalogGrid({
           onClick={onLoadMore}
           disabled={catalogLoading}
           style={{
+            minHeight: 44,
             padding: '10px 24px',
             borderRadius: 10,
             border: '1px solid rgba(var(--accent-rgb), 0.4)',

@@ -283,19 +283,21 @@ export function RatesView({
               }}
             >
               <span>{s.label}</span>
-              <span
-                style={{
-                  fontSize: 11,
-                  color: 'var(--text-dim)',
-                  background: 'rgba(255,255,255,0.06)',
-                  padding: '1px 6px',
-                  borderRadius: 4,
-                  fontFamily: 'ui-monospace, SFMono-Regular, monospace',
-                  fontVariantNumeric: 'tabular-nums',
-                }}
-              >
-                {count}
-              </span>
+              {!isGuest && (
+                <span
+                  style={{
+                    fontSize: 12,
+                    color: 'var(--text-dim)',
+                    background: 'rgba(255,255,255,0.06)',
+                    padding: '1px 6px',
+                    borderRadius: 4,
+                    fontFamily: 'ui-monospace, SFMono-Regular, monospace',
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {count}
+                </span>
+              )}
             </button>
           )
         })}

@@ -484,11 +484,12 @@ export function UserMenu({
         <a
           href="/api/auth/login"
           style={{
-            padding: '6px 14px',
+            minHeight: 44,
+            padding: '0 14px',
             borderRadius: 8,
             background: '#ffffff',
             color: '#0a0b0f',
-            fontSize: 12.5,
+            fontSize: 13,
             fontWeight: 600,
             textDecoration: 'none',
             display: 'flex',

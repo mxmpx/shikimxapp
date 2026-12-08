@@ -122,8 +122,11 @@ export function NavigationTabs({
       }}
     >
       {/* Brand */}
-      <div
-        onClick={() => {
+      <a
+        href="/"
+        aria-label="Shiki MX — на главную"
+        onClick={(e) => {
+          e.preventDefault()
           setActiveTab('profile')
           setMainMenuOpen(false)
         }}
@@ -133,6 +136,9 @@ export function NavigationTabs({
           gap: 10,
           cursor: 'pointer',
           userSelect: 'none',
+          textDecoration: 'none',
+          borderRadius: 10,
+          padding: '4px 6px 4px 2px',
         }}
       >
         <div
@@ -163,7 +169,7 @@ export function NavigationTabs({
             {appConfig.brand.suffix}
           </span>
         </span>
-      </div>
+      </a>
 
       {/* Main Menu Dropdown (Desktop only - mobile uses bottom nav sheet) */}
       <div

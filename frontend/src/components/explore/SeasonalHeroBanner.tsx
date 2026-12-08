@@ -87,7 +87,7 @@ export function SeasonalHeroBanner({
             style={{
               padding: '3px 8px',
               borderRadius: 5,
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: 600,
               background: 'rgba(255, 255, 255, 0.08)',
               color: 'var(--text-secondary)',
@@ -154,7 +154,8 @@ export function SeasonalHeroBanner({
           <button
             onClick={() => onOpenAnime(featuredAnime.id)}
             style={{
-              padding: '9px 20px',
+              minHeight: 44,
+              padding: '10px 20px',
               borderRadius: 8,
               border: 'none',
               background: '#ffffff',
@@ -177,7 +178,8 @@ export function SeasonalHeroBanner({
           <button
             onClick={onRandomAnime}
             style={{
-              padding: '9px 18px',
+              minHeight: 44,
+              padding: '10px 18px',
               borderRadius: 8,
               border: '1px solid rgba(255, 255, 255, 0.12)',
               background: 'rgba(255, 255, 255, 0.04)',

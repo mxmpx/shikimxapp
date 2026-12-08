@@ -93,7 +93,7 @@ export function AnimeCard({
               border:
                 '1px solid var(--accent-gold-border, rgba(234, 179, 8, 0.3))',
               color: 'var(--score-color, #eab308)',
-              fontSize: 11.5,
+              fontSize: 12,
               fontWeight: 700,
               fontFamily: 'ui-monospace, SFMono-Regular, monospace',
               fontVariantNumeric: 'tabular-nums',
@@ -148,7 +148,7 @@ export function AnimeCard({
               backdropFilter: 'blur(4px)',
               border: '1px solid var(--border-subtle)',
               color: 'var(--text-muted)',
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: 600,
               textTransform: 'none',
               fontFamily: 'ui-monospace, SFMono-Regular, monospace',

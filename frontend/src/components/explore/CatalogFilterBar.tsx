@@ -56,7 +56,7 @@ export function CatalogFilterBar({
             className="ti ti-layout-grid"
             style={{ color: 'var(--accent)', fontSize: 20 }}
           />
-          <h3
+          <h2
             style={{
               fontSize: 20,
               fontWeight: 800,
@@ -65,7 +65,7 @@ export function CatalogFilterBar({
             }}
           >
             Каталог аниме
-          </h3>
+          </h2>
         </div>
         <button
           onClick={onRandomAnime}
@@ -115,7 +115,7 @@ export function CatalogFilterBar({
             htmlFor="catalog-filter-genre"
             style={{
               display: 'block',
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: 700,
               color: 'var(--text-dim)',
               marginBottom: 4,
@@ -158,7 +158,7 @@ export function CatalogFilterBar({
             htmlFor="catalog-filter-season"
             style={{
               display: 'block',
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: 700,
               color: 'var(--text-dim)',
               marginBottom: 4,
@@ -200,7 +200,7 @@ export function CatalogFilterBar({
             htmlFor="catalog-filter-kind"
             style={{
               display: 'block',
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: 700,
               color: 'var(--text-dim)',
               marginBottom: 4,
@@ -240,7 +240,7 @@ export function CatalogFilterBar({
             htmlFor="catalog-filter-status"
             style={{
               display: 'block',
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: 700,
               color: 'var(--text-dim)',
               marginBottom: 4,
@@ -278,7 +278,7 @@ export function CatalogFilterBar({
             htmlFor="catalog-filter-score"
             style={{
               display: 'block',
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: 700,
               color: 'var(--text-dim)',
               marginBottom: 4,
@@ -316,7 +316,7 @@ export function CatalogFilterBar({
             htmlFor="catalog-filter-order"
             style={{
               display: 'block',
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: 700,
               color: 'var(--text-dim)',
               marginBottom: 4,
