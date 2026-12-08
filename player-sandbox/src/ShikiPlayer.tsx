@@ -91,9 +91,15 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
     resumeTimeRef.current = 0
     shouldAutoplayRef.current = false
 
+    let networkRetries = 0
+
     const applyResume = () => {
-      if (resumeAt > 0 && Number.isFinite(video.duration)) {
-        video.currentTime = Math.min(resumeAt, Math.max(0, video.duration - 1))
+      if (resumeAt > 0) {
+        if (Number.isFinite(video.duration) && video.duration > 0) {
+          video.currentTime = Math.min(resumeAt, Math.max(0, video.duration - 1))
+        } else {
+          video.currentTime = resumeAt
+        }
       }
       video.playbackRate = speed
       if (autoplay) {
@@ -106,6 +112,7 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
         enableWorker: true,
         lowLatencyMode: false,
         backBufferLength: 60,
+        startPosition: resumeAt > 0 ? resumeAt : -1,
       })
       hlsRef.current = hls
       hls.loadSource(url)
@@ -115,15 +122,21 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
         applyResume()
       })
       hls.on(Hls.Events.ERROR, (_, data) => {
-        if (data.fatal) {
-          if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
-            hls.startLoad()
-          } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
-            hls.recoverMediaError()
-          } else {
-            setStreamError(`Ошибка потока: ${data.details}`)
-            setIsBuffering(false)
-          }
+        if (!data.fatal) return
+        if (
+          data.type === Hls.ErrorTypes.NETWORK_ERROR &&
+          data.details !== Hls.ErrorDetails.MANIFEST_LOAD_ERROR &&
+          networkRetries < 1
+        ) {
+          networkRetries += 1
+          hls.startLoad()
+        } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+          hls.recoverMediaError()
+        } else {
+          setStreamError(`Не удалось загрузить видеопоток (${data.details})`)
+          setIsBuffering(false)
+          hls.destroy()
+          hlsRef.current = null
         }
       })
     } else {
@@ -132,8 +145,16 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
         setIsBuffering(false)
         applyResume()
       }
+      const onErr = () => {
+        setStreamError('Не удалось загрузить видеопоток')
+        setIsBuffering(false)
+      }
       video.addEventListener('loadedmetadata', onLoaded, { once: true })
-      return () => video.removeEventListener('loadedmetadata', onLoaded)
+      video.addEventListener('error', onErr, { once: true })
+      return () => {
+        video.removeEventListener('loadedmetadata', onLoaded)
+        video.removeEventListener('error', onErr)
+      }
     }
 
     return () => {
