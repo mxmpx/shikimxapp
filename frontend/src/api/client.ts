@@ -138,6 +138,30 @@ export async function fetchAnimeDetails(
   return fetchPromise
 }
 
+export interface ExternalScoresData {
+  mal: number | null
+  kp: number | null
+  wa: number | null
+  imdb: number | null
+  external_links?: { kind: string; url: string }[]
+}
+
+const externalScoresCache = new Map<number, ExternalScoresData>()
+
+export async function fetchExternalScores(
+  id: number
+): Promise<ExternalScoresData> {
+  const cached = externalScoresCache.get(id)
+  if (cached) return cached
+  const res = await fetch(`/api/anime/${id}/external_scores`)
+  if (!res.ok) {
+    return { mal: null, kp: null, wa: null, imdb: null }
+  }
+  const data: ExternalScoresData = await res.json()
+  externalScoresCache.set(id, data)
+  return data
+}
+
 export async function fetchAnimeCommunity(
   id: number
 ): Promise<AnimeCommunityData> {
