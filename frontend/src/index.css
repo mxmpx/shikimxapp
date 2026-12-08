@@ -674,6 +674,18 @@ body.has-fullscreen-player .app-header-mx2 {
   display: none !important;
 }
 
+/* Allow fixed-positioned mini-player inside modal without ancestor transform/will-change/animation trapping it */
+body.has-mini-player #player-section,
+body.has-mini-player .reveal-on-scroll,
+body.has-mini-player .reveal-on-scroll.is-revealed {
+  animation: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+  will-change: auto !important;
+  filter: none !important;
+  backdrop-filter: none !important;
+}
+
 /* Lightbox overlay & responsive controls */
 .lightbox-overlay {
   user-select: none;
