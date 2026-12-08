@@ -63,6 +63,8 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
   const activeSource = sources[qualityIdx] || sources[0] || null
 
   const resumeTimeRef = useRef<number>(0)
+  const autoPlayRef = useRef<boolean>(autoPlay)
+  autoPlayRef.current = autoPlay
   const shouldAutoplayRef = useRef<boolean>(autoPlay)
 
   useEffect(() => {
@@ -72,8 +74,8 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
     setBufferedEnd(0)
     setStreamError(null)
     setOpenMenu(null)
-    shouldAutoplayRef.current = autoPlay
-  }, [episode?.id, autoPlay])
+    shouldAutoplayRef.current = autoPlayRef.current
+  }, [episode?.id])
 
   useEffect(() => {
     const video = videoRef.current
@@ -398,11 +400,21 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
         onTimeUpdate={(e) => {
           const v = e.currentTarget
           setCurrentTime(v.currentTime)
+          if (Number.isFinite(v.duration) && v.duration > 0) {
+            setDuration((prev) => (prev === v.duration ? prev : v.duration))
+          }
           if (v.buffered.length > 0) {
             setBufferedEnd(v.buffered.end(v.buffered.length - 1))
           }
         }}
-        onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
+        onDurationChange={(e) => {
+          const d = e.currentTarget.duration
+          if (Number.isFinite(d) && d > 0) setDuration(d)
+        }}
+        onLoadedMetadata={(e) => {
+          const d = e.currentTarget.duration
+          if (Number.isFinite(d) && d > 0) setDuration(d)
+        }}
       />
 
       <div className="sp-top-bar">
