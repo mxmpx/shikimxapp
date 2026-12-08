@@ -61,8 +61,32 @@ export function AnimePlayer({
     if (!isPlaying) {
       setIsPlaying(true)
     }
+    if (miniPlayerActive) {
+      setMiniPlayerActive(false)
+    }
     setIsPlayerFullscreen((prev) => !prev)
   }
+
+  const toggleMiniPlayer = () => {
+    if (!miniPlayerActive && !isPlaying) {
+      setIsPlaying(true)
+    }
+    if (isPlayerFullscreen) {
+      setIsPlayerFullscreen(false)
+    }
+    setMiniPlayerActive(!miniPlayerActive)
+  }
+
+  useEffect(() => {
+    if (miniPlayerActive && !isPlayerFullscreen) {
+      document.body.classList.add('has-mini-player')
+    } else {
+      document.body.classList.remove('has-mini-player')
+    }
+    return () => {
+      document.body.classList.remove('has-mini-player')
+    }
+  }, [miniPlayerActive, isPlayerFullscreen])
 
   useEffect(() => {
     if (isPlayerFullscreen) {
@@ -409,9 +433,66 @@ export function AnimePlayer({
               </button>
             </div>
 
+            {/* Placeholder while video is docked in floating mini-player */}
+            {miniPlayerActive && !isPlayerFullscreen && (
+              <div
+                style={{
+                  borderRadius: 14,
+                  padding: '22px 20px',
+                  background: 'rgba(var(--accent-rgb), 0.06)',
+                  border: '1px dashed rgba(var(--accent-rgb), 0.35)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                  flexWrap: 'wrap',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    color: 'var(--text-secondary)',
+                    fontSize: 13,
+                  }}
+                >
+                  <i
+                    className="ti ti-picture-in-picture"
+                    style={{ fontSize: 18, color: 'var(--accent)' }}
+                  />
+                  <span>
+                    Мини-плеер активен в правом нижнем углу — можно листать
+                    страницу, не прерывая просмотр
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMiniPlayerActive(false)}
+                  style={{
+                    padding: '7px 14px',
+                    borderRadius: 8,
+                    border: '1px solid rgba(var(--accent-rgb), 0.4)',
+                    background: 'rgba(var(--accent-rgb), 0.16)',
+                    color: '#fff',
+                    fontSize: 12.5,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Вернуть сюда
+                </button>
+              </div>
+            )}
+
             {/* Video Player Viewport */}
             <div
               ref={videoViewportRef}
+              className={
+                miniPlayerActive && !isPlayerFullscreen
+                  ? 'mini-player-floating'
+                  : undefined
+              }
               style={{
                 ...(isPlayerFullscreen
                   ? {
@@ -429,21 +510,108 @@ export function AnimePlayer({
                       justifyContent: 'center',
                       overflow: 'hidden',
                     }
-                  : {
-                      aspectRatio: '16/9',
-                      borderRadius: 16,
-                      background: '#030107',
-                      border: '1px solid var(--card-border)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      position: 'relative',
-                      overflow: 'hidden',
-                      boxShadow:
-                        '0 12px 36px rgba(0,0,0,0.7), inset 0 0 60px rgba(0,0,0,0.85)',
-                    }),
+                  : miniPlayerActive
+                    ? {
+                        position: 'fixed',
+                        bottom: 20,
+                        right: 20,
+                        width: 'min(420px, calc(100vw - 32px))',
+                        zIndex: 99990,
+                        background: '#07080d',
+                        borderRadius: 14,
+                        border: '1px solid rgba(var(--accent-rgb), 0.45)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        overflow: 'hidden',
+                        boxShadow: '0 18px 48px rgba(0, 0, 0, 0.85)',
+                      }
+                    : {
+                        aspectRatio: '16/9',
+                        borderRadius: 16,
+                        background: '#030107',
+                        border: '1px solid var(--card-border)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        position: 'relative',
+                        overflow: 'hidden',
+                        boxShadow:
+                          '0 12px 36px rgba(0,0,0,0.7), inset 0 0 60px rgba(0,0,0,0.85)',
+                      }),
               }}
             >
+              {miniPlayerActive && !isPlayerFullscreen && (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                    padding: '6px 10px',
+                    background: 'rgba(13, 14, 22, 0.96)',
+                    borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+                    fontSize: 12,
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  <span
+                    style={{
+                      fontWeight: 600,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    Серия {selectedEpisode}
+                    {selectedDub ? ` · ${selectedDub}` : ''}
+                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                    <button
+                      type="button"
+                      onClick={() => setMiniPlayerActive(false)}
+                      title="Обычный вид"
+                      aria-label="Вернуть обычный вид плеера"
+                      style={{
+                        width: 28,
+                        height: 28,
+                        borderRadius: 6,
+                        border: 'none',
+                        background: 'rgba(255, 255, 255, 0.08)',
+                        color: '#fff',
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <i className="ti ti-arrows-maximize" style={{ fontSize: 14 }} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMiniPlayerActive(false)
+                        setIsPlaying(false)
+                      }}
+                      title="Закрыть мини-плеер"
+                      aria-label="Закрыть мини-плеер"
+                      style={{
+                        width: 28,
+                        height: 28,
+                        borderRadius: 6,
+                        border: 'none',
+                        background: 'rgba(239, 68, 68, 0.16)',
+                        color: '#fca5a5',
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <i className="ti ti-x" style={{ fontSize: 14 }} />
+                    </button>
+                  </div>
+                </div>
+              )}
               {isPlayerFullscreen && (
                 <div
                   style={{
@@ -523,7 +691,11 @@ export function AnimePlayer({
                   style={{
                     position: 'relative',
                     width: '100%',
-                    height: '100%',
+                    height: miniPlayerActive && !isPlayerFullscreen ? undefined : '100%',
+                    aspectRatio:
+                      miniPlayerActive && !isPlayerFullscreen
+                        ? '16/9'
+                        : undefined,
                     flex: isPlayerFullscreen ? 1 : undefined,
                     display: isPlayerFullscreen ? 'flex' : undefined,
                     alignItems: isPlayerFullscreen ? 'center' : undefined,
@@ -935,12 +1107,16 @@ export function AnimePlayer({
               >
                 <button
                   type="button"
-                  onClick={() => setMiniPlayerActive(!miniPlayerActive)}
+                  onClick={toggleMiniPlayer}
                   style={{
                     padding: '6px 12px',
                     borderRadius: 8,
-                    background: 'rgba(255,255,255,0.06)',
-                    border: '1px solid rgba(255,255,255,0.1)',
+                    background: miniPlayerActive
+                      ? 'rgba(var(--accent-rgb), 0.2)'
+                      : 'rgba(255,255,255,0.06)',
+                    border: miniPlayerActive
+                      ? '1px solid rgba(var(--accent-rgb), 0.45)'
+                      : '1px solid rgba(255,255,255,0.1)',
                     color: 'var(--text-primary)',
                     fontSize: 12,
                     fontWeight: 600,
