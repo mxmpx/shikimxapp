@@ -6,9 +6,14 @@ import { formatKind, formatStatus } from '../utils/formatters'
 interface AnimeCardProps {
   anime: CatalogItem
   onSelect: (id: number) => void
+  scheduleBadge?: React.ReactNode
 }
 
-export function AnimeCard({ anime, onSelect }: AnimeCardProps) {
+export function AnimeCard({
+  anime,
+  onSelect,
+  scheduleBadge,
+}: AnimeCardProps) {
   const title = anime.russian || anime.name
   const year = anime.year || ''
 
@@ -84,7 +89,7 @@ export function AnimeCard({ anime, onSelect }: AnimeCardProps) {
         />
 
         {/* Score Badge */}
-        {anime.score ? (
+        {Number(anime.score) > 0 ? (
           <div
             style={{
               position: 'absolute',
@@ -110,6 +115,37 @@ export function AnimeCard({ anime, onSelect }: AnimeCardProps) {
             <span>{Number(anime.score).toFixed(1)}</span>
           </div>
         ) : null}
+
+        {/* Schedule Badge (bottom-left of poster so it never overlaps score) */}
+        {scheduleBadge && (
+          <div
+            style={{
+              position: 'absolute',
+              bottom: 8,
+              left: 8,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 4,
+              padding: '2px 7px',
+              borderRadius: 6,
+              background: 'rgba(10, 11, 15, 0.88)',
+              border: '1px solid rgba(255, 255, 255, 0.14)',
+              color: '#e2e8f0',
+              fontSize: 12,
+              fontWeight: 600,
+              fontFamily: 'ui-monospace, SFMono-Regular, monospace',
+              fontVariantNumeric: 'tabular-nums',
+              maxWidth: 'calc(100% - 54px)',
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              zIndex: 5,
+              pointerEvents: 'none',
+            }}
+          >
+            {scheduleBadge}
+          </div>
+        )}
 
         {/* Kind badge */}
         {anime.kind && (

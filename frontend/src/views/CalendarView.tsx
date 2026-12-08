@@ -250,41 +250,25 @@ export function CalendarView({ onOpenAnime }: CalendarViewProps) {
 
               <div className="responsive-card-grid">
                 {day.items.map((entry) => (
-                  <div key={entry.id} style={{ position: 'relative' }}>
-                    <AnimeCard anime={entry} onSelect={onOpenAnime} />
-                    {(entry.next_episode || entry.time_str) && (
-                      <div
-                        style={{
-                          position: 'absolute',
-                          top: 8,
-                          right: 8,
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 4,
-                          padding: '2px 7px',
-                          borderRadius: 6,
-                          background: 'rgba(10, 11, 15, 0.88)',
-                          border: '1px solid rgba(255, 255, 255, 0.12)',
-                          color: '#e2e8f0',
-                          fontSize: 11,
-                          fontWeight: 600,
-                          fontFamily: 'ui-monospace, SFMono-Regular, monospace',
-                          fontVariantNumeric: 'tabular-nums',
-                          zIndex: 5,
-                          pointerEvents: 'none',
-                        }}
-                      >
-                        {entry.time_str && (
-                          <span style={{ color: '#818cf8' }}>
-                            {entry.time_str}
-                          </span>
-                        )}
-                        {entry.next_episode && (
-                          <span>· {entry.next_episode} сер.</span>
-                        )}
-                      </div>
-                    )}
-                  </div>
+                  <AnimeCard
+                    key={entry.id}
+                    anime={entry}
+                    onSelect={onOpenAnime}
+                    scheduleBadge={
+                      entry.next_episode || entry.time_str ? (
+                        <>
+                          {entry.time_str && (
+                            <span style={{ color: '#818cf8' }}>
+                              {entry.time_str}
+                            </span>
+                          )}
+                          {entry.next_episode && (
+                            <span>· {entry.next_episode} сер.</span>
+                          )}
+                        </>
+                      ) : undefined
+                    }
+                  />
                 ))}
               </div>
             </section>

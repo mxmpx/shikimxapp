@@ -705,8 +705,15 @@ body.has-fullscreen-player .app-header-mx2 {
   margin: 0 auto;
 }
 
+/* Compact 2-column modal on medium desktop (901px..1120px) */
+@media (max-width: 1120px) and (min-width: 901px) {
+  .modal-sidebar {
+    width: 270px !important;
+  }
+}
+
 /* Responsive modal rules (P0: AnimeModal & MangaModal full responsiveness without overflow) */
-@media (max-width: 1024px) {
+@media (max-width: 900px) {
   .modal-unified-scroll {
     padding: 16px 16px calc(40px + env(safe-area-inset-bottom, 0)) !important;
     overflow-x: hidden !important;
@@ -734,6 +741,16 @@ body.has-fullscreen-player .app-header-mx2 {
   .sidebar-poster-box {
     width: 140px !important;
     flex-shrink: 0 !important;
+  }
+  .poster-score-badge {
+    padding: 5px 8px !important;
+    left: 6px !important;
+    right: 6px !important;
+    bottom: 6px !important;
+    justify-content: center !important;
+  }
+  .poster-score-source {
+    display: none !important;
   }
   .sidebar-actions-col {
     flex: 1 !important;

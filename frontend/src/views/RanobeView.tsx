@@ -299,7 +299,7 @@ export function RanobeView({ onOpenManga }: RanobeViewProps) {
                   decoding="async"
                   style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                 />
-                {ranobe.score ? (
+                {Number(ranobe.score) > 0 ? (
                   <div
                     style={{
                       position: 'absolute',
