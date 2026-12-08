@@ -687,8 +687,8 @@ body.has-fullscreen-player .app-header-mx2 {
   .modal-close-floating {
     top: 12px !important;
     right: 12px !important;
-    width: 38px !important;
-    height: 38px !important;
+    width: 44px !important;
+    height: 44px !important;
     background: rgba(15, 10, 25, 0.85) !important;
     backdrop-filter: blur(16px) !important;
     -webkit-backdrop-filter: blur(16px) !important;
@@ -1970,7 +1970,7 @@ body.has-modal .mobile-bottom-nav {
   background: none;
   border: none;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.01em;
   cursor: pointer;

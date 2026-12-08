@@ -144,7 +144,7 @@ export function NewsAndTopicsRow({
                     </div>
                     <div
                       style={{
-                        fontSize: 11,
+                        fontSize: 12,
                         color: 'var(--text-dim)',
                         marginTop: 3,
                       }}
@@ -262,7 +262,7 @@ export function NewsAndTopicsRow({
                   </div>
                   <div
                     style={{
-                      fontSize: 11,
+                      fontSize: 12,
                       color: 'var(--text-dim)',
                       marginTop: 3,
                     }}

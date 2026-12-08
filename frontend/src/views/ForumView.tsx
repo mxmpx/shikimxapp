@@ -324,7 +324,7 @@ export function ForumView({ initialForum = 'all' }: { initialForum?: string }) {
                           alignItems: 'center',
                           gap: 8,
                           marginTop: 3,
-                          fontSize: 11,
+                          fontSize: 12,
                           color: 'var(--text-dim)',
                         }}
                       >

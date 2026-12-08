@@ -32,7 +32,7 @@ export function OngoingSection({
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <h3
+            <h2
               style={{
                 fontSize: 18,
                 fontWeight: 700,
@@ -41,7 +41,7 @@ export function OngoingSection({
               }}
             >
               Онгоинги этого сезона
-            </h3>
+            </h2>
           </div>
           {onNavigateTab && (
             <button
@@ -128,7 +128,7 @@ export function OngoingSection({
               className="ti ti-refresh"
               style={{ color: 'var(--accent)', fontSize: 20 }}
             />
-            <h3
+            <h2
               style={{
                 fontSize: 20,
                 fontWeight: 800,
@@ -137,7 +137,7 @@ export function OngoingSection({
               }}
             >
               Обновления каталога
-            </h3>
+            </h2>
           </div>
           <div className="responsive-card-grid">
             {updates.slice(0, 16).map((item) => (
@@ -171,7 +171,7 @@ export function OngoingSection({
                 className="ti ti-article"
                 style={{ color: 'var(--accent)', fontSize: 20 }}
               />
-              <h3
+              <h2
                 style={{
                   fontSize: 20,
                   fontWeight: 800,
@@ -180,7 +180,7 @@ export function OngoingSection({
                 }}
               >
                 Материалы сообщества
-              </h3>
+              </h2>
             </div>
             {onNavigateTab && (
               <button

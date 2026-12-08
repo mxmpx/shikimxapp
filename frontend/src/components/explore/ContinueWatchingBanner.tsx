@@ -39,7 +39,7 @@ export function ContinueWatchingBanner({
           >
             <i className="ti ti-player-play-filled" style={{ fontSize: 16 }} />
           </div>
-          <h3
+          <h2
             style={{
               fontSize: 18,
               fontWeight: 800,
@@ -48,7 +48,7 @@ export function ContinueWatchingBanner({
             }}
           >
             Продолжить просмотр
-          </h3>
+          </h2>
         </div>
       </div>
 
