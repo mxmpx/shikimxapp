@@ -1,5 +1,6 @@
 import React from 'react'
 import { NewsTopic, FeedTopic } from '../../types/anime'
+import { pluralize } from '../../utils/formatters'
 
 interface NewsAndTopicsRowProps {
   news: NewsTopic[]
@@ -269,7 +270,12 @@ export function NewsAndTopicsRow({
                     {[
                       t.author,
                       t.comments_count !== undefined
-                        ? `${t.comments_count} ответов`
+                        ? pluralize(
+                            t.comments_count,
+                            'ответ',
+                            'ответа',
+                            'ответов'
+                          )
                         : '',
                     ]
                       .filter(Boolean)

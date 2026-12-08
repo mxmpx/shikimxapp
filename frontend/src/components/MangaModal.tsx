@@ -5,6 +5,7 @@ import {
   updateUserRate,
   deleteUserRate,
 } from '../api/client'
+import { formatKind, formatStatus } from '../utils/formatters'
 
 interface MangaModalProps {
   mangaId: number
@@ -378,8 +379,8 @@ export function MangaModal({ mangaId, onClose, onOpenAnime }: MangaModalProps) {
                   }}
                 >
                   {[
-                    ['Тип', manga.kind],
-                    ['Статус', manga.status],
+                    ['Тип', formatKind(manga.kind)],
+                    ['Статус', formatStatus(manga.status)],
                     ['Томов', totalVolumes || '—'],
                     ['Глав', totalChapters || '—'],
                     ['Выход', manga.aired_on_formatted || manga.aired_on],

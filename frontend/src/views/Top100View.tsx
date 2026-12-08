@@ -124,7 +124,7 @@ export function Top100View({ onOpenAnime, onOpenManga }: Top100ViewProps) {
               letterSpacing: '-0.01em',
             }}
           >
-            Топ-100 лучших
+            Топ 100 лучших
           </h2>
           <div style={{ fontSize: 13, color: 'var(--text-dim)', marginTop: 2 }}>
             Рейтинг составлен по оценкам сотен тысяч зрителей Shikimori

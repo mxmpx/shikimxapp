@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react'
 import { AnimeDetail } from '../../types/anime'
 import { SectionLabel, StudioBadge, Pill } from '../AnimeModalIcons'
 import { sanitizeHtml } from '../../utils/sanitizeHtml'
+import { formatKind, formatStatus } from '../../utils/formatters'
 
 interface AnimeInfoDetailsProps {
   anime: AnimeDetail
@@ -84,7 +85,7 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
                 display: 'inline-block',
               }}
             />
-            <span>{anime.status}</span>
+            <span>{formatStatus(anime.status)}</span>
           </div>
         </div>
 
@@ -103,7 +104,7 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             <div className="info-table-row reveal-item">
               <span className="info-key">Тип:</span>
-              <span className="info-val">{anime.kind || 'TV Сериал'}</span>
+              <span className="info-val">{formatKind(anime.kind, 'ТВ-сериал')}</span>
             </div>
             <div className="info-table-row reveal-item">
               <span className="info-key">Эпизоды:</span>
@@ -114,7 +115,7 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
             </div>
             <div className="info-table-row reveal-item">
               <span className="info-key">Статус:</span>
-              <span className="info-val">{anime.status}</span>
+              <span className="info-val">{formatStatus(anime.status)}</span>
             </div>
             {anime.season && (
               <div className="info-table-row reveal-item">
