@@ -1,3 +1,4 @@
+from concurrent.futures import Future, ThreadPoolExecutor
 import ipaddress
 import logging
 import re
@@ -7,6 +8,8 @@ import time
 from urllib.parse import quote, unquote, urljoin, urlparse
 
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
 from services.cache_utils import BoundedDict
 
@@ -16,14 +19,55 @@ _RESOLVE_CACHE = BoundedDict(maxsize=300)
 _RESOLVE_LOCK = threading.Lock()
 _RESOLVE_TTL = 900  # 15 minutes (CDN signed URLs expire)
 
+# Cache safe public host DNS checks for 10 minutes so every .ts chunk skips socket.getaddrinfo
+_SAFE_HOST_CACHE = BoundedDict(maxsize=500)
+_SAFE_HOST_LOCK = threading.Lock()
+_SAFE_HOST_TTL = 600
+
+# Persistent keep-alive HTTP session for fast CDN segment proxying
+_PROXY_SESSION_LOCK = threading.Lock()
+_PROXY_SESSION: requests.Session | None = None
+
+# Parallel HLS segment prefetcher + bounded RAM cache (~60-90 MB max)
+_SEG_CACHE = BoundedDict(maxsize=48)
+_SEG_LOCK = threading.Lock()
+_SEG_INFLIGHT: dict[str, Future] = {}
+_NEXT_SEGMENTS = BoundedDict(maxsize=2000)  # seg_url -> (referer, [next_url_1, ...])
+_PREFETCH_POOL = ThreadPoolExecutor(max_workers=10, thread_name_prefix="hls-prefetch")
+_SEG_TTL = 300  # 5 minutes
+_SEG_MAX_BYTES = 12 * 1024 * 1024  # Only cache segments <= 12 MB
+_PREFETCH_AHEAD = 6
+
 _BROWSER_UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
     "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
 )
 
 
+def get_proxy_session() -> requests.Session:
+    """Return a shared keep-alive requests.Session with connection pooling."""
+    global _PROXY_SESSION
+    with _PROXY_SESSION_LOCK:
+        if _PROXY_SESSION is None:
+            s = requests.Session()
+            retry = Retry(
+                total=2,
+                connect=2,
+                read=1,
+                backoff_factor=0.2,
+                status_forcelist=[502, 503, 504],
+                allowed_methods=["GET", "HEAD"],
+            )
+            adapter = HTTPAdapter(pool_connections=32, pool_maxsize=64, max_retries=retry)
+            s.mount("https://", adapter)
+            s.mount("http://", adapter)
+            s.headers.update({"User-Agent": _BROWSER_UA, "Connection": "keep-alive"})
+            _PROXY_SESSION = s
+        return _PROXY_SESSION
+
+
 def is_safe_public_url(url: str) -> bool:
-    """Block SSRF to localhost / private / link-local networks."""
+    """Block SSRF to localhost / private / link-local networks (with 10-min host cache)."""
     try:
         parsed = urlparse(url)
     except Exception:
@@ -33,22 +77,34 @@ def is_safe_public_url(url: str) -> bool:
     host = (parsed.hostname or "").strip().lower()
     if not host or host in ("localhost", "0.0.0.0") or host.endswith(".local"):
         return False
+    port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    cache_key = (host, port)
+    now = time.time()
+    with _SAFE_HOST_LOCK:
+        cached = _SAFE_HOST_CACHE.get(cache_key)
+        if cached and now < cached[1]:
+            return cached[0]
+
+    is_safe = True
     try:
         ip = ipaddress.ip_address(host)
-        return not (ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved)
+        is_safe = not (ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved)
     except ValueError:
-        pass
-    try:
-        infos = socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == "https" else 80))
-        for info in infos:
-            addr = info[4][0]
-            ip = ipaddress.ip_address(addr)
-            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
-                return False
-    except Exception:
-        # Allow if DNS is transient; requests will fail safely anyway
-        pass
-    return True
+        try:
+            infos = socket.getaddrinfo(host, port)
+            for info in infos:
+                addr = info[4][0]
+                ip = ipaddress.ip_address(addr)
+                if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
+                    is_safe = False
+                    break
+        except Exception:
+            # Allow if DNS is transient; requests will fail safely anyway
+            is_safe = True
+
+    with _SAFE_HOST_LOCK:
+        _SAFE_HOST_CACHE[cache_key] = (is_safe, now + _SAFE_HOST_TTL)
+    return is_safe
 
 
 def _proxy_url(target_url: str, referer: str = "") -> str:
@@ -241,11 +297,97 @@ def resolve_embed_to_direct(embed_url: str) -> dict:
     return result
 
 
+def _download_segment(seg_url: str, referer: str = "") -> tuple[bytes, str] | None:
+    """Download a single HLS segment using the shared keep-alive session and store in RAM cache."""
+    if not is_safe_public_url(seg_url):
+        return None
+    headers = {"User-Agent": _BROWSER_UA}
+    if referer and is_safe_public_url(referer):
+        headers["Referer"] = referer
+    try:
+        resp = get_proxy_session().get(seg_url, headers=headers, stream=True, timeout=15)
+        if resp.status_code != 200:
+            resp.close()
+            return None
+        cl = resp.headers.get("Content-Length")
+        if cl and cl.isdigit() and int(cl) > _SEG_MAX_BYTES:
+            resp.close()
+            return None
+        chunks = []
+        total = 0
+        for chunk in resp.iter_content(chunk_size=262144):
+            if chunk:
+                total += len(chunk)
+                if total > _SEG_MAX_BYTES:
+                    resp.close()
+                    return None
+                chunks.append(chunk)
+        ctype = resp.headers.get("Content-Type", "video/mp2t")
+        resp.close()
+        data = b"".join(chunks)
+        with _SEG_LOCK:
+            _SEG_CACHE[seg_url] = (data, ctype, time.time() + _SEG_TTL)
+        return (data, ctype)
+    except Exception as exc:
+        logger.debug("Segment download failed for %s: %s", seg_url[:80], exc)
+        return None
+
+
+def _schedule_prefetch(seg_url: str, referer: str = "") -> None:
+    """Schedule a segment download in background if not already cached or in-flight."""
+    now = time.time()
+    with _SEG_LOCK:
+        cached = _SEG_CACHE.get(seg_url)
+        if cached and now < cached[2]:
+            return
+        if seg_url in _SEG_INFLIGHT:
+            return
+        fut = _PREFETCH_POOL.submit(_download_segment, seg_url, referer)
+        _SEG_INFLIGHT[seg_url] = fut
+
+    def _cleanup(_f):
+        with _SEG_LOCK:
+            if _SEG_INFLIGHT.get(seg_url) is _f:
+                _SEG_INFLIGHT.pop(seg_url, None)
+
+    fut.add_done_callback(_cleanup)
+
+
+def trigger_next_prefetch(seg_url: str) -> None:
+    """Trigger background prefetch for the next N segments after seg_url."""
+    with _SEG_LOCK:
+        entry = _NEXT_SEGMENTS.get(seg_url)
+    if not entry:
+        return
+    referer, next_urls = entry
+    for nxt in next_urls:
+        _schedule_prefetch(nxt, referer)
+
+
+def get_cached_or_inflight_segment(seg_url: str) -> tuple[bytes, str] | None:
+    """Return cached segment bytes immediately, or await an already in-flight prefetch."""
+    now = time.time()
+    fut = None
+    with _SEG_LOCK:
+        cached = _SEG_CACHE.get(seg_url)
+        if cached and now < cached[2]:
+            return (cached[0], cached[1])
+        fut = _SEG_INFLIGHT.get(seg_url)
+    if fut is not None:
+        try:
+            return fut.result(timeout=25)
+        except Exception:
+            return None
+    return None
+
+
 def rewrite_m3u8_playlist(content: str, base_url: str, referer: str = "") -> str:
-    """Rewrite relative and absolute URLs inside an HLS playlist to go through /api/video/proxy."""
+    """Rewrite relative and absolute URLs inside an HLS playlist to go through /api/video/proxy,
+    and register segment sequence for parallel server-side prefetching."""
     lines = content.splitlines()
     out = []
     uri_re = re.compile(r'URI="([^"]+)"')
+    media_segments: list[str] = []
 
     for line in lines:
         stripped = line.strip()
@@ -263,4 +405,17 @@ def rewrite_m3u8_playlist(content: str, base_url: str, referer: str = "") -> str
         else:
             abs_url = urljoin(base_url, stripped)
             out.append(_proxy_url(abs_url, referer))
+            if ".m3u8" not in abs_url.lower():
+                media_segments.append(abs_url)
+
+    # Register lookahead map and immediately warm up first few segments in parallel
+    if media_segments:
+        with _SEG_LOCK:
+            for idx, seg_u in enumerate(media_segments):
+                next_slice = media_segments[idx + 1 : idx + 1 + _PREFETCH_AHEAD]
+                if next_slice:
+                    _NEXT_SEGMENTS[seg_u] = (referer, next_slice)
+        for first_seg in media_segments[:6]:
+            _schedule_prefetch(first_seg, referer)
+
     return "\n".join(out)

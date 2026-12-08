@@ -116,7 +116,21 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
       const hls = new Hls({
         enableWorker: true,
         lowLatencyMode: false,
-        backBufferLength: 60,
+        startFragPrefetch: true,
+        maxBufferLength: 120,
+        maxMaxBufferLength: 300,
+        maxBufferSize: 150 * 1000 * 1000,
+        backBufferLength: 90,
+        maxBufferHole: 1.0,
+        nudgeOffset: 0.25,
+        nudgeMaxRetry: 10,
+        highBufferWatchdogPeriod: 2,
+        fragLoadingTimeOut: 25000,
+        fragLoadingMaxRetry: 6,
+        fragLoadingRetryDelay: 500,
+        fragLoadingMaxRetryTimeout: 15000,
+        manifestLoadingTimeOut: 15000,
+        manifestLoadingMaxRetry: 3,
         startPosition: resumeAt > 0 ? resumeAt : -1,
       })
       hlsRef.current = hls
@@ -127,14 +141,34 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
         applyResume()
       })
       hls.on(Hls.Events.ERROR, (_, data) => {
-        if (!data.fatal) return
+        if (!data.fatal) {
+          // Gently nudge past micro-gaps on segment boundaries (common on Kodik/solodcdn)
+          if (
+            data.details === Hls.ErrorDetails.BUFFER_STALLED_ERROR &&
+            !video.paused &&
+            video.buffered.length > 0
+          ) {
+            const ct = video.currentTime
+            for (let i = 0; i < video.buffered.length; i += 1) {
+              const start = video.buffered.start(i)
+              const end = video.buffered.end(i)
+              if (start > ct && start - ct < 1.5 && end > start + 0.5) {
+                video.currentTime = start + 0.05
+                break
+              }
+            }
+          }
+          return
+        }
         if (
           data.type === Hls.ErrorTypes.NETWORK_ERROR &&
           data.details !== Hls.ErrorDetails.MANIFEST_LOAD_ERROR &&
-          networkRetries < 1
+          networkRetries < 4
         ) {
           networkRetries += 1
-          hls.startLoad()
+          window.setTimeout(() => {
+            if (hlsRef.current === hls) hls.startLoad()
+          }, networkRetries * 400)
         } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
           hls.recoverMediaError()
         } else {
