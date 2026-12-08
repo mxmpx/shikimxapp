@@ -2098,3 +2098,13 @@ body.has-modal .mobile-bottom-nav {
   content-visibility: auto;
   contain-intrinsic-size: 0 320px;
 }
+
+/* Hide native WebKit search clear button where custom clear button is rendered */
+input[type='search']::-webkit-search-decoration,
+input[type='search']::-webkit-search-cancel-button,
+input[type='search']::-webkit-search-results-button,
+input[type='search']::-webkit-search-results-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
