@@ -316,6 +316,8 @@ export function MxSelect({
                   <button
                     key={String(option.value)}
                     type="button"
+                    role="option"
+                    aria-selected={isSelected}
                     onClick={() => {
                       onChange(option.value)
                       setIsOpen(false)
