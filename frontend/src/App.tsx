@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, Suspense, lazy } from 'react'
 import { AppHeader, TabKey } from './components/AppHeader'
 import { BottomNav } from './components/navigation/BottomNav'
 import { ErrorBoundary } from './components/ErrorBoundary'
+import { NotFoundView } from './views/NotFoundView'
 import { UserProfile } from './types/anime'
 import { fetchSettings, fetchUserProfileWithStatus } from './api/client'
 import {
@@ -149,6 +150,7 @@ const PATH_TO_TAB: Record<string, TabKey> = {
   '/manga': 'catalog-manga',
   '/ranobe': 'catalog-ranobe',
   '/forum': 'forum',
+  '/news': 'forum',
   '/clubs': 'clubs',
   '/collections': 'collections',
   '/critiques': 'critiques',
@@ -160,23 +162,48 @@ const PATH_TO_TAB: Record<string, TabKey> = {
   '/favourites': 'favourites',
   '/friends': 'friends',
   '/history': 'history',
+  '/settings': 'profile',
+}
+
+function normalizePathname(pathname: string): string {
+  if (!pathname || pathname === '/') return '/'
+  return pathname.replace(/\/+$/, '') || '/'
+}
+
+function isUnknownLocation(): boolean {
+  if (typeof window === 'undefined') return false
+  const pathname = normalizePathname(window.location.pathname)
+  if (/^\/(animes|mangas)\/\d+$/.test(pathname)) {
+    return false
+  }
+  if (!(pathname in PATH_TO_TAB)) {
+    return true
+  }
+  const rawHash = window.location.hash.replace('#', '')
+  if (rawHash && !VALID_TABS.has(rawHash as TabKey)) {
+    return true
+  }
+  return false
 }
 
 function resolveTabFromLocation(): TabKey {
   if (typeof window === 'undefined') return 'profile'
   const rawHash = window.location.hash.replace('#', '')
-  if (rawHash) {
-    if (VALID_TABS.has(rawHash as TabKey)) {
-      return rawHash as TabKey
-    }
-    window.history.replaceState(null, '', window.location.pathname || '/')
+  if (rawHash && VALID_TABS.has(rawHash as TabKey)) {
+    return rawHash as TabKey
   }
-  const pathTab = PATH_TO_TAB[window.location.pathname]
+  const pathTab = PATH_TO_TAB[normalizePathname(window.location.pathname)]
   return pathTab || 'profile'
 }
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<TabKey>(resolveTabFromLocation)
+  const [isNotFound, setIsNotFound] = useState<boolean>(isUnknownLocation)
+  const [notFoundPath, setNotFoundPath] = useState<string>(() =>
+    typeof window !== 'undefined'
+      ? `${window.location.pathname}${window.location.hash}` || '/'
+      : '/'
+  )
   const [ratesTargetType, setRatesTargetType] = useState<'Anime' | 'Manga'>(
     'Anime'
   )
@@ -281,13 +308,30 @@ export default function App() {
       }
 
       if (!animeMatch && !mangaMatch) {
-        setActiveTab(resolveTabFromLocation())
+        const unknown = isUnknownLocation()
+        setIsNotFound(unknown)
+        if (unknown) {
+          setNotFoundPath(
+            `${window.location.pathname}${window.location.hash}` || '/'
+          )
+        } else {
+          setActiveTab(resolveTabFromLocation())
+          if (normalizePathname(window.location.pathname) === '/settings') {
+            setShowSettingsModal(true)
+          }
+        }
+      } else {
+        setIsNotFound(false)
       }
     }
 
     syncFromLocation()
     window.addEventListener('popstate', syncFromLocation)
-    return () => window.removeEventListener('popstate', syncFromLocation)
+    window.addEventListener('hashchange', syncFromLocation)
+    return () => {
+      window.removeEventListener('popstate', syncFromLocation)
+      window.removeEventListener('hashchange', syncFromLocation)
+    }
   }, [])
 
   const handleOpenAnime = (id: number) => {
@@ -391,6 +435,7 @@ export default function App() {
 
   const handleTabChange = (tab: TabKey) => {
     const validTab = VALID_TABS.has(tab) ? tab : 'profile'
+    setIsNotFound(false)
     setIsInitialDirectModalOpen(false)
     setModalAnimeId(null)
     setModalMangaId(null)
@@ -402,6 +447,7 @@ export default function App() {
   }
 
   const handleOpenRatesWithType = (type: 'Anime' | 'Manga') => {
+    setIsNotFound(false)
     setIsInitialDirectModalOpen(false)
     setModalAnimeId(null)
     setModalMangaId(null)
@@ -502,6 +548,12 @@ export default function App() {
         </h1>
         {isInitialDirectModalOpen ? (
           <div style={{ minHeight: '80vh' }} />
+        ) : isNotFound ? (
+          <NotFoundView
+            path={notFoundPath}
+            onGoHome={() => handleTabChange('profile')}
+            onGoCatalog={() => handleTabChange('catalog-anime')}
+          />
         ) : (
           <ErrorBoundary key={activeTab}>
             <Suspense fallback={<ViewSkeleton />}>
