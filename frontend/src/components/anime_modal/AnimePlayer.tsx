@@ -48,7 +48,7 @@ export function AnimePlayer({
   animeTitle,
   shikiUrl,
 }: AnimePlayerProps) {
-  const isCustomHls = selectedSource === 'ShikiPlayer HLS' && Boolean(activeHlsEpisode)
+  const isCustomHls = selectedSource === 'AniLibria CDN' && Boolean(activeHlsEpisode)
   const hlsIdx = activeHlsEpisode
     ? hlsEpisodes.findIndex((ep) => ep.id === activeHlsEpisode.id)
     : -1
