@@ -21,7 +21,6 @@ export function ForumView({ initialForum = 'all' }: { initialForum?: string }) {
   const [page, setPage] = useState(1)
   const [hasMore, setHasMore] = useState(true)
   const requestIdRef = useRef(0)
-  const abortRef = useRef<AbortController | null>(null)
 
   useEffect(() => {
     setSelectedForum(initialForum)
@@ -32,13 +31,6 @@ export function ForumView({ initialForum = 'all' }: { initialForum?: string }) {
     pageNum = 1,
     append = false
   ) => {
-    if (!append && abortRef.current) {
-      abortRef.current.abort()
-    }
-    const controller = new AbortController()
-    if (!append) {
-      abortRef.current = controller
-    }
     const reqId = ++requestIdRef.current
 
     if (append) {
@@ -50,13 +42,8 @@ export function ForumView({ initialForum = 'all' }: { initialForum?: string }) {
 
     try {
       const limit = 30
-      const data = await fetchForumTopics(
-        forumId,
-        pageNum,
-        limit,
-        controller.signal
-      )
-      if (reqId !== requestIdRef.current || controller.signal.aborted) return
+      const data = await fetchForumTopics(forumId, pageNum, limit)
+      if (reqId !== requestIdRef.current) return
       if (append) {
         setTopics((prev) => {
           const existingIds = new Set(prev.map((t) => t.id))
@@ -68,7 +55,7 @@ export function ForumView({ initialForum = 'all' }: { initialForum?: string }) {
       }
       setHasMore(data.length === limit)
     } catch (err: any) {
-      if (err?.name === 'AbortError' || reqId !== requestIdRef.current) return
+      if (reqId !== requestIdRef.current) return
       if (!append) {
         setTopics([])
         setError(err?.message || 'Не удалось загрузить темы форума')
@@ -89,7 +76,7 @@ export function ForumView({ initialForum = 'all' }: { initialForum?: string }) {
     setPage(1)
     loadTopics(selectedForum, 1, false)
     return () => {
-      abortRef.current?.abort()
+      requestIdRef.current += 1
     }
   }, [selectedForum])
 
