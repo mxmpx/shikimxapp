@@ -170,7 +170,7 @@ def callback():
     # while still allowing an already-logged-in user to re-authenticate or switch accounts.
     if code and _is_code_processed(code):
         logger.info("Duplicate OAuth callback for already redeemed code, redirecting to index")
-        return redirect(url_for("profile.index"))
+        return redirect("/")
 
     saved_state = session.pop("oauth_state", None)
     is_valid_server_state = _consume_oauth_state(state)
@@ -181,7 +181,7 @@ def callback():
 
     if not state or not (is_valid_server_state or (saved_state and state == saved_state)):
         if code and _is_code_processed(code):
-            return redirect(url_for("profile.index"))
+            return redirect("/")
         logger.warning("OAuth CSRF state mismatch: received=%s, expected=%s, server_valid=%s", state, saved_state, is_valid_server_state)
         raise AppError("Ошибка безопасности: неверный CSRF токен (state)", 400)
 
@@ -201,7 +201,7 @@ def callback():
     if response.status_code != 200:
         if code and _is_code_processed(code):
             logger.info("Token exchange returned %s but code already processed in race, redirecting to index", response.status_code)
-            return redirect(url_for("profile.index"))
+            return redirect("/")
         logger.error("Token exchange failed (%s): %s", response.status_code, response.text[:200])
         raise AppError("Не удалось получить токен авторизации от Shikimori", response.status_code, logging.ERROR)
 
@@ -250,7 +250,7 @@ def callback():
     except Exception as exc:
         logger.error("Failed to save user to DB: %s", exc)
 
-    return redirect(url_for("profile.index"))
+    return redirect("/")
 
 
 @auth_bp.route("/logout", methods=["POST"])
@@ -263,11 +263,11 @@ def logout():
     logger.info("User logged out (user_id=%s)", user_id)
     if request.is_json or request.path.startswith("/api/"):
         return jsonify({"success": True})
-    return redirect(url_for("profile.index"))
+    return redirect("/")
 
 
 @auth_bp.route("/logout", methods=["GET"])
 def logout_get_not_allowed():
     """GET /logout is kept only as a safe redirect; it does not clear the session."""
     logger.warning("Rejected state-changing GET /logout; use POST instead")
-    return redirect(url_for("profile.index"))
+    return redirect("/")
