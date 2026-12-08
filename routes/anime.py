@@ -16,9 +16,12 @@ from errors import AppError, api_route
 from services.external_scores import get_external_scores
 from services.anilibria_client import fetch_anilibria_streams
 from services.stream_resolver import (
+    get_cached_or_inflight_segment,
+    get_proxy_session,
     is_safe_public_url,
     resolve_embed_to_direct,
     rewrite_m3u8_playlist,
+    trigger_next_prefetch,
 )
 
 logger = logging.getLogger("shikimxapp.anime")
@@ -689,11 +692,32 @@ def resolve_video_stream():
 
 @anime_bp.route("/api/video/proxy", methods=["GET"])
 def proxy_video_stream():
-    """Stream HLS playlists (with rewritten segment URLs) and video chunks with CORS & Referer support."""
+    """Stream HLS playlists (with rewritten segment URLs + parallel server-side prefetch)
+    and video chunks with HTTP keep-alive, CORS & Referer support."""
     target_url = (request.args.get("url") or "").strip()
     referer = (request.args.get("ref") or "").strip()
     if not target_url or not is_safe_public_url(target_url):
         return Response("Forbidden URL", status=403)
+
+    range_header = request.headers.get("Range")
+    is_m3u8_url = ".m3u8" in target_url.lower()
+
+    # Fast path: serve prefetched/cached HLS segment from RAM in ~1ms and prefetch next chunks
+    if not range_header and not is_m3u8_url:
+        trigger_next_prefetch(target_url)
+        hit = get_cached_or_inflight_segment(target_url)
+        if hit is not None:
+            data, seg_ctype = hit
+            return Response(
+                data,
+                status=200,
+                content_type=seg_ctype,
+                headers={
+                    "Content-Length": str(len(data)),
+                    "Cache-Control": "public, max-age=300",
+                    "X-Shiki-Cache": "HIT",
+                },
+            )
 
     headers = {
         "User-Agent": (
@@ -703,18 +727,18 @@ def proxy_video_stream():
     }
     if referer and is_safe_public_url(referer):
         headers["Referer"] = referer
-    if request.headers.get("Range"):
-        headers["Range"] = request.headers["Range"]
+    if range_header:
+        headers["Range"] = range_header
 
     try:
-        upstream = requests.get(target_url, headers=headers, stream=True, timeout=12)
+        upstream = get_proxy_session().get(target_url, headers=headers, stream=True, timeout=15)
     except requests.RequestException as exc:
         logger.debug("Video proxy upstream error for %s: %s", target_url[:80], exc)
         return Response("Upstream error", status=502)
 
     ctype = (upstream.headers.get("Content-Type") or "").lower()
     is_m3u8 = (
-        ".m3u8" in target_url.lower()
+        is_m3u8_url
         or "mpegurl" in ctype
         or "application/vnd.apple" in ctype
     )
@@ -732,14 +756,14 @@ def proxy_video_stream():
             headers={"Cache-Control": "no-cache"},
         )
 
-    resp_headers = {}
+    resp_headers = {"Cache-Control": "public, max-age=300"}
     for h in ("Content-Length", "Content-Range", "Accept-Ranges"):
         if upstream.headers.get(h):
             resp_headers[h] = upstream.headers[h]
 
     def _generate():
         try:
-            for chunk in upstream.iter_content(chunk_size=65536):
+            for chunk in upstream.iter_content(chunk_size=262144):
                 if chunk:
                     yield chunk
         finally:
