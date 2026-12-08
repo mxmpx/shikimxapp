@@ -134,6 +134,7 @@ export function NavigationTabs({
           display: 'flex',
           alignItems: 'center',
           gap: 10,
+          minHeight: 44,
           cursor: 'pointer',
           userSelect: 'none',
           textDecoration: 'none',

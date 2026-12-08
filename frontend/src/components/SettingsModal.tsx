@@ -499,7 +499,6 @@ export function SettingsModal({ onClose, onOpenAbout }: SettingsModalProps) {
               onClose()
               onOpenAbout()
             }}
-            aria-label="Открыть подробную информацию о сайте Shiki MX"
             style={{
               background: 'rgba(var(--accent-rgb), 0.08)',
               border: '1px solid rgba(var(--accent-rgb), 0.25)',
