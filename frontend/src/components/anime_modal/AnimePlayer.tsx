@@ -1,5 +1,5 @@
-import React, { useEffect } from 'react'
-import { MxSelect, MxSelectOption } from '../MxSelect'
+import React from 'react'
+import { MxSelect, MxSelectOption, MxSelectGroup } from '../MxSelect'
 import { HlsEpisode } from '../../api/client'
 import { ShikiPlayer } from './ShikiPlayer'
 
@@ -9,12 +9,18 @@ interface AnimePlayerProps {
   selectedEpisode: number
   onEpisodeChange: (ep: string | number) => void
   episodeOptions: MxSelectOption[]
+  selectedDub: string
+  onDubChange: (dub: string | number) => void
+  dubGroups: MxSelectGroup[]
+  selectedSource: string
+  setSelectedSource: (source: string) => void
+  sourceOptions: MxSelectOption[]
+  activeHlsEpisode: HlsEpisode | null
   hlsEpisodes: HlsEpisode[]
-  hlsLoading: boolean
+  iframeSrc: string
+  loadingStream: boolean
   isPlaying: boolean
   setIsPlaying: (playing: boolean) => void
-  miniPlayerActive: boolean
-  setMiniPlayerActive: (active: boolean) => void
   totalEpisodes: number
   animeTitle: string
   shikiUrl: string
@@ -26,35 +32,26 @@ export function AnimePlayer({
   selectedEpisode,
   onEpisodeChange,
   episodeOptions,
+  selectedDub,
+  onDubChange,
+  dubGroups,
+  selectedSource,
+  setSelectedSource,
+  sourceOptions,
+  activeHlsEpisode,
   hlsEpisodes,
-  hlsLoading,
+  iframeSrc,
+  loadingStream,
   isPlaying,
   setIsPlaying,
-  miniPlayerActive,
-  setMiniPlayerActive,
   totalEpisodes,
   animeTitle,
   shikiUrl,
 }: AnimePlayerProps) {
-  const activeEpisode =
-    hlsEpisodes.find((ep) => ep.ordinal === selectedEpisode) ||
-    hlsEpisodes[selectedEpisode - 1] ||
-    null
-
-  const currentIdx = activeEpisode
-    ? hlsEpisodes.findIndex((ep) => ep.id === activeEpisode.id)
+  const isCustomHls = selectedSource === 'ShikiPlayer HLS' && Boolean(activeHlsEpisode)
+  const hlsIdx = activeHlsEpisode
+    ? hlsEpisodes.findIndex((ep) => ep.id === activeHlsEpisode.id)
     : -1
-
-  useEffect(() => {
-    if (miniPlayerActive) {
-      document.body.classList.add('has-mini-player')
-    } else {
-      document.body.classList.remove('has-mini-player')
-    }
-    return () => {
-      document.body.classList.remove('has-mini-player')
-    }
-  }, [miniPlayerActive])
 
   return (
     <div
@@ -140,15 +137,25 @@ export function AnimePlayer({
             }}
           >
             <span>Серия {selectedEpisode}</span>
-            <span style={{ color: 'rgba(255,255,255,0.25)' }}>•</span>
-            <span style={{ color: 'var(--accent)', fontWeight: 600 }}>
-              ShikiPlayer HLS
-            </span>
+            {selectedDub && (
+              <>
+                <span style={{ color: 'rgba(255,255,255,0.25)' }}>•</span>
+                <span style={{ color: 'var(--accent)', fontWeight: 600 }}>
+                  {selectedDub}
+                </span>
+              </>
+            )}
+            {selectedSource && (
+              <>
+                <span style={{ color: 'rgba(255,255,255,0.25)' }}>•</span>
+                <span>{selectedSource}</span>
+              </>
+            )}
           </div>
         </div>
 
         <i
-          className={`ti ti-chevron-down`}
+          className="ti ti-chevron-down"
           style={{
             fontSize: 16,
             color: 'var(--text-muted)',
@@ -168,7 +175,7 @@ export function AnimePlayer({
             gap: 14,
           }}
         >
-          {/* Episode selector bar */}
+          {/* 3-Column Selectors: Episode / Dub / Source */}
           <div
             className="player-dropdowns-bar"
             style={{
@@ -184,10 +191,10 @@ export function AnimePlayer({
               zIndex: 40,
             }}
           >
-            <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+            <div style={{ flex: '1 1 180px', minWidth: 0 }}>
               <MxSelect
                 label="Серия"
-                sublabel={`(${hlsEpisodes.length || totalEpisodes} эп.)`}
+                sublabel={`(${totalEpisodes} эп.)`}
                 icon="ti ti-layout-grid"
                 value={selectedEpisode}
                 onChange={onEpisodeChange}
@@ -197,21 +204,34 @@ export function AnimePlayer({
               />
             </div>
 
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                fontSize: 12,
-                color: 'var(--text-muted)',
-                paddingBottom: 6,
-              }}
-            >
-              <span>Space — пауза · ←/→ ±5с · J/L ±10с · F — экран</span>
+            <div style={{ flex: '1.3 1 200px', minWidth: 0 }}>
+              <MxSelect
+                label="Озвучка / Перевод"
+                icon="ti ti-microphone"
+                value={selectedDub}
+                onChange={onDubChange}
+                groups={dubGroups}
+                placeholder={loadingStream ? 'Загрузка...' : 'Нет озвучек'}
+                searchable={
+                  dubGroups.reduce((acc, g) => acc + g.options.length, 0) > 6
+                }
+                searchPlaceholder="Поиск озвучки..."
+              />
+            </div>
+
+            <div style={{ flex: '1 1 170px', minWidth: 0 }}>
+              <MxSelect
+                label="Источник / Зеркало"
+                icon="ti ti-server"
+                value={selectedSource}
+                onChange={(val) => setSelectedSource(String(val))}
+                options={sourceOptions}
+                placeholder={loadingStream ? 'Загрузка...' : 'Нет источников'}
+              />
             </div>
           </div>
 
-          {/* Custom HLS Video Viewport */}
+          {/* Video Viewport: Custom ShikiPlayer (HLS) or fallback iframe */}
           <div
             style={{
               aspectRatio: '16/9',
@@ -223,106 +243,113 @@ export function AnimePlayer({
               boxShadow: '0 12px 36px rgba(0,0,0,0.65)',
             }}
           >
-            <div style={{ width: '100%', height: '100%' }}>
-              {hlsLoading ? (
-                <div
-                  style={{
-                    width: '100%',
-                    height: '100%',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 12,
-                    color: 'var(--text-muted)',
-                    fontSize: 13,
-                  }}
-                >
-                  <div className="sp-spinner" />
-                  <span>Загрузка HLS-потока AniLibria...</span>
-                </div>
-              ) : activeEpisode ? (
-                <ShikiPlayer
-                  title={animeTitle}
-                  episode={activeEpisode}
-                  hasPrev={currentIdx > 0}
-                  hasNext={
-                    currentIdx >= 0 && currentIdx < hlsEpisodes.length - 1
+            {isCustomHls && activeHlsEpisode ? (
+              <ShikiPlayer
+                title={animeTitle}
+                episode={activeHlsEpisode}
+                hasPrev={
+                  hlsIdx > 0 || (hlsIdx === -1 && selectedEpisode > 1)
+                }
+                hasNext={
+                  (hlsIdx >= 0 && hlsIdx < hlsEpisodes.length - 1) ||
+                  selectedEpisode < totalEpisodes
+                }
+                onPrev={() => {
+                  if (hlsIdx > 0) {
+                    onEpisodeChange(hlsEpisodes[hlsIdx - 1].ordinal)
+                  } else if (selectedEpisode > 1) {
+                    onEpisodeChange(selectedEpisode - 1)
                   }
-                  onPrev={() => {
-                    if (currentIdx > 0) {
-                      onEpisodeChange(hlsEpisodes[currentIdx - 1].ordinal)
-                    }
-                  }}
-                  onNext={() => {
-                    if (
-                      currentIdx >= 0 &&
-                      currentIdx < hlsEpisodes.length - 1
-                    ) {
-                      onEpisodeChange(hlsEpisodes[currentIdx + 1].ordinal)
-                    }
-                  }}
-                  autoPlay={isPlaying}
-                  onPlayingChange={setIsPlaying}
+                }}
+                onNext={() => {
+                  if (hlsIdx >= 0 && hlsIdx < hlsEpisodes.length - 1) {
+                    onEpisodeChange(hlsEpisodes[hlsIdx + 1].ordinal)
+                  } else if (selectedEpisode < totalEpisodes) {
+                    onEpisodeChange(selectedEpisode + 1)
+                  }
+                }}
+                autoPlay={isPlaying}
+                onPlayingChange={setIsPlaying}
+              />
+            ) : iframeSrc ? (
+              <iframe
+                key={iframeSrc}
+                src={iframeSrc}
+                title="Видеопоток"
+                referrerPolicy="no-referrer"
+                allowFullScreen
+                allow="autoplay; fullscreen; picture-in-picture; encrypted-media; clipboard-write"
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  border: 'none',
+                  display: 'block',
+                }}
+              />
+            ) : loadingStream ? (
+              <div
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 12,
+                  color: 'var(--text-muted)',
+                  fontSize: 13,
+                }}
+              >
+                <div className="sp-spinner" />
+                <span>Поиск видеопотоков и озвучек...</span>
+              </div>
+            ) : (
+              <div
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 12,
+                  padding: 24,
+                  textAlign: 'center',
+                }}
+              >
+                <i
+                  className="ti ti-movie-off"
+                  style={{ fontSize: 34, color: 'var(--text-dim)' }}
                 />
-              ) : (
                 <div
                   style={{
-                    width: '100%',
-                    height: '100%',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 12,
-                    padding: 24,
-                    textAlign: 'center',
+                    fontSize: 14,
+                    fontWeight: 600,
+                    color: 'var(--text-primary)',
                   }}
                 >
-                  <i
-                    className="ti ti-movie-off"
-                    style={{ fontSize: 34, color: 'var(--text-dim)' }}
-                  />
-                  <div
-                    style={{
-                      fontSize: 14,
-                      fontWeight: 600,
-                      color: 'var(--text-primary)',
-                    }}
-                  >
-                    Прямой HLS-поток для серии {selectedEpisode} не найден
-                  </div>
-                  <div
-                    style={{
-                      fontSize: 12.5,
-                      color: 'var(--text-muted)',
-                      maxWidth: 420,
-                    }}
-                  >
-                    Тайтл отсутствует в базе AniLibria или серия ещё не вышла в
-                    озвучке AniLibria.
-                  </div>
-                  <a
-                    href={shikiUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    style={{
-                      marginTop: 4,
-                      padding: '8px 16px',
-                      borderRadius: 8,
-                      border: '1px solid var(--border-subtle)',
-                      background: 'rgba(255,255,255,0.05)',
-                      color: 'var(--text-primary)',
-                      fontSize: 12.5,
-                      fontWeight: 600,
-                      textDecoration: 'none',
-                    }}
-                  >
-                    Открыть на Shikimori
-                  </a>
+                  Видеопоток для серии {selectedEpisode} не найден
                 </div>
-              )}
-            </div>
+                <a
+                  href={shikiUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{
+                    marginTop: 4,
+                    padding: '8px 16px',
+                    borderRadius: 8,
+                    border: '1px solid var(--border-subtle)',
+                    background: 'rgba(255,255,255,0.05)',
+                    color: 'var(--text-primary)',
+                    fontSize: 12.5,
+                    fontWeight: 600,
+                    textDecoration: 'none',
+                  }}
+                >
+                  Открыть на Shikimori
+                </a>
+              </div>
+            )}
           </div>
         </div>
       )}
