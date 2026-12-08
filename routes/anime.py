@@ -14,6 +14,7 @@ from utils import (
 from database import get_connection
 from errors import AppError, api_route
 from services.external_scores import get_external_scores
+from services.anilibria_client import fetch_anilibria_streams
 
 logger = logging.getLogger("shikimxapp.anime")
 
@@ -669,6 +670,18 @@ def get_club_details(club_id):
         "description": data.get("description_html") or data.get("description") or "Описание отсутствует.",
         "shikimori_url": f"{SHIKIMORI_BASE}/clubs/{data.get('id')}"
     })
+
+
+@anime_bp.route("/api/anime/<int:anime_id>/hls", methods=["GET"])
+@api_route
+def get_anime_hls_streams(anime_id):
+    """Return direct HLS (.m3u8) episodes + skip timecodes from AniLibria API v1."""
+    title = (request.args.get("title") or "").strip()
+    english = (request.args.get("english") or "").strip()
+    year_raw = (request.args.get("year") or "").strip()
+    year = int(year_raw) if year_raw.isdigit() else None
+    titles = [t for t in (title, english) if t]
+    return jsonify(fetch_anilibria_streams(anime_id, titles, year=year))
 
 
 @anime_bp.route("/api/anime/<int:anime_id>/external_scores", methods=["GET"])
