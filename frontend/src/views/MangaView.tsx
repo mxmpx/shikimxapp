@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { MangaItem } from '../types/anime'
 import { fetchMangaCatalog, prefetchMangaDetails } from '../api/client'
 import { formatKind } from '../utils/formatters'
+import { SafeImage } from '../components/SafeImage'
 
 interface MangaViewProps {
   onOpenManga: (id: number) => void
@@ -296,11 +297,11 @@ export function MangaView({ onOpenManga }: MangaViewProps) {
                   background: 'var(--sub-bg)',
                 }}
               >
-                <img
+                <SafeImage
                   src={manga.image}
                   alt={manga.russian || manga.name}
-                  loading="lazy"
-                  decoding="async"
+                  fallbackIcon="ti-book-2"
+                  fallbackIconSize={28}
                   style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                 />
                 {Number(manga.score) > 0 ? (

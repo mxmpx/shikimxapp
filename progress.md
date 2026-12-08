@@ -20,7 +20,7 @@
 | 3 | Локализация и микрокопия | сырые enum (`ONE_SHOT`, `ongoing`…), «1 ответов», «Онгоинг ongoing», «Топ 100» vs «Топ-100 лучших», `&nbsp;` в рецензиях | ✅ | см. git log «fix(i18n)» |
 | 4 | Поиск | пустое состояние «Ничего не найдено», две кнопки «×» | ✅ | см. git log «fix(search)» |
 | 5 | Вёрстка | модалка аниме @1024px, бейдж «Shikimo», календарь: наложение бейджей и `★ 0.0` | ✅ | см. git log «fix(layout)» |
-| 6 | Картинки | `src=""` на #clubs, пустые постеры → заглушки | ⏳ | |
+| 6 | Картинки | `src=""` на #clubs, пустые постеры → заглушки | ✅ | см. git log «fix(images)» |
 | 7 | Доступность | heading-order на главной, логотип `<a>`, шрифт 11px → 12px, тач-таргеты, счётчики `0` у гостя | ⏳ | |
 | 8 | Прочее | «Настройки» на десктопе, двойной запрос форума, устаревший шаг темы в targets.json | ⏳ | |
 | 9 | Проверка | typecheck + build + повторный аудит | ⏳ | |
@@ -35,3 +35,4 @@
 - Часть 3: добавлен `utils/formatters.ts` (`pluralize`, `formatKind`, `formatStatus`, `decodeHtmlEntities`), применено в `AnimeCard`, `NewsAndTopicsRow`, `CritiquesView`, `CalendarView`, `Top100View`, `MangaView`, `SearchBar`, `MangaModal`, `AnimeInfoDetails`. Typecheck ok.
 - Часть 4: добавлено пустое состояние «Ничего не найдено» в десктопном `SearchBar.tsx`, обрезка длинных строк в сообщении, скрыта нативная кнопка `×` у `input[type="search"]` в `index.css`. Typecheck ok.
 - Часть 5: брейкпоинт модалки сдвинут с 1024px на 900px (компактный сайдбар 270px на 901..1120px), бейдж рейтинга на постере не обрезается; в календаре бейдж времени перенесён в нижний левый угол постера `AnimeCard`, скрыт рейтинг `0.0` (`Number(score) > 0`). Typecheck ok.
+- Часть 6: создан `SafeImage.tsx` (защита от `src=""` и аккуратный fallback с иконкой при ошибке загрузки), внедрён в `AnimeCard`, `MangaView`, `RanobeView`, `SearchBar`; `ClubsView` дополнительно триммит `club.logo`. Typecheck ok.

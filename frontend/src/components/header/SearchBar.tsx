@@ -4,6 +4,7 @@ import { CatalogItem } from '../../types/anime'
 import { searchAnime } from '../../api/client'
 import { appConfig } from '../../config/appConfig'
 import { formatKind } from '../../utils/formatters'
+import { SafeImage } from '../SafeImage'
 
 interface SearchBarProps {
   onOpenAnime: (id: number) => void
@@ -322,21 +323,11 @@ export function SearchBar({ onOpenAnime, onOpenManga }: SearchBarProps) {
                     boxSizing: 'border-box',
                   }}
                 >
-                  <img
+                  <SafeImage
                     src={item.image}
                     alt={item.name}
-                    loading="lazy"
-                    decoding="async"
-                    onError={(e) => {
-                      const target = e.currentTarget as HTMLImageElement
-                      if (
-                        target.src !==
-                        'https://shikimori.io/assets/globals/missing_original.jpg'
-                      ) {
-                        target.src =
-                          'https://shikimori.io/assets/globals/missing_original.jpg'
-                      }
-                    }}
+                    fallbackIcon="ti-movie"
+                    fallbackIconSize={16}
                     style={{
                       width: 40,
                       height: 56,
@@ -556,21 +547,11 @@ export function SearchBar({ onOpenAnime, onOpenManga }: SearchBarProps) {
                     e.currentTarget.style.background = 'transparent'
                   }}
                 >
-                  <img
+                  <SafeImage
                     src={item.image}
                     alt={item.name}
-                    loading="lazy"
-                    decoding="async"
-                    onError={(e) => {
-                      const target = e.currentTarget as HTMLImageElement
-                      if (
-                        target.src !==
-                        'https://shikimori.io/assets/globals/missing_original.jpg'
-                      ) {
-                        target.src =
-                          'https://shikimori.io/assets/globals/missing_original.jpg'
-                      }
-                    }}
+                    fallbackIcon="ti-movie"
+                    fallbackIconSize={16}
                     style={{
                       width: 32,
                       height: 44,
