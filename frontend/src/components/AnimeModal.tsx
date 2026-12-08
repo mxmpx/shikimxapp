@@ -235,7 +235,7 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
               const hasUserEp = eps.some((e) => e.ordinal === userEp)
               setSelectedEpisode(hasUserEp ? userEp : eps[0].ordinal)
               setSelectedDub('AniLibria')
-              setSelectedSource('ShikiPlayer HLS')
+              setSelectedSource('AniLibria CDN')
             }
           })
           .catch(() => {})
@@ -272,7 +272,7 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
     if (hlsEp) {
       mergedDubs['AniLibria'] = [
         {
-          player: 'ShikiPlayer HLS',
+          player: 'AniLibria CDN',
           url: hlsEp.sources[0]?.url || '',
           quality: hlsEp.sources[0]?.label || '1080p',
           source: 'anilibria_hls',
@@ -681,7 +681,7 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
   if (activeHlsEpisode) {
     currentEpDubs['AniLibria'] = [
       {
-        player: 'ShikiPlayer HLS',
+        player: 'AniLibria CDN',
         url: activeHlsEpisode.sources[0]?.url || '',
         quality: activeHlsEpisode.sources[0]?.label || '1080p',
         source: 'anilibria_hls',
@@ -744,7 +744,7 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
   const activeStreamSource =
     currentSources.find((s) => s.player === selectedSource) || currentSources[0]
   const rawIframeSrc =
-    activeStreamSource?.player === 'ShikiPlayer HLS'
+    activeStreamSource?.player === 'AniLibria CDN'
       ? ''
       : activeStreamSource?.url || ''
 
