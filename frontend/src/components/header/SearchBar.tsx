@@ -123,7 +123,7 @@ export function SearchBar({ onOpenAnime, onOpenManga }: SearchBarProps) {
   return (
     <>
       {/* Mobile Search Trigger Icon */}
-      <div className="mobile-only">
+      <div className="mobile-only" style={{ marginLeft: 'auto' }}>
         <button
           onClick={() => setMobileSearchOpen(true)}
           aria-label="Поиск аниме и манги"
