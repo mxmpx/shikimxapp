@@ -52,7 +52,6 @@ def api_profile():
     })
 
 
-@profile_bp.route("/", methods=["GET"])
 @profile_bp.route("/animes/<int:anime_id>", methods=["GET"])
 @profile_bp.route("/mangas/<int:manga_id>", methods=["GET"])
 @profile_bp.route("/calendar", methods=["GET"])
@@ -74,6 +73,7 @@ def api_profile():
 @profile_bp.route("/ranobe", methods=["GET"])
 @profile_bp.route("/manga", methods=["GET"])
 @profile_bp.route("/settings", methods=["GET"])
+@profile_bp.route("/", methods=["GET"])
 def index(anime_id=None, manga_id=None):
     dist_dir = os.path.join(current_app.root_path, "static", "dist")
     dist_index = os.path.join(dist_dir, "index.html")
