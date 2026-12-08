@@ -197,7 +197,9 @@ export async function fetchAnimeHlsStreams(
   id: number,
   title = '',
   english = '',
-  year?: string | number
+  year?: string | number,
+  kind?: string,
+  episodes?: number
 ): Promise<HlsStreamsData> {
   const cached = hlsStreamsCache.get(id)
   if (cached) return cached
@@ -205,6 +207,8 @@ export async function fetchAnimeHlsStreams(
   if (title) params.set('title', title)
   if (english) params.set('english', english)
   if (year) params.set('year', String(year))
+  if (kind) params.set('kind', kind)
+  if (episodes && episodes > 0) params.set('episodes', String(episodes))
   const qs = params.toString() ? `?${params.toString()}` : ''
   const res = await fetch(`/api/anime/${id}/hls${qs}`)
   if (!res.ok) {

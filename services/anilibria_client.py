@@ -34,7 +34,36 @@ def _norm(text: str | None) -> str:
     return s
 
 
-def _score_candidate(cand: dict, target_titles: list[str], target_year: int | None) -> float:
+def _score_candidate(
+    cand: dict,
+    target_titles: list[str],
+    target_year: int | None,
+    target_kind: str | None = None,
+    expected_episodes: int | None = None,
+) -> float:
+    # Hard reject obvious format mismatches (e.g. Netflix 2017 Death Note MOVIE for 2006 TV series)
+    cand_type_obj = cand.get("type")
+    cand_type = (
+        str(cand_type_obj.get("value") if isinstance(cand_type_obj, dict) else cand_type_obj or "")
+        .strip()
+        .upper()
+    )
+    tk = (target_kind or "").strip().lower()
+    if tk in ("tv", "tv_13", "tv_24", "tv_48") and cand_type == "MOVIE":
+        return 0.0
+    if tk == "movie" and cand_type in ("TV", "ONA"):
+        return 0.0
+    if expected_episodes and expected_episodes >= 4 and cand_type == "MOVIE":
+        return 0.0
+
+    # Hard reject candidates whose release year differs by >= 2 years
+    if target_year and cand.get("year"):
+        try:
+            if abs(int(cand["year"]) - int(target_year)) >= 2:
+                return 0.0
+        except (ValueError, TypeError):
+            pass
+
     name_obj = cand.get("name") or {}
     cand_names = [
         _norm(name_obj.get("main")),
@@ -66,8 +95,6 @@ def _score_candidate(cand: dict, target_titles: list[str], target_year: int | No
                 best += 0.12
             elif diff == 1:
                 best += 0.04
-            elif diff >= 3:
-                best -= 0.18
         except (ValueError, TypeError):
             pass
 
@@ -123,9 +150,11 @@ def fetch_anilibria_streams(
     anime_id: int,
     titles: list[str],
     year: int | None = None,
+    kind: str | None = None,
+    expected_episodes: int | None = None,
 ) -> dict:
     """Search AniLibria API v1 for an anime and return direct HLS episodes + skip ranges."""
-    cache_key = f"anilibria_hls_v1:{anime_id}"
+    cache_key = f"anilibria_hls_v2:{anime_id}"
     cached = _read_cache(cache_key)
     if cached is not None:
         return cached
@@ -158,7 +187,7 @@ def fetch_anilibria_streams(
     best_cand = None
     best_score = 0.0
     for cand in candidates.values():
-        sc = _score_candidate(cand, clean_titles, year)
+        sc = _score_candidate(cand, clean_titles, year, target_kind=kind, expected_episodes=expected_episodes)
         if sc > best_score:
             best_score = sc
             best_cand = cand
@@ -206,6 +235,17 @@ def fetch_anilibria_streams(
         })
 
     episodes.sort(key=lambda e: e["ordinal"])
+    # Sanity check: reject a single >50min movie masquerading as a multi-episode TV series
+    if (
+        expected_episodes
+        and expected_episodes >= 4
+        and len(episodes) == 1
+        and (episodes[0].get("duration") or 0) > 3000
+    ):
+        miss = {"found": False, "episodes": []}
+        _write_cache(cache_key, miss, _TTL_MISS)
+        return miss
+
     result = {
         "found": len(episodes) > 0,
         "release_id": release_id,

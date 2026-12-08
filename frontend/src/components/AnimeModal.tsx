@@ -221,7 +221,9 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
           animeId,
           data.russian || '',
           data.name || '',
-          data.aired_on ? String(data.aired_on).slice(0, 4) : ''
+          data.aired_on ? String(data.aired_on).slice(0, 4) : '',
+          data.kind || '',
+          data.episodes || data.episodes_aired || 0
         )
           .then((hlsData) => {
             if (!isMounted) return
