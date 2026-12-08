@@ -5,6 +5,7 @@ import logging
 from concurrent.futures import ThreadPoolExecutor
 from flask import Blueprint, jsonify
 from utils import (
+    shiki_url,
     SHIKIMORI_BASE, APP_NAME, fetch_cached_api, fix_image_url,
     get_auth_headers, fetch_with_retry, fetch_user_rate, fetch_graphql,
     format_aired, BoundedDict
@@ -126,7 +127,7 @@ def _build_manga_from_graphql(m, manga_id):
         "characters_total": len(characters),
         "related": related[:20],
         "related_total": len(related),
-        "shikimori_url": f"https://shikimori.io{m.get('url')}" if m.get('url') else f"{SHIKIMORI_BASE}/mangas/{manga_id}",
+        "shikimori_url": shiki_url(m.get('url'), f"https://shikimori.io/mangas/{manga_id}"),
         "user_rate": None
     }
 
@@ -338,7 +339,7 @@ def get_manga_details(manga_id):
         "characters_total": len(characters),
         "related": related[:20],
         "related_total": len(related),
-        "shikimori_url": f"{SHIKIMORI_BASE}{data.get('url')}" if data.get('url') else "",
+        "shikimori_url": shiki_url(data.get('url')),
         "user_rate": None
     }
     _save_manga_persistent(manga_id, manga_obj, ttl=86400)

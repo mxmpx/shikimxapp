@@ -353,7 +353,7 @@ export function RatesView({
             выставлять оценки.
           </p>
           <a
-            href="/login"
+            href="/api/auth/login"
             style={{
               display: 'inline-flex',
               alignItems: 'center',
