@@ -32,6 +32,54 @@ import { AnimeCharacters } from './anime_modal/AnimeCharacters'
 import { AnimeScreenshotsGallery } from './anime_modal/AnimeScreenshotsGallery'
 import { AnimeRelatedTimeline } from './anime_modal/AnimeRelatedTimeline'
 
+// Only season/serial embed URLs can play arbitrary episodes via ?episode=N.
+// Single-episode URLs like kodikplayer.com/seria/<id>/... are hardcoded to one episode
+// and must never be reused as a fallback for another episode (e.g. ep 1180 showing ep 1).
+function isMultiEpisodeStreamUrl(url?: string): boolean {
+  if (!url) return false
+  const lower = url.toLowerCase()
+  if (lower.includes('/seria/')) return false
+  return (
+    lower.includes('/season/') ||
+    lower.includes('/serial/') ||
+    lower.includes('yummyani.me')
+  )
+}
+
+function getDubsForEpisode(
+  episodes: Record<
+    string,
+    Record<string, { player: string; url: string; quality?: string; source?: string }[]>
+  > | undefined,
+  epNum: number
+): Record<
+  string,
+  { player: string; url: string; quality?: string; source?: string }[]
+> {
+  if (!episodes) return {}
+  const epKey = String(epNum)
+  if (episodes[epKey]) {
+    return episodes[epKey]
+  }
+  // Exact episode is not in fetched map: only offer dubs that have a multi-episode (season/serial) player
+  const fallback: Record<
+    string,
+    { player: string; url: string; quality?: string; source?: string }[]
+  > = {}
+  const firstKey = Object.keys(episodes)[0]
+  const sample = firstKey ? episodes[firstKey] : undefined
+  if (!sample) return fallback
+  for (const [dub, sources] of Object.entries(sample)) {
+    const multiSources = (sources || []).filter((s) =>
+      isMultiEpisodeStreamUrl(s.url)
+    )
+    if (multiSources.length > 0) {
+      fallback[dub] = multiSources
+    }
+  }
+  return fallback
+}
+
 interface AnimeModalProps {
   animeId: number
   onClose: () => void
@@ -225,36 +273,30 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
   }, [animeId])
 
   // Auto-sync dub and player source when streamData or selectedEpisode updates
-  // (never forcefully reset selectedEpisode back to 1 when user picks an episode
-  //  whose stream isn't explicitly listed in streamData.episodes, e.g. ep 50+ on Kodik)
+  // Uses exact episode dubs when available, or only multi-episode (season/serial) dubs otherwise
   useEffect(() => {
     if (!streamData?.episodes) return
-    const epKeys = Object.keys(streamData.episodes)
-    if (epKeys.length === 0) return
-
-    const currentKey = String(selectedEpisode)
-    const epDubs =
-      streamData.episodes[currentKey] || streamData.episodes[epKeys[0]]
-    if (!epDubs) return
-
+    const epDubs = getDubsForEpisode(streamData.episodes, selectedEpisode)
     const dubNames = Object.keys(epDubs)
-    if (dubNames.length > 0) {
-      if (!selectedDub || !epDubs[selectedDub]) {
-        const firstDub = dubNames[0]
-        setSelectedDub(firstDub)
-        const sources = epDubs[firstDub] || []
-        if (sources.length > 0) {
-          setSelectedSource(sources[0].player)
-        }
-      } else {
-        const sources = epDubs[selectedDub] || []
-        if (
-          sources.length > 0 &&
-          (!selectedSource ||
-            !sources.some((s) => s.player === selectedSource))
-        ) {
-          setSelectedSource(sources[0].player)
-        }
+    if (dubNames.length === 0) {
+      if (selectedDub) setSelectedDub('')
+      if (selectedSource) setSelectedSource('')
+      return
+    }
+    if (!selectedDub || !epDubs[selectedDub]) {
+      const firstDub = dubNames[0]
+      setSelectedDub(firstDub)
+      const sources = epDubs[firstDub] || []
+      if (sources.length > 0) {
+        setSelectedSource(sources[0].player)
+      }
+    } else {
+      const sources = epDubs[selectedDub] || []
+      if (
+        sources.length > 0 &&
+        (!selectedSource || !sources.some((s) => s.player === selectedSource))
+      ) {
+        setSelectedSource(sources[0].player)
       }
     }
   }, [streamData, selectedEpisode, selectedDub, selectedSource])
@@ -621,12 +663,7 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
     }
   })
 
-  const currentEpKey = String(selectedEpisode)
-  const currentEpDubs =
-    streamData?.episodes?.[currentEpKey] ||
-    (streamData?.episodes && Object.keys(streamData.episodes).length > 0
-      ? streamData.episodes[Object.keys(streamData.episodes)[0]] || {}
-      : {})
+  const currentEpDubs = getDubsForEpisode(streamData?.episodes, selectedEpisode)
   const dubList = Object.keys(currentEpDubs)
 
   const dubGroups: MxSelectGroup[] =
@@ -672,18 +709,19 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
     setSelectedEpisode(epNum)
     setIsPlaying(true)
     if (streamData?.episodes) {
-      const epDubs = streamData.episodes[String(epNum)]
-      if (epDubs) {
-        const dubNames = Object.keys(epDubs)
-        if (dubNames.length > 0) {
-          const targetDub = epDubs[selectedDub] ? selectedDub : dubNames[0]
-          setSelectedDub(targetDub)
-          const srcs = epDubs[targetDub] || []
-          if (srcs.length > 0) {
-            const hasSource = srcs.some((s) => s.player === selectedSource)
-            setSelectedSource(hasSource ? selectedSource : srcs[0].player)
-          }
+      const epDubs = getDubsForEpisode(streamData.episodes, epNum)
+      const dubNames = Object.keys(epDubs)
+      if (dubNames.length > 0) {
+        const targetDub = epDubs[selectedDub] ? selectedDub : dubNames[0]
+        setSelectedDub(targetDub)
+        const srcs = epDubs[targetDub] || []
+        if (srcs.length > 0) {
+          const hasSource = srcs.some((s) => s.player === selectedSource)
+          setSelectedSource(hasSource ? selectedSource : srcs[0].player)
         }
+      } else {
+        setSelectedDub('')
+        setSelectedSource('')
       }
     }
   }
@@ -719,8 +757,8 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
       }
       return fixed
     }
-    // Keep Kodik episode query parameter synced with selectedEpisode
-    if (/kodik/i.test(rawIframeSrc) || /[?&]episode=\d+/i.test(rawIframeSrc)) {
+    // Keep episode query parameter synced only for multi-episode (season/serial) embeds
+    if (isMultiEpisodeStreamUrl(rawIframeSrc)) {
       if (/[?&]episode=\d+/i.test(rawIframeSrc)) {
         return rawIframeSrc.replace(
           /([?&]episode=)\d+/i,
