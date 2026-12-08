@@ -1,9 +1,10 @@
+import os
 import time
 import json
 import logging
 from functools import wraps
 
-from flask import jsonify, request, session
+from flask import current_app, jsonify, request, send_from_directory, session
 from werkzeug.exceptions import HTTPException
 
 logger = logging.getLogger("shikimxapp.request")
@@ -49,6 +50,10 @@ def register_error_handlers(app):
             logger.warning("[404_NOT_FOUND] %s %s", request.method, request.full_path.rstrip('?'))
         if _wants_json():
             return jsonify({"error": "Ресурс не найден"}), 404
+        if not request.path.startswith(("/api/", "/static/")):
+            dist_dir = os.path.join(current_app.root_path, "static", "dist")
+            if os.path.exists(os.path.join(dist_dir, "index.html")):
+                return send_from_directory(dist_dir, "index.html"), 404
         return "Страница не найдена", 404
 
     @app.errorhandler(405)
