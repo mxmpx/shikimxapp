@@ -18,7 +18,7 @@
 | 1 | P1: вход и ссылки на Shikimori | `/login` → `/api/auth/login`; двойной домен в `shikimori_url` (manga.py, anime.py) | ✅ | см. git log «fix(P1)» |
 | 2 | Роутинг: страница 404 | `/qwerty` и `/#qwerty` молча показывают главную | ✅ | см. git log «feat(routing)» |
 | 3 | Локализация и микрокопия | сырые enum (`ONE_SHOT`, `ongoing`…), «1 ответов», «Онгоинг ongoing», «Топ 100» vs «Топ-100 лучших», `&nbsp;` в рецензиях | ✅ | см. git log «fix(i18n)» |
-| 4 | Поиск | пустое состояние «Ничего не найдено», две кнопки «×» | ⏳ | |
+| 4 | Поиск | пустое состояние «Ничего не найдено», две кнопки «×» | ✅ | см. git log «fix(search)» |
 | 5 | Вёрстка | модалка аниме @1024px, бейдж «Shikimo», календарь: наложение бейджей и `★ 0.0` | ⏳ | |
 | 6 | Картинки | `src=""` на #clubs, пустые постеры → заглушки | ⏳ | |
 | 7 | Доступность | heading-order на главной, логотип `<a>`, шрифт 11px → 12px, тач-таргеты, счётчики `0` у гостя | ⏳ | |
@@ -33,3 +33,4 @@
 - Заметка: `tests/test_audit_fixes.py::test_rate_delete_and_manga_payload_without_episodes` падал ещё ДО правок (на базовом коммите) — не регрессия.
 - Часть 2: добавлен `NotFoundView.tsx`, проверка неизвестного пути и hash в `App.tsx`, SPA 404 со статусом 404 в `errors.py`. Typecheck + pytest ok.
 - Часть 3: добавлен `utils/formatters.ts` (`pluralize`, `formatKind`, `formatStatus`, `decodeHtmlEntities`), применено в `AnimeCard`, `NewsAndTopicsRow`, `CritiquesView`, `CalendarView`, `Top100View`, `MangaView`, `SearchBar`, `MangaModal`, `AnimeInfoDetails`. Typecheck ok.
+- Часть 4: добавлено пустое состояние «Ничего не найдено» в десктопном `SearchBar.tsx`, обрезка длинных строк в сообщении, скрыта нативная кнопка `×` у `input[type="search"]` в `index.css`. Typecheck ok.

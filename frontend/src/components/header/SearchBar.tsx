@@ -281,17 +281,23 @@ export function SearchBar({ onOpenAnime, onOpenManga }: SearchBarProps) {
                 </div>
               )}
               {!isSearching &&
-                searchQuery.length >= 2 &&
+                searchQuery.trim().length >= 2 &&
                 searchResults.length === 0 && (
                   <div
+                    role="status"
                     style={{
                       textAlign: 'center',
-                      padding: '40px 0',
+                      padding: '40px 16px',
                       color: 'var(--text-muted)',
                       fontSize: 14,
+                      wordBreak: 'break-word',
                     }}
                   >
-                    Ничего не найдено по запросу «{searchQuery}»
+                    Ничего не найдено по запросу «
+                    {searchQuery.trim().length > 48
+                      ? `${searchQuery.trim().slice(0, 48)}…`
+                      : searchQuery.trim()}
+                    »
                   </div>
                 )}
               {searchResults.map((item) => (
@@ -471,7 +477,10 @@ export function SearchBar({ onOpenAnime, onOpenManga }: SearchBarProps) {
           )}
         </div>
 
-        {searchFocused && (searchResults.length > 0 || isSearching) && (
+        {searchFocused &&
+          (searchResults.length > 0 ||
+            isSearching ||
+            searchQuery.trim().length >= 2) && (
           <div
             className="reveal-pop"
             style={{
@@ -503,6 +512,23 @@ export function SearchBar({ onOpenAnime, onOpenManga }: SearchBarProps) {
                 }}
               >
                 Поиск...
+              </div>
+            ) : searchResults.length === 0 ? (
+              <div
+                role="status"
+                style={{
+                  padding: '20px 14px',
+                  textAlign: 'center',
+                  color: 'var(--text-muted)',
+                  fontSize: 13,
+                  wordBreak: 'break-word',
+                }}
+              >
+                Ничего не найдено по запросу «
+                {searchQuery.trim().length > 40
+                  ? `${searchQuery.trim().slice(0, 40)}…`
+                  : searchQuery.trim()}
+                »
               </div>
             ) : (
               searchResults.map((item) => (
