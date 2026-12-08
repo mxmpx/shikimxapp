@@ -41,6 +41,23 @@ def format_aired(date_str: str) -> str:
         return date_str
 
 
+def shiki_url(path: str | None, fallback: str = "") -> str:
+    """Return an absolute Shikimori URL for a relative path or an already absolute URL.
+
+    Shikimori REST returns relative paths (``/animes/1``), GraphQL returns absolute URLs
+    (``https://shikimori.io/animes/1``). Naive ``f"{base}{url}"`` produced
+    ``https://shikimori.iohttps://...`` for the latter.
+    """
+    if not path:
+        return fallback
+    path = str(path).strip()
+    if path.startswith(("http://", "https://")):
+        return path.replace("shikimori.one", "shikimori.io")
+    if path.startswith("//"):
+        return f"https:{path}"
+    return f"https://shikimori.io{'' if path.startswith('/') else '/'}{path}"
+
+
 def build_topic_url(t: dict) -> str:
     """Build canonical Shikimori URL for a forum/news topic."""
     url = t.get("url")

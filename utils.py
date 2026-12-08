@@ -47,6 +47,7 @@ from services.poster_resolver import (
 from services.formatters import (
     parse_shikimori_bbcode,
     build_topic_url,
+    shiki_url,
     parse_news_topic,
     parse_topic_item,
     format_aired,
@@ -87,6 +88,7 @@ __all__ = [
     "resolve_franchise_poster",
     "parse_shikimori_bbcode",
     "build_topic_url",
+    "shiki_url",
     "parse_news_topic",
     "format_aired",
     "strip_html_tags",

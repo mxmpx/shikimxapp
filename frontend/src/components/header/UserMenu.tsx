@@ -482,7 +482,7 @@ export function UserMenu({
         </div>
       ) : (
         <a
-          href="/login"
+          href="/api/auth/login"
           style={{
             padding: '6px 14px',
             borderRadius: 8,

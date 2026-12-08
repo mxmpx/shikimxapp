@@ -29,6 +29,11 @@ export default defineConfig({
         target: 'http://127.0.0.1:5000',
         changeOrigin: true,
       },
+      // OAuth-маршруты бэкенда (вход/выход/callback) — иначе в dev их перехватывает SPA
+      '^/(login|logout|auth/callback)': {
+        target: 'http://127.0.0.1:5000',
+        changeOrigin: true,
+      },
     },
   },
   build: {

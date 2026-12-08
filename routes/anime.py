@@ -5,6 +5,7 @@ import logging
 import requests
 from flask import Blueprint, jsonify, session, request
 from utils import (
+    shiki_url,
     SHIKIMORI_BASE, APP_NAME, fetch_cached_api, fix_image_url,
     get_auth_headers, fetch_with_retry, fetch_user_rate,
     resolve_single_anime_poster_graphql, fetch_graphql, BoundedDict,
@@ -55,7 +56,7 @@ def _build_anime_from_graphql(a, anime_id):
             "japanese": "",
             "image": fix_image_url(c_poster),
             "role": ", ".join(roles) if isinstance(roles, list) else str(roles),
-            "url": f"https://shikimori.io{c.get('url')}" if c.get("url") else ""
+            "url": shiki_url(c.get('url'))
         })
 
     related = []
@@ -72,7 +73,7 @@ def _build_anime_from_graphql(a, anime_id):
                 "name": target.get("russian") or target.get("name"),
                 "kind": rel_ru,
                 "image": poster_url,
-                "url": f"https://shikimori.io{t_url}" if not t_url.startswith("http") else t_url
+                "url": shiki_url(t_url)
             })
 
     screenshots = [
@@ -158,7 +159,7 @@ def _build_anime_result(data, anime_id, characters_data=None):
             "japanese": c.get("name") if (c.get("russian") and c.get("name") != c.get("russian")) else "",
             "image": fix_image_url(c.get("image")),
             "role": ", ".join(character_roles) if character_roles else "",
-            "url": f"{SHIKIMORI_BASE}{c.get('url')}" if c.get("url") else ""
+            "url": shiki_url(c.get('url'))
         })
 
     return {
@@ -200,7 +201,7 @@ def _build_anime_result(data, anime_id, characters_data=None):
                 "name": (r.get("anime") and r["anime"].get("russian") or r.get("anime") and r["anime"].get("name") or r.get("manga") and r["manga"].get("russian") or r.get("manga") and r["manga"].get("name")),
                 "kind": r.get("relation") or r.get("relation_russian"),
                 "image": fix_image_url((r.get("anime") and r["anime"].get("image") and (r["anime"]["image"].get("original") or r["anime"]["image"].get("preview"))) or (r.get("manga") and r["manga"].get("image") and (r["manga"]["image"].get("original") or r["manga"]["image"].get("preview")))),
-                "url": (r.get("anime") and f"{SHIKIMORI_BASE}{r['anime'].get('url')}" or r.get("manga") and f"{SHIKIMORI_BASE}{r['manga'].get('url')}" or "")
+                "url": shiki_url((r.get("anime") or r.get("manga") or {}).get('url'))
             }
             for r in data.get("related", [])[:12]
             if r.get("anime") or r.get("manga")
@@ -621,7 +622,7 @@ def get_character_details(char_id):
             "name": s.get("russian") or s.get("name"),
             "original_name": s.get("name"),
             "image": fix_image_url(s.get("image")),
-            "url": f"{SHIKIMORI_BASE}{s.get('url')}" if s.get('url') else ""
+            "url": shiki_url(s.get('url'))
         }
         for s in data.get("seyu", [])
     ]
@@ -637,7 +638,7 @@ def get_character_details(char_id):
         "animes": animes,
         "mangas": mangas,
         "seyu": seyu,
-        "shikimori_url": f"{SHIKIMORI_BASE}{data.get('url')}" if data.get('url') else ""
+        "shikimori_url": shiki_url(data.get('url'))
     })
 
 
