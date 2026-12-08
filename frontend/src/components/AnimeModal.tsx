@@ -935,6 +935,7 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
                 </div>
                 {/* Score badge at poster bottom */}
                 <div
+                  className="poster-score-badge"
                   onClick={(e) => e.stopPropagation()}
                   style={{
                     position: 'absolute',
@@ -949,12 +950,20 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
+                    gap: 6,
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
                     boxShadow: '0 4px 16px rgba(0,0,0,0.4)',
                     cursor: 'default',
                   }}
                 >
                   <div
-                    style={{ display: 'flex', alignItems: 'center', gap: 6 }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 5,
+                      flexShrink: 0,
+                    }}
                   >
                     <StarIcon filled={true} size={16} />
                     <span
@@ -968,16 +977,18 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
                       {shikiScore}
                     </span>
                     <span
-                      style={{ color: 'rgba(255,255,255,0.45)', fontSize: 11 }}
+                      style={{ color: 'rgba(255,255,255,0.45)', fontSize: 12 }}
                     >
                       / 10
                     </span>
                   </div>
                   <div
+                    className="poster-score-source"
                     style={{
-                      color: 'rgba(255,255,255,0.5)',
-                      fontSize: 11,
+                      color: 'rgba(255,255,255,0.55)',
+                      fontSize: 12,
                       fontWeight: 500,
+                      flexShrink: 0,
                     }}
                   >
                     Shikimori

@@ -303,7 +303,7 @@ export function MangaView({ onOpenManga }: MangaViewProps) {
                   decoding="async"
                   style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                 />
-                {manga.score ? (
+                {Number(manga.score) > 0 ? (
                   <div
                     style={{
                       position: 'absolute',
