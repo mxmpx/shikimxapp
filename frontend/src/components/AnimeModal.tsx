@@ -9,6 +9,8 @@ import {
   fetchAnimeDetails,
   fetchAnimeCommunity,
   fetchAnimeStreams,
+  fetchExternalScores,
+  ExternalScoresData,
   updateUserRate,
   deleteUserRate,
   saveContinueWatching,
@@ -38,6 +40,8 @@ interface AnimeModalProps {
 export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
   const [anime, setAnime] = useState<AnimeDetail | null>(null)
   const [community, setCommunity] = useState<AnimeCommunityData | null>(null)
+  const [externalScores, setExternalScores] =
+    useState<ExternalScoresData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -128,6 +132,25 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
           setSelectedEpisode(Math.max(1, data.user_rate.episodes || 1))
         }
         setLoading(false)
+
+        // Load external ratings (MAL, Kinopoisk, World-Art) asynchronously
+        setExternalScores(null)
+        fetchExternalScores(animeId)
+          .then((scoresData) => {
+            if (!isMounted) return
+            setExternalScores(scoresData)
+            if (
+              scoresData.external_links &&
+              scoresData.external_links.length > 0
+            ) {
+              setAnime((prev) =>
+                prev && (!prev.external_links || prev.external_links.length === 0)
+                  ? { ...prev, external_links: scoresData.external_links }
+                  : prev
+              )
+            }
+          })
+          .catch(() => {})
 
         // Load community members & real Shikimori avatars
         fetchAnimeCommunity(animeId)
@@ -1042,15 +1065,24 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
                 {/* World Art Badge */}
                 <div
                   className="reveal-pop stagger-2"
-                  title="World Art"
+                  title={
+                    externalScores?.wa
+                      ? `World Art: ${externalScores.wa.toFixed(1)}`
+                      : 'World Art'
+                  }
                   onClick={() => waUrl && window.open(waUrl, '_blank')}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    padding: '6px 12px',
+                    gap: 5,
+                    padding: '6px 10px',
                     borderRadius: 8,
                     background: '#851414',
+                    color: '#ffffff',
+                    fontSize: 13,
+                    fontWeight: 800,
+                    fontVariantNumeric: 'tabular-nums',
                     cursor: 'pointer',
                     boxShadow: '0 2px 8px rgba(133, 20, 20, 0.4)',
                     transition: 'transform 0.15s ease',
@@ -1062,23 +1094,30 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
                     (e.currentTarget.style.transform = 'none')
                   }
                 >
-                  <WorldArtIcon width={28} height={14} color="#ffffff" />
+                  <WorldArtIcon width={26} height={14} color="#ffffff" />
+                  {externalScores?.wa ? (
+                    <span>{externalScores.wa.toFixed(1)}</span>
+                  ) : null}
                 </div>
 
                 {/* КиноПоиск Badge */}
                 <div
                   className="reveal-pop stagger-3"
-                  title="Найти на КиноПоиск"
+                  title={
+                    externalScores?.kp
+                      ? `КиноПоиск: ${externalScores.kp.toFixed(1)}`
+                      : 'Найти на КиноПоиск'
+                  }
                   onClick={() =>
                     kpUrl && window.open(kpUrl, '_blank', 'noopener,noreferrer')
                   }
                   style={{
-                    flex: 1.1,
+                    flex: 1.05,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                     gap: 5,
-                    padding: '5px 6px',
+                    padding: '5px 8px',
                     borderRadius: 8,
                     background: '#0d0d0d',
                     border: '1px solid rgba(255, 102, 0, 0.3)',
@@ -1096,35 +1135,41 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
                   <KinopoiskIcon size={16} />
                   <span
                     style={{
-                      fontWeight: 700,
-                      fontSize: 11.5,
+                      fontWeight: 800,
+                      fontSize: externalScores?.kp ? 13 : 12,
                       color: '#ff7a00',
+                      fontVariantNumeric: 'tabular-nums',
                     }}
                   >
-                    КП
+                    {externalScores?.kp ? externalScores.kp.toFixed(1) : 'КП'}
                   </span>
                 </div>
 
                 {/* MyAnimeList Badge */}
                 <div
                   className="reveal-pop stagger-4"
-                  title="Открыть на MyAnimeList"
+                  title={
+                    externalScores?.mal
+                      ? `MyAnimeList: ${externalScores.mal.toFixed(2)}`
+                      : 'Открыть на MyAnimeList'
+                  }
                   onClick={() =>
                     malUrl &&
                     window.open(malUrl, '_blank', 'noopener,noreferrer')
                   }
                   style={{
-                    flex: 1.18,
+                    flex: 1.15,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                     gap: 5,
-                    padding: '6px 8px',
+                    padding: '5px 8px',
                     borderRadius: 8,
                     background: '#2e51a2',
                     color: '#ffffff',
                     fontSize: 13,
                     fontWeight: 800,
+                    fontVariantNumeric: 'tabular-nums',
                     cursor: 'pointer',
                     boxShadow: '0 2px 8px rgba(46, 81, 162, 0.4)',
                     transition: 'transform 0.15s ease',
@@ -1137,6 +1182,9 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
                   }
                 >
                   <MalIcon width={26} height={12} color="#ffffff" />
+                  {externalScores?.mal ? (
+                    <span>{externalScores.mal.toFixed(2)}</span>
+                  ) : null}
                 </div>
               </div>
 

@@ -13,6 +13,7 @@ from utils import (
 )
 from database import get_connection
 from errors import AppError, api_route
+from services.external_scores import get_external_scores
 
 logger = logging.getLogger("shikimxapp.anime")
 
@@ -667,6 +668,21 @@ def get_club_details(club_id):
         "members_count": len(members),
         "description": data.get("description_html") or data.get("description") or "Описание отсутствует.",
         "shikimori_url": f"{SHIKIMORI_BASE}/clubs/{data.get('id')}"
+    })
+
+
+@anime_bp.route("/api/anime/<int:anime_id>/external_scores", methods=["GET"])
+@api_route
+def get_anime_external_scores(anime_id):
+    """Fetch external ratings (MAL, Kinopoisk, World-Art) asynchronously with 24h caching."""
+    ext_url = f"{SHIKIMORI_BASE}/api/animes/{anime_id}/external_links"
+    links = fetch_cached_api(ext_url, {"User-Agent": APP_NAME}, ttl=86400)
+    if not isinstance(links, list):
+        links = []
+    scores = get_external_scores(anime_id, links)
+    return jsonify({
+        **scores,
+        "external_links": links,
     })
 
 
