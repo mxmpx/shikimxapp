@@ -23,7 +23,7 @@
 | 6 | Картинки | `src=""` на #clubs, пустые постеры → заглушки | ✅ | см. git log «fix(images)» |
 | 7 | Доступность | heading-order на главной, логотип `<a>`, шрифт 11px → 12px, тач-таргеты, счётчики `0` у гостя | ✅ | см. git log «fix(a11y)» |
 | 8 | Прочее | «Настройки» на десктопе, двойной запрос форума, устаревший шаг темы в targets.json | ✅ | см. git log «fix(ui)» |
-| 9 | Проверка | typecheck + build + повторный аудит | ⏳ | |
+| 9 | Проверка | typecheck + build + повторный аудит | ✅ | см. git log «chore(audit)» |
 
 Светлая тема — отложена (решение пользователя).
 
@@ -38,3 +38,4 @@
 - Часть 6: создан `SafeImage.tsx` (защита от `src=""` и аккуратный fallback с иконкой при ошибке загрузки), внедрён в `AnimeCard`, `MangaView`, `RanobeView`, `SearchBar`; `ClubsView` дополнительно триммит `club.logo`. Typecheck ok.
 - Часть 7: исправлена иерархия заголовков (`h3` → `h2` в `CatalogFilterBar`, `ContinueWatchingBanner`, `OngoingSection`), логотип `Shiki MX` стал `<a href="/">`, скрыты нулевые счётчики у гостя в `RatesView`, поднят шрифт 11px → 12px и увеличены тач-таргеты до ≥44px («Войти», кнопки баннера, «Загрузить ещё», `.modal-close-floating`). Typecheck ok.
 - Часть 8: добавлена кнопка «Настройки» на десктопе для гостя в `UserMenu.tsx`, убран `net::ERR_ABORTED` на форуме в `ForumView.tsx`, удалён устаревший шаг `theme-light` из `.agents/skills/site-audit/targets.json`. Typecheck ok.
+- Часть 9: production-сборка `vite build` успешна; повторный аудит 34/34 состояний выявил P1 `label-content-name-mismatch` в `SettingsModal.tsx` (исправлено удалением конфликтующего `aria-label`) + добиты 10–11px в `OngoingSection.tsx` и `minHeight: 44` у логотипа. Контрольный прогон: **P1 = 0, P2 = 0**.

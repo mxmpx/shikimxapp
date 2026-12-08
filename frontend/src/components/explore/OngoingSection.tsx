@@ -242,7 +242,7 @@ export function OngoingSection({
                   <span
                     style={{
                       alignSelf: 'flex-start',
-                      fontSize: 10,
+                      fontSize: 12,
                       fontWeight: 700,
                       textTransform: 'uppercase',
                       color: 'var(--accent)',
@@ -269,7 +269,7 @@ export function OngoingSection({
                 </div>
                 <div
                   style={{
-                    fontSize: 11,
+                    fontSize: 12,
                     color: 'var(--text-dim)',
                     marginTop: 'auto',
                   }}
