@@ -785,8 +785,19 @@ def get_anime_hls_streams(anime_id):
     english = (request.args.get("english") or "").strip()
     year_raw = (request.args.get("year") or "").strip()
     year = int(year_raw) if year_raw.isdigit() else None
+    kind = (request.args.get("kind") or "").strip() or None
+    eps_raw = (request.args.get("episodes") or "").strip()
+    expected_episodes = int(eps_raw) if eps_raw.isdigit() else None
     titles = [t for t in (title, english) if t]
-    return jsonify(fetch_anilibria_streams(anime_id, titles, year=year))
+    return jsonify(
+        fetch_anilibria_streams(
+            anime_id,
+            titles,
+            year=year,
+            kind=kind,
+            expected_episodes=expected_episodes,
+        )
+    )
 
 
 @anime_bp.route("/api/anime/<int:anime_id>/external_scores", methods=["GET"])
