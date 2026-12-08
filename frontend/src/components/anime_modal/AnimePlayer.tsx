@@ -1,6 +1,10 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import { MxSelect, MxSelectOption, MxSelectGroup } from '../MxSelect'
-import { HlsEpisode } from '../../api/client'
+import {
+  HlsEpisode,
+  HlsQualitySource,
+  resolveDirectStream,
+} from '../../api/client'
 import { ShikiPlayer } from './ShikiPlayer'
 
 interface AnimePlayerProps {
@@ -48,7 +52,53 @@ export function AnimePlayer({
   animeTitle,
   shikiUrl,
 }: AnimePlayerProps) {
-  const isCustomHls = selectedSource === 'AniLibria CDN' && Boolean(activeHlsEpisode)
+  const isAniLibriaCdn =
+    selectedSource === 'AniLibria CDN' && Boolean(activeHlsEpisode)
+  const [resolvedSources, setResolvedSources] = useState<
+    HlsQualitySource[] | null
+  >(null)
+  const [resolving, setResolving] = useState(false)
+
+  // Resolve any embed source (Kodik, AnimeGo CDN, Aksor TV, Sibnet, Aniboom...) into direct streams for ShikiPlayer
+  useEffect(() => {
+    if (isAniLibriaCdn || !iframeSrc) {
+      setResolvedSources(null)
+      setResolving(false)
+      return
+    }
+    let cancelled = false
+    setResolvedSources(null)
+    setResolving(true)
+    resolveDirectStream(iframeSrc)
+      .then((res) => {
+        if (cancelled) return
+        setResolvedSources(res.resolved && res.sources.length > 0 ? res.sources : [])
+      })
+      .catch(() => {
+        if (!cancelled) setResolvedSources([])
+      })
+      .finally(() => {
+        if (!cancelled) setResolving(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [isAniLibriaCdn, iframeSrc])
+
+  const effectiveEpisode: HlsEpisode | null = isAniLibriaCdn
+    ? activeHlsEpisode
+    : resolvedSources && resolvedSources.length > 0
+      ? {
+          id: `resolved-${selectedEpisode}-${selectedDub}-${selectedSource}`,
+          ordinal: selectedEpisode,
+          title: activeHlsEpisode?.title || null,
+          duration: activeHlsEpisode?.duration || null,
+          opening: activeHlsEpisode?.opening || null,
+          ending: activeHlsEpisode?.ending || null,
+          sources: resolvedSources,
+        }
+      : null
+
   const hlsIdx = activeHlsEpisode
     ? hlsEpisodes.findIndex((ep) => ep.id === activeHlsEpisode.id)
     : -1
@@ -231,7 +281,7 @@ export function AnimePlayer({
             </div>
           </div>
 
-          {/* Video Viewport: Custom ShikiPlayer (HLS) or fallback iframe */}
+          {/* Video Viewport: Always ShikiPlayer when direct stream resolved (AniLibria, Kodik, Sibnet, Aksor, CdnVideoHub, Aniboom) */}
           <div
             style={{
               aspectRatio: '16/9',
@@ -243,10 +293,27 @@ export function AnimePlayer({
               boxShadow: '0 12px 36px rgba(0,0,0,0.65)',
             }}
           >
-            {isCustomHls && activeHlsEpisode ? (
+            {resolving ? (
+              <div
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 12,
+                  color: 'var(--text-muted)',
+                  fontSize: 13,
+                }}
+              >
+                <div className="sp-spinner" />
+                <span>Загрузка потока {selectedSource}...</span>
+              </div>
+            ) : effectiveEpisode ? (
               <ShikiPlayer
                 title={animeTitle}
-                episode={activeHlsEpisode}
+                episode={effectiveEpisode}
                 hasPrev={
                   hlsIdx > 0 || (hlsIdx === -1 && selectedEpisode > 1)
                 }

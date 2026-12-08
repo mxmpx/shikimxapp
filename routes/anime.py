@@ -3,7 +3,7 @@ import json
 import threading
 import logging
 import requests
-from flask import Blueprint, jsonify, session, request
+from flask import Blueprint, jsonify, session, request, Response, stream_with_context
 from utils import (
     shiki_url,
     SHIKIMORI_BASE, APP_NAME, fetch_cached_api, fix_image_url,
@@ -15,6 +15,11 @@ from database import get_connection
 from errors import AppError, api_route
 from services.external_scores import get_external_scores
 from services.anilibria_client import fetch_anilibria_streams
+from services.stream_resolver import (
+    is_safe_public_url,
+    resolve_embed_to_direct,
+    rewrite_m3u8_playlist,
+)
 
 logger = logging.getLogger("shikimxapp.anime")
 
@@ -670,6 +675,82 @@ def get_club_details(club_id):
         "description": data.get("description_html") or data.get("description") or "Описание отсутствует.",
         "shikimori_url": f"{SHIKIMORI_BASE}/clubs/{data.get('id')}"
     })
+
+
+@anime_bp.route("/api/video/resolve", methods=["GET"])
+@api_route
+def resolve_video_stream():
+    """Extract direct HLS/MP4 quality streams from an embed URL for ShikiPlayer."""
+    embed_url = (request.args.get("url") or "").strip()
+    if not embed_url:
+        return jsonify({"resolved": False, "sources": []}), 400
+    return jsonify(resolve_embed_to_direct(embed_url))
+
+
+@anime_bp.route("/api/video/proxy", methods=["GET"])
+def proxy_video_stream():
+    """Stream HLS playlists (with rewritten segment URLs) and video chunks with CORS & Referer support."""
+    target_url = (request.args.get("url") or "").strip()
+    referer = (request.args.get("ref") or "").strip()
+    if not target_url or not is_safe_public_url(target_url):
+        return Response("Forbidden URL", status=403)
+
+    headers = {
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+        )
+    }
+    if referer and is_safe_public_url(referer):
+        headers["Referer"] = referer
+    if request.headers.get("Range"):
+        headers["Range"] = request.headers["Range"]
+
+    try:
+        upstream = requests.get(target_url, headers=headers, stream=True, timeout=12)
+    except requests.RequestException as exc:
+        logger.debug("Video proxy upstream error for %s: %s", target_url[:80], exc)
+        return Response("Upstream error", status=502)
+
+    ctype = (upstream.headers.get("Content-Type") or "").lower()
+    is_m3u8 = (
+        ".m3u8" in target_url.lower()
+        or "mpegurl" in ctype
+        or "application/vnd.apple" in ctype
+    )
+
+    if is_m3u8 and upstream.status_code == 200:
+        try:
+            body = upstream.text
+        finally:
+            upstream.close()
+        rewritten = rewrite_m3u8_playlist(body, upstream.url or target_url, referer)
+        return Response(
+            rewritten,
+            status=200,
+            content_type="application/vnd.apple.mpegurl",
+            headers={"Cache-Control": "no-cache"},
+        )
+
+    resp_headers = {}
+    for h in ("Content-Length", "Content-Range", "Accept-Ranges"):
+        if upstream.headers.get(h):
+            resp_headers[h] = upstream.headers[h]
+
+    def _generate():
+        try:
+            for chunk in upstream.iter_content(chunk_size=65536):
+                if chunk:
+                    yield chunk
+        finally:
+            upstream.close()
+
+    return Response(
+        stream_with_context(_generate()),
+        status=upstream.status_code,
+        content_type=upstream.headers.get("Content-Type", "application/octet-stream"),
+        headers=resp_headers,
+    )
 
 
 @anime_bp.route("/api/anime/<int:anime_id>/hls", methods=["GET"])
