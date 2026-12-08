@@ -481,28 +481,60 @@ export function UserMenu({
           )}
         </div>
       ) : (
-        <a
-          href="/api/auth/login"
-          style={{
-            minHeight: 44,
-            padding: '0 14px',
-            borderRadius: 8,
-            background: '#ffffff',
-            color: '#0a0b0f',
-            fontSize: 13,
-            fontWeight: 600,
-            textDecoration: 'none',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6,
-            transition: 'opacity 0.15s ease',
-          }}
-          onMouseEnter={(e) => (e.currentTarget.style.opacity = '0.9')}
-          onMouseLeave={(e) => (e.currentTarget.style.opacity = '1')}
-        >
-          <i className="ti ti-login" />
-          <span>Войти</span>
-        </a>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <button
+            type="button"
+            className="desktop-only"
+            onClick={onOpenSettings}
+            aria-label="Настройки"
+            title="Настройки"
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: 10,
+              border: '1px solid var(--border-subtle)',
+              background: 'rgba(255, 255, 255, 0.04)',
+              color: 'var(--text-muted)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              transition: 'background 0.15s ease, color 0.15s ease',
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.background = 'rgba(255, 255, 255, 0.08)'
+              e.currentTarget.style.color = 'var(--text-primary)'
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.background = 'rgba(255, 255, 255, 0.04)'
+              e.currentTarget.style.color = 'var(--text-muted)'
+            }}
+          >
+            <i className="ti ti-settings" style={{ fontSize: 18 }} />
+          </button>
+          <a
+            href="/api/auth/login"
+            style={{
+              minHeight: 44,
+              padding: '0 14px',
+              borderRadius: 8,
+              background: '#ffffff',
+              color: '#0a0b0f',
+              fontSize: 13,
+              fontWeight: 600,
+              textDecoration: 'none',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              transition: 'opacity 0.15s ease',
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.opacity = '0.9')}
+            onMouseLeave={(e) => (e.currentTarget.style.opacity = '1')}
+          >
+            <i className="ti ti-login" />
+            <span>Войти</span>
+          </a>
+        </div>
       )}
     </div>
   )
