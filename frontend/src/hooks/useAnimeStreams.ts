@@ -1,0 +1,392 @@
+import { useEffect, useMemo, useState } from 'react'
+import { AnimeDetail, AnicliStreamData } from '../types/anime'
+import {
+  fetchAnimeHlsStreams,
+  fetchAnimeStreams,
+  HlsEpisode,
+  saveContinueWatching,
+} from '../api/client'
+import { MxSelectGroup, MxSelectOption } from '../components/MxSelect'
+import {
+  getLastGlobalDub,
+  getPreferredDub,
+  savePreferredDub,
+} from '../utils/playerPreferences'
+
+export function isMultiEpisodeStreamUrl(url?: string): boolean {
+  if (!url) return false
+  const lower = url.toLowerCase()
+  if (lower.includes('/seria/')) return false
+  return (
+    lower.includes('/season/') ||
+    lower.includes('/serial/') ||
+    lower.includes('yummyani.me')
+  )
+}
+
+function getDubsForEpisode(
+  episodes:
+    | Record<
+        string,
+        Record<
+          string,
+          { player: string; url: string; quality?: string; source?: string }[]
+        >
+      >
+    | undefined,
+  epNum: number
+): Record<
+  string,
+  { player: string; url: string; quality?: string; source?: string }[]
+> {
+  if (!episodes) return {}
+  const epKey = String(epNum)
+  if (episodes[epKey]) {
+    return episodes[epKey]
+  }
+  const fallback: Record<
+    string,
+    { player: string; url: string; quality?: string; source?: string }[]
+  > = {}
+  const firstKey = Object.keys(episodes)[0]
+  const sample = firstKey ? episodes[firstKey] : undefined
+  if (!sample) return fallback
+  for (const [dub, sources] of Object.entries(sample)) {
+    const multiSources = (sources || []).filter((s) =>
+      isMultiEpisodeStreamUrl(s.url)
+    )
+    if (multiSources.length > 0) {
+      fallback[dub] = multiSources
+    }
+  }
+  return fallback
+}
+
+function pickPreferredDub(animeId: number, dubNames: string[]): string {
+  if (dubNames.length === 0) return ''
+  const perAnime = getPreferredDub(animeId)
+  if (perAnime && dubNames.includes(perAnime)) return perAnime
+  const lastGlobal = getLastGlobalDub()
+  if (lastGlobal && dubNames.includes(lastGlobal)) return lastGlobal
+  const priority = [
+    'AniLibria',
+    'StudioBand',
+    'Dream Cast',
+    'AniDUB',
+    'Субтитры',
+  ]
+  for (const p of priority) {
+    const match = dubNames.find((d) =>
+      d.toLowerCase().includes(p.toLowerCase())
+    )
+    if (match) return match
+  }
+  return dubNames[0]
+}
+
+export function useAnimeStreams(
+  animeId: number,
+  anime: AnimeDetail | null,
+  userEpisode: number
+) {
+  const [playerOpen, setPlayerOpen] = useState(true)
+  const [hlsEpisodes, setHlsEpisodes] = useState<HlsEpisode[]>([])
+  const [streamData, setStreamData] = useState<AnicliStreamData | null>(null)
+  const [loadingStream, setLoadingStream] = useState(false)
+  const [selectedEpisode, setSelectedEpisode] = useState(1)
+  const [selectedDub, setSelectedDub] = useState('')
+  const [selectedSource, setSelectedSource] = useState('')
+  const [isPlaying, setIsPlaying] = useState(false)
+
+  // Reset and fetch streams whenever anime data arrives for animeId
+  useEffect(() => {
+    if (!anime || Number(anime.id) !== Number(animeId)) return
+    let isMounted = true
+
+    const initialEp = anime.user_rate?.episodes
+      ? Math.max(1, anime.user_rate.episodes)
+      : 1
+    setSelectedEpisode(initialEp)
+    setSelectedDub('')
+    setSelectedSource('')
+    setLoadingStream(true)
+    setHlsEpisodes([])
+    setStreamData(null)
+
+    let pending = 2
+    const doneOne = () => {
+      pending -= 1
+      if (pending <= 0 && isMounted) setLoadingStream(false)
+    }
+
+    fetchAnimeHlsStreams(
+      animeId,
+      anime.russian || '',
+      anime.name || '',
+      anime.aired_on ? String(anime.aired_on).slice(0, 4) : '',
+      anime.kind || '',
+      anime.episodes || anime.episodes_aired || 0
+    )
+      .then((hlsData) => {
+        if (!isMounted) return
+        const eps = hlsData.episodes || []
+        setHlsEpisodes(eps)
+        if (eps.length > 0) {
+          setLoadingStream(false)
+          const hasUserEp = eps.some((e) => e.ordinal === initialEp)
+          setSelectedEpisode(hasUserEp ? initialEp : eps[0].ordinal)
+        }
+      })
+      .catch(() => {})
+      .finally(doneOne)
+
+    fetchAnimeStreams(animeId, anime.russian || anime.name)
+      .then((sData) => {
+        if (!isMounted) return
+        setStreamData(sData)
+      })
+      .catch(() => {})
+      .finally(doneOne)
+
+    return () => {
+      isMounted = false
+    }
+  }, [animeId, anime])
+
+  // Sync dub and source with user's remembered preference
+  useEffect(() => {
+    const hlsEp = hlsEpisodes.find((e) => e.ordinal === selectedEpisode) || null
+    const baseDubs = getDubsForEpisode(streamData?.episodes, selectedEpisode)
+    const mergedDubs: Record<
+      string,
+      { player: string; url: string; quality?: string; source?: string }[]
+    > = {}
+    if (hlsEp) {
+      mergedDubs['AniLibria'] = [
+        {
+          player: 'AniLibria CDN',
+          url: hlsEp.sources[0]?.url || '',
+          quality: hlsEp.sources[0]?.label || '1080p',
+          source: 'anilibria_hls',
+        },
+        ...(baseDubs['AniLibria'] || []),
+      ]
+    }
+    for (const [dub, srcs] of Object.entries(baseDubs)) {
+      if (dub === 'AniLibria' && hlsEp) continue
+      mergedDubs[dub] = srcs
+    }
+    const dubNames = Object.keys(mergedDubs)
+    if (dubNames.length === 0) return
+
+    if (!selectedDub || !mergedDubs[selectedDub]) {
+      const chosenDub = pickPreferredDub(animeId, dubNames)
+      setSelectedDub(chosenDub)
+      if (mergedDubs[chosenDub]?.length > 0) {
+        setSelectedSource(mergedDubs[chosenDub][0].player)
+      }
+    } else {
+      const srcs = mergedDubs[selectedDub] || []
+      if (
+        srcs.length > 0 &&
+        (!selectedSource || !srcs.some((s) => s.player === selectedSource))
+      ) {
+        setSelectedSource(srcs[0].player)
+      }
+    }
+  }, [
+    animeId,
+    hlsEpisodes,
+    streamData,
+    selectedEpisode,
+    selectedDub,
+    selectedSource,
+  ])
+
+  // Persist "continue watching" progress
+  useEffect(() => {
+    if (!anime || !isPlaying) return
+    const payload = {
+      id: anime.id,
+      title: anime.russian || anime.name,
+      image: anime.image,
+      episode: selectedEpisode,
+      total_episodes: anime.episodes || hlsEpisodes.length || 0,
+      translation: selectedDub || 'AniLibria HLS',
+      updated_at: new Date().toISOString(),
+    }
+    saveContinueWatching(payload).catch(() => {})
+  }, [anime, isPlaying, selectedEpisode, selectedDub, hlsEpisodes.length])
+
+  const totalEpisodes =
+    anime?.episodes ||
+    anime?.episodes_aired ||
+    streamData?.total_episodes ||
+    hlsEpisodes.length ||
+    12
+
+  const hlsByOrdinal = useMemo(
+    () => new Map(hlsEpisodes.map((e) => [e.ordinal, e])),
+    [hlsEpisodes]
+  )
+  const activeHlsEpisode = hlsByOrdinal.get(selectedEpisode) || null
+
+  const episodeOptions: MxSelectOption[] = useMemo(
+    () =>
+      Array.from({ length: totalEpisodes }, (_, i) => i + 1).map((ep) => {
+        const hlsEp = hlsByOrdinal.get(ep)
+        const hasStream = Boolean(hlsEp || streamData?.episodes?.[String(ep)])
+        return {
+          value: ep,
+          label: `Серия ${ep}`,
+          sublabel:
+            ep === userEpisode
+              ? 'Текущая по списку'
+              : hlsEp?.title ||
+                (hasStream ? 'Доступна для просмотра' : undefined),
+          badge:
+            ep <= userEpisode
+              ? '✓ Просмотрено'
+              : hlsEp
+                ? '● HLS'
+                : hasStream
+                  ? '● Онлайн'
+                  : undefined,
+          badgeColor:
+            ep <= userEpisode ? ('green' as const) : ('accent' as const),
+        }
+      }),
+    [totalEpisodes, hlsByOrdinal, streamData, userEpisode]
+  )
+
+  const currentEpDubs = useMemo(() => {
+    const baseEpDubs = getDubsForEpisode(streamData?.episodes, selectedEpisode)
+    const map: Record<
+      string,
+      { player: string; url: string; quality?: string; source?: string }[]
+    > = {}
+    if (activeHlsEpisode) {
+      map['AniLibria'] = [
+        {
+          player: 'AniLibria CDN',
+          url: activeHlsEpisode.sources[0]?.url || '',
+          quality: activeHlsEpisode.sources[0]?.label || '1080p',
+          source: 'anilibria_hls',
+        },
+        ...(baseEpDubs['AniLibria'] || []),
+      ]
+    }
+    for (const [dub, srcs] of Object.entries(baseEpDubs)) {
+      if (dub === 'AniLibria' && activeHlsEpisode) continue
+      map[dub] = srcs
+    }
+    return map
+  }, [streamData, selectedEpisode, activeHlsEpisode])
+
+  const dubList = Object.keys(currentEpDubs)
+  const dubGroups: MxSelectGroup[] = useMemo(
+    () =>
+      dubList.length > 0
+        ? [
+            {
+              label: 'Озвучка / Субтитры',
+              options: dubList.map((d) => ({
+                value: d,
+                label: d,
+                sublabel: currentEpDubs[d]
+                  ? `${currentEpDubs[d].length} ист.`
+                  : undefined,
+                badge:
+                  d === 'AniLibria' && activeHlsEpisode ? 'HLS' : undefined,
+                badgeColor: 'accent' as const,
+              })),
+            },
+          ]
+        : [],
+    [dubList, currentEpDubs, activeHlsEpisode]
+  )
+
+  const currentSources =
+    currentEpDubs[selectedDub] ||
+    (dubList.length > 0 ? currentEpDubs[dubList[0]] : []) ||
+    []
+
+  const sourceOptions: MxSelectOption[] = useMemo(
+    () =>
+      currentSources.map((s) => ({
+        value: s.player,
+        label: s.player,
+        sublabel: s.quality || undefined,
+        badge: s.quality || undefined,
+        badgeColor: 'accent' as const,
+      })),
+    [currentSources]
+  )
+
+  const handleDubChange = (newDub: string | number) => {
+    const dubStr = String(newDub)
+    setSelectedDub(dubStr)
+    savePreferredDub(animeId, dubStr)
+    const sources = currentEpDubs[dubStr] || []
+    if (sources.length > 0) {
+      const hasSource = sources.some((s) => s.player === selectedSource)
+      setSelectedSource(hasSource ? selectedSource : sources[0].player)
+    }
+  }
+
+  const handleEpisodeChange = (newEp: string | number) => {
+    setSelectedEpisode(Number(newEp))
+    setIsPlaying(true)
+  }
+
+  const activeStreamSource =
+    currentSources.find((s) => s.player === selectedSource) || currentSources[0]
+  const rawIframeSrc =
+    activeStreamSource?.player === 'AniLibria CDN'
+      ? ''
+      : activeStreamSource?.url || ''
+
+  const iframeSrc = useMemo(() => {
+    if (!rawIframeSrc) return ''
+    let url = rawIframeSrc
+    if (url.includes('cdn-iframe')) {
+      url = url
+        .replace(/\/AnilibriaTV\//gi, '/AniLibria/')
+        .replace(/([?&]dubbing=)AnilibriaTV/gi, '$1AniLibria')
+      return url
+    }
+    if (isMultiEpisodeStreamUrl(url)) {
+      if (/[?&]episode=\d+/i.test(url)) {
+        url = url.replace(/([?&]episode=)\d+/i, `$1${selectedEpisode}`)
+      } else {
+        url += (url.includes('?') ? '&' : '?') + `episode=${selectedEpisode}`
+      }
+    }
+    if (/kodik/i.test(url) && !/hide_selectors=/i.test(url)) {
+      url += (url.includes('?') ? '&' : '?') + 'hide_selectors=true'
+    }
+    return url
+  }, [rawIframeSrc, selectedEpisode])
+
+  return {
+    playerOpen,
+    setPlayerOpen,
+    hlsEpisodes,
+    loadingStream,
+    selectedEpisode,
+    setSelectedEpisode,
+    selectedDub,
+    selectedSource,
+    setSelectedSource,
+    isPlaying,
+    setIsPlaying,
+    totalEpisodes,
+    activeHlsEpisode,
+    episodeOptions,
+    dubGroups,
+    sourceOptions,
+    iframeSrc,
+    handleDubChange,
+    handleEpisodeChange,
+  }
+}

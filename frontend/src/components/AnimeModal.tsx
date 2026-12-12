@@ -1,23 +1,16 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { createPortal } from 'react-dom'
-import {
-  AnimeDetail,
-  AnimeCommunityData,
-  AnicliStreamData,
-} from '../types/anime'
+import { AnimeDetail, AnimeCommunityData } from '../types/anime'
 import {
   fetchAnimeDetails,
   fetchAnimeCommunity,
-  fetchAnimeStreams,
-  fetchAnimeHlsStreams,
-  HlsEpisode,
   fetchExternalScores,
   ExternalScoresData,
   updateUserRate,
   deleteUserRate,
-  saveContinueWatching,
 } from '../api/client'
-import { MxSelectOption, MxSelectGroup } from './MxSelect'
+import { useAnimeStreams } from '../hooks/useAnimeStreams'
+import { getAutoMarkWatchedEnabled } from '../utils/playerPreferences'
 import {
   ShikimoriIcon,
   WorldArtIcon,
@@ -34,54 +27,6 @@ import { AnimeCharacters } from './anime_modal/AnimeCharacters'
 import { AnimeScreenshotsGallery } from './anime_modal/AnimeScreenshotsGallery'
 import { AnimeRelatedTimeline } from './anime_modal/AnimeRelatedTimeline'
 
-// Only season/serial embed URLs can play arbitrary episodes via ?episode=N.
-// Single-episode URLs like kodikplayer.com/seria/<id>/... are hardcoded to one episode
-// and must never be reused as a fallback for another episode (e.g. ep 1180 showing ep 1).
-function isMultiEpisodeStreamUrl(url?: string): boolean {
-  if (!url) return false
-  const lower = url.toLowerCase()
-  if (lower.includes('/seria/')) return false
-  return (
-    lower.includes('/season/') ||
-    lower.includes('/serial/') ||
-    lower.includes('yummyani.me')
-  )
-}
-
-function getDubsForEpisode(
-  episodes: Record<
-    string,
-    Record<string, { player: string; url: string; quality?: string; source?: string }[]>
-  > | undefined,
-  epNum: number
-): Record<
-  string,
-  { player: string; url: string; quality?: string; source?: string }[]
-> {
-  if (!episodes) return {}
-  const epKey = String(epNum)
-  if (episodes[epKey]) {
-    return episodes[epKey]
-  }
-  // Exact episode is not in fetched map: only offer dubs that have a multi-episode (season/serial) player
-  const fallback: Record<
-    string,
-    { player: string; url: string; quality?: string; source?: string }[]
-  > = {}
-  const firstKey = Object.keys(episodes)[0]
-  const sample = firstKey ? episodes[firstKey] : undefined
-  if (!sample) return fallback
-  for (const [dub, sources] of Object.entries(sample)) {
-    const multiSources = (sources || []).filter((s) =>
-      isMultiEpisodeStreamUrl(s.url)
-    )
-    if (multiSources.length > 0) {
-      fallback[dub] = multiSources
-    }
-  }
-  return fallback
-}
-
 interface AnimeModalProps {
   animeId: number
   onClose: () => void
@@ -95,16 +40,6 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  // Player state (ShikiPlayer HLS + all dubs/mirrors)
-  const [playerOpen, setPlayerOpen] = useState(true)
-  const [hlsEpisodes, setHlsEpisodes] = useState<HlsEpisode[]>([])
-  const [streamData, setStreamData] = useState<AnicliStreamData | null>(null)
-  const [loadingStream, setLoadingStream] = useState(false)
-  const [selectedEpisode, setSelectedEpisode] = useState(1)
-  const [selectedDub, setSelectedDub] = useState('')
-  const [selectedSource, setSelectedSource] = useState('')
-  const [isPlaying, setIsPlaying] = useState(false)
-
   // User Rate state
   const [userStatus, setUserStatus] = useState('planned')
   const [userEpisode, setUserEpisode] = useState(0)
@@ -112,6 +47,29 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
   const [hoverRating, setHoverRating] = useState(0)
   const [userNote, setUserNote] = useState('')
   const [savedSuccess, setSavedSuccess] = useState(false)
+
+  // Player & streams state (extracted into useAnimeStreams hook)
+  const {
+    playerOpen,
+    setPlayerOpen,
+    hlsEpisodes,
+    loadingStream,
+    selectedEpisode,
+    setSelectedEpisode,
+    selectedDub,
+    selectedSource,
+    setSelectedSource,
+    isPlaying,
+    setIsPlaying,
+    totalEpisodes,
+    activeHlsEpisode,
+    episodeOptions,
+    dubGroups,
+    sourceOptions,
+    iframeSrc,
+    handleDubChange,
+    handleEpisodeChange,
+  } = useAnimeStreams(animeId, anime, userEpisode)
 
   // UI state
   const [lightbox, setLightbox] = useState<number | null>(null)
@@ -206,50 +164,6 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
             setCommunity(cData)
           })
           .catch(() => {})
-
-        // Load both direct AniLibria HLS (for ShikiPlayer) and all dubs/mirrors in parallel
-        setLoadingStream(true)
-        setHlsEpisodes([])
-        setStreamData(null)
-        let pending = 2
-        const doneOne = () => {
-          pending -= 1
-          if (pending <= 0 && isMounted) setLoadingStream(false)
-        }
-
-        fetchAnimeHlsStreams(
-          animeId,
-          data.russian || '',
-          data.name || '',
-          data.aired_on ? String(data.aired_on).slice(0, 4) : '',
-          data.kind || '',
-          data.episodes || data.episodes_aired || 0
-        )
-          .then((hlsData) => {
-            if (!isMounted) return
-            const eps = hlsData.episodes || []
-            setHlsEpisodes(eps)
-            if (eps.length > 0) {
-              setLoadingStream(false)
-              const userEp = data.user_rate?.episodes
-                ? Math.max(1, data.user_rate.episodes)
-                : 1
-              const hasUserEp = eps.some((e) => e.ordinal === userEp)
-              setSelectedEpisode(hasUserEp ? userEp : eps[0].ordinal)
-              setSelectedDub('AniLibria')
-              setSelectedSource('AniLibria CDN')
-            }
-          })
-          .catch(() => {})
-          .finally(doneOne)
-
-        fetchAnimeStreams(animeId, data.russian || data.name)
-          .then((sData) => {
-            if (!isMounted) return
-            setStreamData(sData)
-          })
-          .catch(() => {})
-          .finally(doneOne)
       })
       .catch((err) => {
         if (isMounted) {
@@ -262,49 +176,6 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
       isMounted = false
     }
   }, [animeId])
-
-  // Sync dub and source when episode, HLS or external streams update
-  useEffect(() => {
-    const hlsEp = hlsEpisodes.find((e) => e.ordinal === selectedEpisode) || null
-    const baseDubs = getDubsForEpisode(streamData?.episodes, selectedEpisode)
-    const mergedDubs: Record<
-      string,
-      { player: string; url: string; quality?: string; source?: string }[]
-    > = {}
-    if (hlsEp) {
-      mergedDubs['AniLibria'] = [
-        {
-          player: 'AniLibria CDN',
-          url: hlsEp.sources[0]?.url || '',
-          quality: hlsEp.sources[0]?.label || '1080p',
-          source: 'anilibria_hls',
-        },
-        ...(baseDubs['AniLibria'] || []),
-      ]
-    }
-    for (const [dub, srcs] of Object.entries(baseDubs)) {
-      if (dub === 'AniLibria' && hlsEp) continue
-      mergedDubs[dub] = srcs
-    }
-    const dubNames = Object.keys(mergedDubs)
-    if (dubNames.length === 0) return
-
-    if (!selectedDub || !mergedDubs[selectedDub]) {
-      const firstDub = dubNames[0]
-      setSelectedDub(firstDub)
-      if (mergedDubs[firstDub]?.length > 0) {
-        setSelectedSource(mergedDubs[firstDub][0].player)
-      }
-    } else {
-      const srcs = mergedDubs[selectedDub] || []
-      if (
-        srcs.length > 0 &&
-        (!selectedSource || !srcs.some((s) => s.player === selectedSource))
-      ) {
-        setSelectedSource(srcs[0].player)
-      }
-    }
-  }, [hlsEpisodes, streamData, selectedEpisode, selectedDub, selectedSource])
 
   // Scroll reveal observer
   useEffect(() => {
@@ -379,20 +250,47 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
     }
   }
 
-  // Persist "continue watching" progress
-  useEffect(() => {
-    if (!anime || !isPlaying) return
-    const payload = {
-      id: anime.id,
-      title: anime.russian || anime.name,
-      image: anime.image,
-      episode: selectedEpisode,
-      total_episodes: anime.episodes || hlsEpisodes.length || 0,
-      translation: selectedDub || 'AniLibria HLS',
-      updated_at: new Date().toISOString(),
-    }
-    saveContinueWatching(payload).catch(() => {})
-  }, [anime, isPlaying, selectedEpisode, selectedDub, hlsEpisodes.length])
+  // Auto-mark episode watched on Shikimori when user finishes >= 85%
+  const handleEpisodeWatched = useCallback(
+    async (episodeOrdinal: number) => {
+      if (!getAutoMarkWatchedEnabled()) return
+      if (!community?.is_authorized) return
+      if (episodeOrdinal <= userEpisode) return
+      const nextStatus =
+        totalEpisodes > 0 && episodeOrdinal >= totalEpisodes
+          ? 'completed'
+          : userStatus === 'planned'
+            ? 'watching'
+            : userStatus
+      try {
+        const ok = await updateUserRate(
+          animeId,
+          nextStatus,
+          episodeOrdinal,
+          userRating,
+          userNote,
+          'Anime'
+        )
+        if (ok) {
+          setUserEpisode(episodeOrdinal)
+          setUserStatus(nextStatus)
+          setSavedSuccess(true)
+          setTimeout(() => setSavedSuccess(false), 3000)
+        }
+      } catch {
+        // ignore background auto-mark errors
+      }
+    },
+    [
+      animeId,
+      community?.is_authorized,
+      totalEpisodes,
+      userEpisode,
+      userNote,
+      userRating,
+      userStatus,
+    ]
+  )
 
   if (loading) {
     return (
@@ -417,7 +315,7 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
           overflow: 'hidden',
         }}
       >
-        {/* Floating Close Button Placeholder */}
+        {/* Floating Close Button */}
         <button
           onClick={onClose}
           className="modal-close-floating"
@@ -637,139 +535,6 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
         : ''
     const parts = [rawJa, rawEn || anime.name].filter(Boolean)
     return parts.length > 0 ? parts.join(' • ') : anime.name
-  })()
-
-  const totalEpisodes =
-    anime.episodes ||
-    anime.episodes_aired ||
-    streamData?.total_episodes ||
-    hlsEpisodes.length ||
-    12
-
-  const hlsByOrdinal = new Map(hlsEpisodes.map((e) => [e.ordinal, e]))
-  const activeHlsEpisode = hlsByOrdinal.get(selectedEpisode) || null
-
-  const episodeOptions: MxSelectOption[] = Array.from(
-    { length: totalEpisodes },
-    (_, i) => i + 1
-  ).map((ep) => {
-    const hlsEp = hlsByOrdinal.get(ep)
-    const hasStream = Boolean(hlsEp || streamData?.episodes?.[String(ep)])
-    return {
-      value: ep,
-      label: `Серия ${ep}`,
-      sublabel:
-        ep === userEpisode
-          ? 'Текущая по списку'
-          : hlsEp?.title || (hasStream ? 'Доступна для просмотра' : undefined),
-      badge:
-        ep <= userEpisode
-          ? '✓ Просмотрено'
-          : hlsEp
-            ? '● HLS'
-            : hasStream
-              ? '● Онлайн'
-              : undefined,
-      badgeColor: ep <= userEpisode ? ('green' as const) : ('accent' as const),
-    }
-  })
-
-  // Merge AniLibria HLS (ShikiPlayer) + all other dubs/mirrors for selectedEpisode
-  const baseEpDubs = getDubsForEpisode(streamData?.episodes, selectedEpisode)
-  const currentEpDubs: Record<
-    string,
-    { player: string; url: string; quality?: string; source?: string }[]
-  > = {}
-  if (activeHlsEpisode) {
-    currentEpDubs['AniLibria'] = [
-      {
-        player: 'AniLibria CDN',
-        url: activeHlsEpisode.sources[0]?.url || '',
-        quality: activeHlsEpisode.sources[0]?.label || '1080p',
-        source: 'anilibria_hls',
-      },
-      ...(baseEpDubs['AniLibria'] || []),
-    ]
-  }
-  for (const [dub, srcs] of Object.entries(baseEpDubs)) {
-    if (dub === 'AniLibria' && activeHlsEpisode) continue
-    currentEpDubs[dub] = srcs
-  }
-
-  const dubList = Object.keys(currentEpDubs)
-  const dubGroups: MxSelectGroup[] =
-    dubList.length > 0
-      ? [
-          {
-            label: 'Озвучка / Субтитры',
-            options: dubList.map((d) => ({
-              value: d,
-              label: d,
-              sublabel: currentEpDubs[d]
-                ? `${currentEpDubs[d].length} ист.`
-                : undefined,
-              badge:
-                d === 'AniLibria' && activeHlsEpisode ? 'HLS' : undefined,
-              badgeColor: 'accent' as const,
-            })),
-          },
-        ]
-      : []
-
-  const currentSources =
-    currentEpDubs[selectedDub] ||
-    (dubList.length > 0 ? currentEpDubs[dubList[0]] : []) ||
-    []
-  const sourceOptions: MxSelectOption[] = currentSources.map((s) => ({
-    value: s.player,
-    label: s.player,
-    sublabel: s.quality || undefined,
-    badge: s.quality || undefined,
-    badgeColor: 'accent' as const,
-  }))
-
-  const handleDubChange = (newDub: string | number) => {
-    const dubStr = String(newDub)
-    setSelectedDub(dubStr)
-    const sources = currentEpDubs[dubStr] || []
-    if (sources.length > 0) {
-      const hasSource = sources.some((s) => s.player === selectedSource)
-      setSelectedSource(hasSource ? selectedSource : sources[0].player)
-    }
-  }
-
-  const handleEpisodeChange = (newEp: string | number) => {
-    setSelectedEpisode(Number(newEp))
-    setIsPlaying(true)
-  }
-
-  const activeStreamSource =
-    currentSources.find((s) => s.player === selectedSource) || currentSources[0]
-  const rawIframeSrc =
-    activeStreamSource?.player === 'AniLibria CDN'
-      ? ''
-      : activeStreamSource?.url || ''
-
-  const iframeSrc = (() => {
-    if (!rawIframeSrc) return ''
-    let url = rawIframeSrc
-    if (url.includes('cdn-iframe')) {
-      url = url
-        .replace(/\/AnilibriaTV\//gi, '/AniLibria/')
-        .replace(/([?&]dubbing=)AnilibriaTV/gi, '$1AniLibria')
-      return url
-    }
-    if (isMultiEpisodeStreamUrl(url)) {
-      if (/[?&]episode=\d+/i.test(url)) {
-        url = url.replace(/([?&]episode=)\d+/i, `$1${selectedEpisode}`)
-      } else {
-        url += (url.includes('?') ? '&' : '?') + `episode=${selectedEpisode}`
-      }
-    }
-    if (/kodik/i.test(url) && !/hide_selectors=/i.test(url)) {
-      url += (url.includes('?') ? '&' : '?') + 'hide_selectors=true'
-    }
-    return url
   })()
 
   // Fullscreen Gallery for Lightbox
@@ -1496,6 +1261,7 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
 
             {/* ── Video Player (ShikiPlayer HLS + all dubs/mirrors) ── */}
             <AnimePlayer
+              animeId={animeId}
               playerOpen={playerOpen}
               setPlayerOpen={setPlayerOpen}
               selectedEpisode={selectedEpisode}
@@ -1516,6 +1282,7 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
               setIsPlaying={setIsPlaying}
               animeTitle={title}
               shikiUrl={shikiUrl}
+              onEpisodeWatched={handleEpisodeWatched}
             />
 
             {/* ── Specifications & Description Subcomponent ── */}

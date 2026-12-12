@@ -1,8 +1,18 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react'
 import Hls from 'hls.js'
-import { HlsEpisode } from '../../api/client'
+import { HlsEpisode, HlsQualitySource } from '../../api/client'
+import { useDownloadManager } from '../../context/DownloadManagerContext'
+import {
+  getAutoNextEnabled,
+  getEpisodeProgress,
+  getPreferredQuality,
+  saveEpisodeProgress,
+  savePreferredQuality,
+  setAutoNextEnabled,
+} from '../../utils/playerPreferences'
 
 interface ShikiPlayerProps {
+  animeId?: number
   title: string
   episode: HlsEpisode | null
   hasPrev: boolean
@@ -11,6 +21,8 @@ interface ShikiPlayerProps {
   onNext: () => void
   autoPlay?: boolean
   onPlayingChange?: (playing: boolean) => void
+  onAllSourcesFailed?: () => void
+  onEpisodeWatched?: (episodeOrdinal: number) => void
 }
 
 function formatTime(sec: number): string {
@@ -26,6 +38,7 @@ function formatTime(sec: number): string {
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2]
 
 export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
+  animeId,
   title,
   episode,
   hasPrev,
@@ -34,12 +47,15 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
   onNext,
   autoPlay = false,
   onPlayingChange,
+  onAllSourcesFailed,
+  onEpisodeWatched,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
   const hlsRef = useRef<Hls | null>(null)
   const hideTimerRef = useRef<number | null>(null)
   const seekFeedbackTimerRef = useRef<number | null>(null)
+  const downloadTimerRef = useRef<number | null>(null)
 
   const [qualityIdx, setQualityIdx] = useState(0)
   const [isPlaying, setIsPlaying] = useState(false)
@@ -52,7 +68,13 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
   const [speed, setSpeed] = useState(1)
   const [controlsVisible, setControlsVisible] = useState(true)
   const [isFullscreen, setIsFullscreen] = useState(false)
-  const [openMenu, setOpenMenu] = useState<'quality' | 'speed' | null>(null)
+  const [openMenu, setOpenMenu] = useState<
+    'quality' | 'speed' | 'download' | null
+  >(null)
+  const [isDownloading, setIsDownloading] = useState(false)
+  const [autoNext, setAutoNext] = useState<boolean>(() => getAutoNextEnabled())
+  const [nextCountdown, setNextCountdown] = useState<number | null>(null)
+  const { startDownload } = useDownloadManager()
   const [hoverTime, setHoverTime] = useState<{ x: number; time: number } | null>(
     null
   )
@@ -66,16 +88,85 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
   const autoPlayRef = useRef<boolean>(autoPlay)
   autoPlayRef.current = autoPlay
   const shouldAutoplayRef = useRef<boolean>(autoPlay)
+  const failedUrlsRef = useRef<Set<string>>(new Set())
+  const onAllSourcesFailedRef = useRef(onAllSourcesFailed)
+  onAllSourcesFailedRef.current = onAllSourcesFailed
+  const onEpisodeWatchedRef = useRef(onEpisodeWatched)
+  onEpisodeWatchedRef.current = onEpisodeWatched
+  const onNextRef = useRef(onNext)
+  onNextRef.current = onNext
+  const watchedNotifiedRef = useRef(false)
+  const lastSavedSecRef = useRef(0)
 
   useEffect(() => {
-    setQualityIdx(0)
+    const prefQ = getPreferredQuality()
+    const epSources = episode?.sources || []
+    const matchedIdx = prefQ
+      ? epSources.findIndex((s) => s.label === prefQ)
+      : -1
+    setQualityIdx(matchedIdx >= 0 ? matchedIdx : 0)
     setCurrentTime(0)
     setDuration(0)
     setBufferedEnd(0)
     setStreamError(null)
     setOpenMenu(null)
+    setIsDownloading(false)
+    setNextCountdown(null)
+    watchedNotifiedRef.current = false
+    lastSavedSecRef.current = 0
+    failedUrlsRef.current.clear()
+    if (animeId && episode?.ordinal) {
+      const savedSec = getEpisodeProgress(animeId, episode.ordinal)
+      if (savedSec > 0) {
+        resumeTimeRef.current = savedSec
+      }
+    }
+    if (downloadTimerRef.current) {
+      window.clearTimeout(downloadTimerRef.current)
+      downloadTimerRef.current = null
+    }
     shouldAutoplayRef.current = autoPlayRef.current
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [episode?.id])
+
+  // Save current playback position on unmount / episode change
+  useEffect(() => {
+    const currentAnimeId = animeId
+    const currentEpOrdinal = episode?.ordinal
+    return () => {
+      const v = videoRef.current
+      if (currentAnimeId && currentEpOrdinal && v && v.currentTime > 5) {
+        saveEpisodeProgress(
+          currentAnimeId,
+          currentEpOrdinal,
+          v.currentTime,
+          v.duration
+        )
+      }
+    }
+  }, [animeId, episode?.ordinal])
+
+  // Auto-Next 5s countdown tick
+  useEffect(() => {
+    if (nextCountdown === null) return
+    if (nextCountdown <= 0) {
+      setNextCountdown(null)
+      onNextRef.current()
+      return
+    }
+    const t = window.setTimeout(() => {
+      setNextCountdown((c) => (c !== null ? c - 1 : null))
+    }, 1000)
+    return () => window.clearTimeout(t)
+  }, [nextCountdown])
+
+  useEffect(() => {
+    return () => {
+      if (downloadTimerRef.current) {
+        window.clearTimeout(downloadTimerRef.current)
+      }
+    }
+  }, [])
 
   useEffect(() => {
     const video = videoRef.current
@@ -112,6 +203,22 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
       if (autoplay) {
         video.play().catch(() => {})
       }
+    }
+
+    const handleFatalStreamFailure = (errText: string) => {
+      failedUrlsRef.current.add(url)
+      const nextIdx = sources.findIndex(
+        (s) => s?.url && !failedUrlsRef.current.has(s.url)
+      )
+      if (nextIdx !== -1) {
+        resumeTimeRef.current = video.currentTime || resumeAt
+        shouldAutoplayRef.current = !video.paused || autoplay
+        setQualityIdx(nextIdx)
+        return
+      }
+      setStreamError(errText)
+      setIsBuffering(false)
+      onAllSourcesFailedRef.current?.()
     }
 
     if (isHls && Hls.isSupported()) {
@@ -174,10 +281,11 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
         } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
           hls.recoverMediaError()
         } else {
-          setStreamError(`Не удалось загрузить видеопоток (${data.details})`)
-          setIsBuffering(false)
           hls.destroy()
           hlsRef.current = null
+          handleFatalStreamFailure(
+            `Не удалось загрузить видеопоток (${data.details})`
+          )
         }
       })
     } else {
@@ -187,8 +295,7 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
         applyResume()
       }
       const onErr = () => {
-        setStreamError('Не удалось загрузить видеопоток')
-        setIsBuffering(false)
+        handleFatalStreamFailure('Не удалось загрузить видеопоток')
       }
       video.addEventListener('loadedmetadata', onLoaded, { once: true })
       video.addEventListener('error', onErr, { once: true })
@@ -320,6 +427,24 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [togglePlay, seekBy, toggleFullscreen])
 
+  const triggerDownload = useCallback(
+    (source: HlsQualitySource) => {
+      if (!episode || !source?.url || isDownloading) return
+      void startDownload(source, title, episode)
+
+      setOpenMenu(null)
+      setIsDownloading(true)
+      if (downloadTimerRef.current) {
+        window.clearTimeout(downloadTimerRef.current)
+      }
+      downloadTimerRef.current = window.setTimeout(() => {
+        setIsDownloading(false)
+        downloadTimerRef.current = null
+      }, 2000)
+    },
+    [episode, title, isDownloading, startDownload]
+  )
+
   const handleQualitySwitch = (idx: number) => {
     if (idx === qualityIdx) {
       setOpenMenu(null)
@@ -329,6 +454,10 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
     if (v) {
       resumeTimeRef.current = v.currentTime
       shouldAutoplayRef.current = !v.paused
+    }
+    const chosen = sources[idx]
+    if (chosen?.label) {
+      savePreferredQuality(chosen.label)
     }
     setQualityIdx(idx)
     setOpenMenu(null)
@@ -393,6 +522,24 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
           setIsPlaying(false)
           onPlayingChange?.(false)
           setControlsVisible(true)
+          const v = videoRef.current
+          if (animeId && episode?.ordinal && v && v.currentTime > 5) {
+            saveEpisodeProgress(animeId, episode.ordinal, v.currentTime, v.duration)
+            lastSavedSecRef.current = v.currentTime
+          }
+        }}
+        onEnded={() => {
+          if (animeId && episode?.ordinal) {
+            const v = videoRef.current
+            saveEpisodeProgress(animeId, episode.ordinal, 0, v?.duration || 0)
+            if (!watchedNotifiedRef.current) {
+              watchedNotifiedRef.current = true
+              onEpisodeWatchedRef.current?.(episode.ordinal)
+            }
+          }
+          if (hasNext && autoNext) {
+            setNextCountdown(5)
+          }
         }}
         onWaiting={() => setIsBuffering(true)}
         onPlaying={() => setIsBuffering(false)}
@@ -402,6 +549,25 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
           setCurrentTime(v.currentTime)
           if (Number.isFinite(v.duration) && v.duration > 0) {
             setDuration((prev) => (prev === v.duration ? prev : v.duration))
+            // Auto-mark episode watched on Shikimori at >= 85%
+            if (
+              !watchedNotifiedRef.current &&
+              episode?.ordinal &&
+              v.duration > 60 &&
+              v.currentTime / v.duration >= 0.85
+            ) {
+              watchedNotifiedRef.current = true
+              onEpisodeWatchedRef.current?.(episode.ordinal)
+            }
+            // Persist exact playback second every ~5s
+            if (
+              animeId &&
+              episode?.ordinal &&
+              Math.abs(v.currentTime - lastSavedSecRef.current) >= 5
+            ) {
+              lastSavedSecRef.current = v.currentTime
+              saveEpisodeProgress(animeId, episode.ordinal, v.currentTime, v.duration)
+            }
           }
           if (v.buffered.length > 0) {
             setBufferedEnd(v.buffered.end(v.buffered.length - 1))
@@ -456,6 +622,36 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
       {streamError && (
         <div className="sp-error-overlay">
           <div>{streamError}</div>
+        </div>
+      )}
+
+      {nextCountdown !== null && hasNext && (
+        <div
+          className="sp-autonext-card"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <span className="sp-autonext-label">
+            Следующая серия через {nextCountdown}…
+          </span>
+          <div className="sp-autonext-actions">
+            <button
+              type="button"
+              className="sp-autonext-go"
+              onClick={() => {
+                setNextCountdown(null)
+                onNext()
+              }}
+            >
+              Смотреть
+            </button>
+            <button
+              type="button"
+              className="sp-autonext-cancel"
+              onClick={() => setNextCountdown(null)}
+            >
+              Отмена
+            </button>
+          </div>
         </div>
       )}
 
@@ -632,6 +828,28 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
           </div>
 
           <div className="sp-controls-right">
+            {hasNext && (
+              <button
+                type="button"
+                className={`sp-pill-btn ${autoNext ? 'sp-pill-active' : ''}`}
+                onClick={() => {
+                  const next = !autoNext
+                  setAutoNext(next)
+                  setAutoNextEnabled(next)
+                  if (!next) setNextCountdown(null)
+                }}
+                title={
+                  autoNext
+                    ? 'Автопереход на следующую серию: Вкл'
+                    : 'Автопереход на следующую серию: Выкл'
+                }
+                aria-label="Автопереход на следующую серию"
+                aria-pressed={autoNext}
+              >
+                Auto
+              </button>
+            )}
+
             <div className="sp-menu-anchor">
               <button
                 type="button"
@@ -688,6 +906,56 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
                 )}
               </div>
             )}
+
+            <div className="sp-menu-anchor">
+              <button
+                type="button"
+                className="sp-icon-btn"
+                disabled={!episode || sources.length === 0 || isDownloading}
+                aria-busy={isDownloading || undefined}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  if (!episode || sources.length === 0 || isDownloading) return
+                  if (sources.length > 1) {
+                    setOpenMenu((m) => (m === 'download' ? null : 'download'))
+                  } else {
+                    triggerDownload(sources[0])
+                  }
+                }}
+                title="Скачать серию"
+                aria-label="Скачать серию"
+              >
+                {isDownloading ? (
+                  <span className="sp-btn-spinner" aria-hidden="true" />
+                ) : (
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="18"
+                    height="18"
+                    fill="currentColor"
+                  >
+                    <path d="M5 20h14v-2H5v2zm14-9h-4V3H9v8H5l7 7 7-7z" />
+                  </svg>
+                )}
+              </button>
+              {openMenu === 'download' && sources.length > 1 && (
+                <div className="sp-popover">
+                  {sources.map((src, i) => (
+                    <button
+                      key={src.label}
+                      type="button"
+                      className={`sp-popover-item ${i === qualityIdx ? 'active' : ''}`}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        triggerDownload(src)
+                      }}
+                    >
+                      {src.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
 
             <button
               type="button"

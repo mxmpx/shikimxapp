@@ -23,6 +23,13 @@ from services.stream_resolver import (
     rewrite_m3u8_playlist,
     trigger_next_prefetch,
 )
+from services.video_download import (
+    build_video_download_response,
+    cancel_download_job,
+    get_download_job_status,
+    serve_download_job_file,
+    start_download_job,
+)
 
 logger = logging.getLogger("shikimxapp.anime")
 
@@ -63,7 +70,7 @@ def _build_anime_from_graphql(a, anime_id):
         characters.append({
             "id": c.get("id"),
             "name": c.get("russian") or c.get("name"),
-            "japanese": "",
+            "japanese": c.get("japanese") or (c.get("name") if (c.get("russian") and c.get("name") != c.get("russian")) else ""),
             "image": fix_image_url(c_poster),
             "role": ", ".join(roles) if isinstance(roles, list) else str(roles),
             "url": shiki_url(c.get('url'))
@@ -104,6 +111,10 @@ def _build_anime_from_graphql(a, anime_id):
     aired_on = (a.get("airedOn") or {}).get("date") or str((a.get("airedOn") or {}).get("year") or "")
     released_on = (a.get("releasedOn") or {}).get("date") or str((a.get("releasedOn") or {}).get("year") or "")
 
+    scores_stats = a.get("scoresStats") or []
+    scored_by = sum(int(s.get("count") or 0) for s in scores_stats if isinstance(s, dict)) or None
+    licensors = [str(l) for l in (a.get("licensors") or []) if l]
+
     return {
         "id": a.get("id"),
         "name": a.get("name"),
@@ -111,7 +122,7 @@ def _build_anime_from_graphql(a, anime_id):
         "image": fix_image_url(poster, high_res=True),
         "kind": kind_map.get(a.get("kind"), (a.get("kind") or "").upper()),
         "score": a.get("score"),
-        "scored_by": None,
+        "scored_by": scored_by,
         "status": status_map.get(a.get("status"), a.get("status")),
         "episodes": a.get("episodes"),
         "episodes_aired": a.get("episodesAired") or a.get("episodes_aired"),
@@ -130,13 +141,13 @@ def _build_anime_from_graphql(a, anime_id):
         "japanese": a.get("japanese") or [],
         "english": a.get("english") or [],
         "statuses_stats": a.get("statusesStats") or [],
-        "scores_stats": a.get("scoresStats") or [],
+        "scores_stats": scores_stats,
         "related": related[:12],
         "characters": characters[:30],
         "screenshots": screenshots,
         "external_scores": [],
         "video": videos,
-        "licensed_by": []
+        "licensed_by": licensors
     }
 
 def _build_anime_result(data, anime_id, characters_data=None):
@@ -334,6 +345,7 @@ def get_anime_details(anime_id):
         english
         scoresStats { score count }
         statusesStats { status count }
+        licensors
         franchise
         url
         screenshots { id originalUrl x332Url }
@@ -344,6 +356,7 @@ def get_anime_details(anime_id):
             id
             name
             russian
+            japanese
             poster { mainUrl originalUrl }
             url
           }
@@ -777,6 +790,40 @@ def proxy_video_stream():
     )
 
 
+@anime_bp.route("/api/video/download", methods=["GET"])
+def download_video_stream():
+    """Download an episode video (MP4/WebM or HLS) as a single file attachment."""
+    raw_url = (request.args.get("url") or "").strip()
+    raw_ref = (request.args.get("ref") or "").strip()
+    raw_filename = (request.args.get("filename") or "").strip()
+    return build_video_download_response(raw_url, raw_ref, raw_filename)
+
+
+@anime_bp.route("/api/video/download/start", methods=["POST"])
+def download_video_start():
+    """Start a tracked background episode download job with real-time progress."""
+    payload = request.get_json(silent=True) or {}
+    raw_url = str(payload.get("url") or "").strip()
+    raw_ref = str(payload.get("ref") or "").strip()
+    raw_filename = str(payload.get("filename") or "").strip()
+    return start_download_job(raw_url, raw_ref, raw_filename)
+
+
+@anime_bp.route("/api/video/download/status/<job_id>", methods=["GET"])
+def download_video_status(job_id):
+    return get_download_job_status(job_id)
+
+
+@anime_bp.route("/api/video/download/file/<job_id>", methods=["GET"])
+def download_video_file(job_id):
+    return serve_download_job_file(job_id)
+
+
+@anime_bp.route("/api/video/download/cancel/<job_id>", methods=["POST", "DELETE"])
+def download_video_cancel(job_id):
+    return cancel_download_job(job_id)
+
+
 @anime_bp.route("/api/anime/<int:anime_id>/hls", methods=["GET"])
 @api_route
 def get_anime_hls_streams(anime_id):
@@ -813,9 +860,3 @@ def get_anime_external_scores(anime_id):
         **scores,
         "external_links": links,
     })
-
-
-@anime_bp.route("/api/anime/trace", methods=["POST"])
-@api_route
-def trace_anime_by_image():
-    raise AppError("Поиск по картинке отключен", 404)

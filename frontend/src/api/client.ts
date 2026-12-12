@@ -184,6 +184,91 @@ export interface HlsEpisode {
   sources: HlsQualitySource[]
 }
 
+export function buildEpisodeDownloadUrl(
+  source: HlsQualitySource,
+  animeTitle: string,
+  episode: HlsEpisode
+): string {
+  const safeTitle = (animeTitle || 'Аниме').trim()
+  const epNum = episode.ordinal ?? 1
+  const quality = (source.label || 'HD').trim()
+  const filename = `${safeTitle} - Серия ${epNum} [${quality}]`
+  const params = new URLSearchParams({
+    url: source.url,
+    filename,
+  })
+  return `/api/video/download?${params.toString()}`
+}
+
+export type DownloadJobStage =
+  | 'preparing'
+  | 'downloading'
+  | 'remuxing'
+  | 'ready'
+  | 'error'
+  | 'cancelled'
+
+export interface DownloadJobStatus {
+  id: string
+  filename: string
+  stage: DownloadJobStage
+  progress: number
+  done_segments: number
+  total_segments: number
+  bytes_downloaded: number
+  total_bytes: number
+  file_size: number
+  error: string | null
+  ready: boolean
+}
+
+export async function startEpisodeDownloadJob(
+  source: HlsQualitySource,
+  animeTitle: string,
+  episode: HlsEpisode
+): Promise<DownloadJobStatus> {
+  const safeTitle = (animeTitle || 'Аниме').trim()
+  const epNum = episode.ordinal ?? 1
+  const quality = (source.label || 'HD').trim()
+  const filename = `${safeTitle} - Серия ${epNum} [${quality}]`
+
+  return fetchJsonOrThrow<DownloadJobStatus>(
+    '/api/video/download/start',
+    'Не удалось запустить скачивание',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+      },
+      body: JSON.stringify({
+        url: source.url,
+        filename,
+      }),
+    }
+  )
+}
+
+export async function fetchDownloadJobStatus(
+  jobId: string
+): Promise<DownloadJobStatus> {
+  return fetchJsonOrThrow<DownloadJobStatus>(
+    `/api/video/download/status/${encodeURIComponent(jobId)}`,
+    'Ошибка статуса загрузки'
+  )
+}
+
+export async function cancelDownloadJob(jobId: string): Promise<void> {
+  await fetch(`/api/video/download/cancel/${encodeURIComponent(jobId)}`, {
+    method: 'POST',
+    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+  }).catch(() => {})
+}
+
+export function getDownloadJobFileUrl(jobId: string): string {
+  return `/api/video/download/file/${encodeURIComponent(jobId)}`
+}
+
 export interface HlsStreamsData {
   found: boolean
   release_id?: number
