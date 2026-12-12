@@ -373,13 +373,20 @@ def cache_img():
         logger.warning("Disallowed image cache host attempted: %s", img_url)
         return jsonify({"error": "Forbidden host"}), 403
 
+    _SAFE_EXTS = {
+        "jpg": "jpg",
+        "jpeg": "jpeg",
+        "png": "png",
+        "gif": "gif",
+        "webp": "webp",
+        "avif": "avif",
+    }
     clean_url = img_url.split("?")[0]
-    ext = clean_url.split(".")[-1].lower()
-    if ext not in ["jpg", "jpeg", "png", "gif", "webp", "avif"]:
-        ext = "jpg"
+    raw_ext = clean_url.split(".")[-1].lower()
+    ext = _SAFE_EXTS.get(raw_ext, "jpg")
 
-    cache_dir = os.getenv("IMG_CACHE_DIR") or os.path.join(
-        current_app.root_path, "static", "img_cache"
+    cache_dir = os.path.realpath(
+        os.getenv("IMG_CACHE_DIR") or os.path.join(current_app.root_path, "static", "img_cache")
     )
     os.makedirs(cache_dir, exist_ok=True)
 
@@ -388,8 +395,10 @@ def cache_img():
     if time.time() - _img_cache_last_cleanup > IMG_CACHE_CLEANUP_INTERVAL:
         background_executor.submit(cleanup_img_cache, cache_dir)
 
-    filename = hashlib.md5(img_url.encode("utf-8")).hexdigest() + f".{ext}"
-    filepath = os.path.join(cache_dir, filename)
+    filename = f"{hashlib.md5(img_url.encode('utf-8')).hexdigest()}.{ext}"
+    filepath = os.path.realpath(os.path.join(cache_dir, filename))
+    if os.path.commonpath([cache_dir, filepath]) != cache_dir:
+        return jsonify({"error": "Invalid cache path"}), 400
 
     if os.path.exists(filepath):
         logger.debug("Image cache hit: %s", filename)
@@ -405,12 +414,20 @@ def cache_img():
             current_url = img_url
             r = None
             for _hop in range(max_redirects + 1):
+                if not is_allowed_image_url(current_url):
+                    return jsonify({"error": "Forbidden host"}), 403
+                parsed_cur = urlparse(current_url)
+                cur_host = (parsed_cur.hostname or "").lower()
+                cur_port = f":{parsed_cur.port}" if parsed_cur.port else ""
+                cur_query = f"?{parsed_cur.query}" if parsed_cur.query else ""
+                safe_fetch_url = f"{parsed_cur.scheme}://{cur_host}{cur_port}{parsed_cur.path or '/'}{cur_query}"
+
                 req_headers = {"User-Agent": APP_NAME}
-                if "shikimori" in current_url:
+                if cur_host == "shikimori.one" or cur_host.endswith(".shikimori.one") or cur_host == "shikimori.io" or cur_host.endswith(".shikimori.io"):
                     req_headers["Referer"] = "https://shikimori.io/"
 
                 r = sess.get(
-                    current_url,
+                    safe_fetch_url,
                     headers=req_headers,
                     timeout=5.0,
                     stream=True,
@@ -475,7 +492,10 @@ def cache_img():
                     return jsonify({"error": "Invalid image format"}), 400
 
                 # Atomic write: concurrent requests must never observe a partial file.
-                tmp_path = f"{filepath}.{uuid.uuid4().hex}.tmp"
+                tmp_name = f"{filename}.{uuid.uuid4().hex}.tmp"
+                tmp_path = os.path.realpath(os.path.join(cache_dir, tmp_name))
+                if os.path.commonpath([cache_dir, tmp_path]) != cache_dir:
+                    return jsonify({"error": "Invalid cache path"}), 400
                 try:
                     with open(tmp_path, "wb") as f:
                         f.write(content)

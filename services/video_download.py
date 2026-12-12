@@ -27,7 +27,22 @@ STREAM_CHUNK_SIZE = 262144
 
 _INVALID_FILENAME_CHARS_RE = re.compile(r'[\\/:*?"<>|\x00-\x1f]+')
 _VIDEO_EXT_RE = re.compile(r"\.(mp4|ts|webm|m3u8|mkv)$", re.IGNORECASE)
-_ATTR_RE = re.compile(r'([A-Z0-9-]+)=("([^"]*)"|[^,]*)')
+_SAFE_HEADER_KEY_RE = re.compile(r"^[A-Za-z0-9-]+$")
+
+
+def _validated_public_url(raw_url: str) -> str:
+    """Validate URL via is_safe_public_url and rebuild from parsed components."""
+    if not raw_url or not is_safe_public_url(raw_url):
+        raise ValueError("Disallowed or invalid upstream URL")
+    parsed = urlparse(raw_url)
+    scheme = "https" if parsed.scheme.lower() == "https" else "http"
+    host = parsed.hostname or ""
+    if not host or any(c in raw_url for c in ("\r", "\n", "\x00")):
+        raise ValueError("Invalid URL characters")
+    port = f":{parsed.port}" if parsed.port else ""
+    path = parsed.path or "/"
+    query = f"?{parsed.query}" if parsed.query else ""
+    return f"{scheme}://{host}{port}{path}{query}"
 
 
 @dataclass(frozen=True)
@@ -96,11 +111,38 @@ def _build_request_headers(referer: str = "") -> dict[str, str]:
 
 
 def _parse_attr_list(raw: str) -> dict[str, str]:
+    """Linear-time parser for HLS KEY=VALUE attribute lists (ReDoS-safe)."""
     attrs: dict[str, str] = {}
-    for match in _ATTR_RE.finditer(raw):
-        key = match.group(1).upper()
-        val = match.group(3) if match.group(3) is not None else match.group(2).strip()
-        attrs[key] = val
+    text = (raw or "")[:4096]
+    n = len(text)
+    i = 0
+    while i < n:
+        while i < n and text[i] in " ,\t":
+            i += 1
+        key_start = i
+        while i < n and text[i] not in "=,\t ":
+            i += 1
+        key = text[key_start:i].strip().upper()
+        if i >= n or text[i] != "=":
+            while i < n and text[i] != ",":
+                i += 1
+            continue
+        i += 1  # skip '='
+        if i < n and text[i] == '"':
+            i += 1
+            val_start = i
+            while i < n and text[i] != '"':
+                i += 1
+            val = text[val_start:i]
+            if i < n and text[i] == '"':
+                i += 1
+        else:
+            val_start = i
+            while i < n and text[i] != ",":
+                i += 1
+            val = text[val_start:i].strip()
+        if key:
+            attrs[key] = val
     return attrs
 
 
@@ -233,12 +275,13 @@ def _decrypt_aes128(data: bytes, key: bytes, iv: bytes) -> bytes:
 
 
 def _fetch_bytes_with_retries(url: str, headers: dict[str, str]) -> bytes:
+    safe_url = _validated_public_url(url)
     last_exc: Exception | None = None
     session = get_proxy_session()
     for attempt in range(SEGMENT_RETRIES):
         resp = None
         try:
-            resp = session.get(url, headers=headers, stream=True, timeout=SEGMENT_TIMEOUT)
+            resp = session.get(safe_url, headers=headers, stream=True, timeout=SEGMENT_TIMEOUT)
             if resp.status_code != 200:
                 last_exc = RuntimeError(f"HTTP {resp.status_code}")
                 continue
@@ -479,17 +522,31 @@ def _remux_encrypted_hls_via_ffmpeg(
     raw_filename: str,
 ) -> Response:
     """Fallback for AES-128 HLS when Python crypto library is unavailable but ffmpeg is installed."""
+    safe_playlist_url = _validated_public_url(playlist_url)
+    if safe_playlist_url.startswith("-"):
+        raise ValueError("Invalid playlist URL")
+    resolved_ffmpeg = shutil.which(ffmpeg_bin) or (ffmpeg_bin if os.path.isfile(ffmpeg_bin) else None)
+    if not resolved_ffmpeg:
+        raise RuntimeError("ffmpeg binary not found")
+
     tmpdir = tempfile.mkdtemp(prefix="shiki_dl_")
     try:
         out_path = os.path.join(tmpdir, "out.mp4")
-        header_lines = "".join(f"{k}: {v}\r\n" for k, v in headers.items())
+        safe_header_lines: list[str] = []
+        for k, v in headers.items():
+            if not _SAFE_HEADER_KEY_RE.match(k):
+                continue
+            clean_v = str(v).replace("\r", "").replace("\n", "").replace("\x00", "")
+            safe_header_lines.append(f"{k}: {clean_v}\r\n")
         cmd = [
-            ffmpeg_bin,
+            resolved_ffmpeg,
             "-y",
+            "-protocol_whitelist",
+            "file,http,https,tcp,tls,crypto",
             "-headers",
-            header_lines,
+            "".join(safe_header_lines),
             "-i",
-            playlist_url,
+            safe_playlist_url,
             "-c",
             "copy",
             "-bsf:a",
@@ -498,7 +555,7 @@ def _remux_encrypted_hls_via_ffmpeg(
             "+faststart",
             out_path,
         ]
-        proc = subprocess.run(cmd, capture_output=True, timeout=600)
+        proc = subprocess.run(cmd, capture_output=True, timeout=600, shell=False)
         if proc.returncode != 0 or not os.path.exists(out_path):
             raise RuntimeError(f"ffmpeg encrypted HLS download failed (rc={proc.returncode})")
 
@@ -620,8 +677,13 @@ def build_video_download_response(
     session = get_proxy_session()
 
     try:
+        safe_target_url = _validated_public_url(target_url)
+    except ValueError:
+        return jsonify({"error": "Запрещённый или некорректный URL источника"}), 403
+
+    try:
         upstream = session.get(
-            target_url, headers=headers, stream=True, timeout=SEGMENT_TIMEOUT
+            safe_target_url, headers=headers, stream=True, timeout=SEGMENT_TIMEOUT
         )
     except requests.RequestException as exc:
         logger.warning("Video download upstream error for %s: %s", target_url[:80], exc)
@@ -662,10 +724,14 @@ def build_video_download_response(
             return jsonify({"error": "В master-плейлисте не найдены варианты потока"}), 502
         if not is_safe_public_url(variant_url):
             return jsonify({"error": "Запрещённый URL варианта в плейлисте"}), 403
+        try:
+            safe_variant_url = _validated_public_url(variant_url)
+        except ValueError:
+            return jsonify({"error": "Запрещённый URL варианта в плейлисте"}), 403
         variant_resp = None
         try:
             variant_resp = session.get(
-                variant_url, headers=headers, timeout=SEGMENT_TIMEOUT
+                safe_variant_url, headers=headers, timeout=SEGMENT_TIMEOUT
             )
             if variant_resp.status_code != 200:
                 return (

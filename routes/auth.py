@@ -140,8 +140,8 @@ def login():
     if REDIRECT_URI and not current_app.config.get("TESTING"):
         redirect_parsed = urlparse(REDIRECT_URI)
         if redirect_parsed.netloc and request.host != redirect_parsed.netloc:
-            target_url = f"{redirect_parsed.scheme}://{redirect_parsed.netloc}{request.full_path}"
-            logger.info("Redirecting /login from %s to %s for OAuth domain alignment", request.host, redirect_parsed.netloc)
+            target_url = f"{redirect_parsed.scheme}://{redirect_parsed.netloc}/login"
+            logger.info("Redirecting /login to canonical OAuth domain %s", redirect_parsed.netloc)
             return redirect(target_url)
 
     state = secrets.token_urlsafe(32)
@@ -182,7 +182,12 @@ def callback():
     if not state or not (is_valid_server_state or (saved_state and state == saved_state)):
         if code and _is_code_processed(code):
             return redirect("/")
-        logger.warning("OAuth CSRF state mismatch: received=%s, expected=%s, server_valid=%s", state, saved_state, is_valid_server_state)
+        logger.warning(
+            "OAuth CSRF state mismatch: has_received=%s, has_session_state=%s, server_valid=%s",
+            bool(state),
+            bool(saved_state),
+            is_valid_server_state,
+        )
         raise AppError("Ошибка безопасности: неверный CSRF токен (state)", 400)
 
     token_data = {

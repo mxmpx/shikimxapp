@@ -2,6 +2,7 @@ import time
 import json
 import threading
 import logging
+from urllib.parse import urlparse
 import requests
 from flask import Blueprint, jsonify, session, request, Response, stream_with_context
 from utils import (
@@ -743,8 +744,16 @@ def proxy_video_stream():
     if range_header:
         headers["Range"] = range_header
 
+    if not is_safe_public_url(target_url):
+        return Response("Forbidden URL", status=403)
+    parsed_target = urlparse(target_url)
+    target_host = parsed_target.hostname or ""
+    target_port = f":{parsed_target.port}" if parsed_target.port else ""
+    target_query = f"?{parsed_target.query}" if parsed_target.query else ""
+    safe_target_url = f"{parsed_target.scheme}://{target_host}{target_port}{parsed_target.path or '/'}{target_query}"
+
     try:
-        upstream = get_proxy_session().get(target_url, headers=headers, stream=True, timeout=15)
+        upstream = get_proxy_session().get(safe_target_url, headers=headers, stream=True, timeout=15)
     except requests.RequestException as exc:
         logger.debug("Video proxy upstream error for %s: %s", target_url[:80], exc)
         return Response("Upstream error", status=502)

@@ -574,11 +574,19 @@ export function AnimeModal({ animeId, onClose, footer }: AnimeModalProps) {
   const malUrl = malDirect || `https://myanimelist.net/anime/${anime.id}`
   const crDirect = extLinks.find((l) => l.kind === 'crunchyroll')?.url
   const officialSite = extLinks.find((l) => l.kind === 'official_site')?.url
+  const hasHostname = (url: string, targetHost: string): boolean => {
+    try {
+      const host = new URL(url).hostname.toLowerCase()
+      return host === targetHost || host.endsWith(`.${targetHost}`)
+    } catch {
+      return false
+    }
+  }
   const ruWiki = extLinks.find(
-    (l) => l.kind === 'wikipedia' && l.url.includes('ru.wikipedia.org')
+    (l) => l.kind === 'wikipedia' && hasHostname(l.url, 'ru.wikipedia.org')
   )?.url
   const enWiki = extLinks.find(
-    (l) => l.kind === 'wikipedia' && l.url.includes('en.wikipedia.org')
+    (l) => l.kind === 'wikipedia' && hasHostname(l.url, 'en.wikipedia.org')
   )?.url
   const wikiUrl =
     ruWiki || enWiki || extLinks.find((l) => l.kind === 'wikipedia')?.url

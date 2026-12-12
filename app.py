@@ -313,5 +313,5 @@ def _log_startup_diagnostics():
 _log_startup_diagnostics()
 
 if __name__ == "__main__":
-    logger.info("Starting Shiki MX App dev server on http://127.0.0.1:5000")
-    app.run(port=5000, debug=True)
+    logger.info("Starting Shiki MX App server on http://127.0.0.1:5000")
+    app.run(port=5000, debug=False)

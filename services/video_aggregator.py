@@ -5,6 +5,7 @@ import json
 import difflib
 import logging
 import threading
+from urllib.parse import urlparse
 import requests
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from importlib import import_module
@@ -802,9 +803,11 @@ class VideoAggregator:
                                         merged_episodes[ep_num][clean_trans].append(p)
                                     else:
                                         # Prefer kodik.info / kodik.cc / aniqit over kodikplayer.com
-                                        old_u = merged_episodes[ep_num][clean_trans][existing_idx]["url"].lower()
-                                        new_u = p["url"].lower()
-                                        if "kodikplayer.com" in old_u and "kodikplayer.com" not in new_u:
+                                        old_host = (urlparse(merged_episodes[ep_num][clean_trans][existing_idx]["url"]).hostname or "").lower()
+                                        new_host = (urlparse(p["url"]).hostname or "").lower()
+                                        old_is_kp = old_host == "kodikplayer.com" or old_host.endswith(".kodikplayer.com")
+                                        new_is_kp = new_host == "kodikplayer.com" or new_host.endswith(".kodikplayer.com")
+                                        if old_is_kp and not new_is_kp:
                                             merged_episodes[ep_num][clean_trans][existing_idx] = p
 
                         if first_success_time is None and merged_episodes:

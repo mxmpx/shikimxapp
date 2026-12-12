@@ -25,10 +25,16 @@ const MANGA_STATUSES = [
 
 function stripHtml(html?: string): string {
   if (!html) return ''
-  return html
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/p>/gi, '\n\n')
-    .replace(/<[^>]+>/g, '')
+  let text = html
+  if (typeof DOMParser !== 'undefined') {
+    const doc = new DOMParser().parseFromString(html, 'text/html')
+    doc.querySelectorAll('br').forEach((br) => br.replaceWith('\n'))
+    doc.querySelectorAll('p').forEach((p) => p.append('\n\n'))
+    text = doc.body.textContent || ''
+  } else {
+    text = text.replace(/[<>]/g, '')
+  }
+  return text
     .replace(/\[\/?\w+[^\]]*\]/g, '')
     .replace(/\n{3,}/g, '\n\n')
     .trim()

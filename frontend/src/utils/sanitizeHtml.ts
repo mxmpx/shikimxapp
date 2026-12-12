@@ -39,7 +39,12 @@ function isSafeHref(href: string): boolean {
 export function sanitizeHtml(dirtyHtml: string): string {
   if (!dirtyHtml || typeof dirtyHtml !== 'string') return ''
   if (typeof DOMParser === 'undefined') {
-    return dirtyHtml.replace(/<[^>]+>/g, '')
+    return dirtyHtml
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;')
   }
 
   const doc = new DOMParser().parseFromString(dirtyHtml, 'text/html')

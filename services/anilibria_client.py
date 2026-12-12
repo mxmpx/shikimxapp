@@ -29,7 +29,7 @@ def _norm(text: str | None) -> str:
         return ""
     s = text.lower().strip()
     s = s.replace("ё", "е")
-    s = re.sub(r"[^\w\sа-яa-z0-9]", " ", s)
+    s = re.sub(r"[^\w\s]|_", " ", s)
     s = re.sub(r"\s+", " ", s).strip()
     return s
 
