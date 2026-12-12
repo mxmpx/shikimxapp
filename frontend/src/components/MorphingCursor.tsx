@@ -29,9 +29,9 @@ export function MorphingCursor() {
       cursor.style.width = '14px'
       cursor.style.height = '14px'
       cursor.style.borderRadius = '50%'
-      cursor.style.background = 'rgba(var(--accent-rgb), 0.25)'
+      cursor.style.background = 'rgba(var(--accent-rgb), 0.2)'
       cursor.style.border = '1.5px solid var(--accent)'
-      cursor.style.boxShadow = '0 0 12px rgba(var(--accent-rgb), 0.6)'
+      cursor.style.boxShadow = 'none'
       cursor.style.backdropFilter = 'none'
       cursor.style.setProperty('-webkit-backdrop-filter', 'none')
       dot.style.opacity = '1'
@@ -65,9 +65,9 @@ export function MorphingCursor() {
       cursor.style.width = `${w}px`
       cursor.style.height = `${h}px`
       cursor.style.borderRadius = radius
-      cursor.style.background = 'rgba(var(--accent-rgb), 0.12)'
-      cursor.style.border = '1.5px solid rgba(var(--accent-rgb), 0.85)'
-      cursor.style.boxShadow = '0 0 18px rgba(var(--accent-rgb), 0.45)'
+      cursor.style.background = 'rgba(var(--accent-rgb), 0.1)'
+      cursor.style.border = '1.5px solid rgba(var(--accent-rgb), 0.65)'
+      cursor.style.boxShadow = 'none'
       cursor.style.backdropFilter = 'none'
       cursor.style.setProperty('-webkit-backdrop-filter', 'none')
       dot.style.opacity = '0'

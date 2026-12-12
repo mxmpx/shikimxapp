@@ -42,7 +42,7 @@ export function ContinueWatchingBanner({
           <h2
             style={{
               fontSize: 18,
-              fontWeight: 800,
+              fontWeight: 600,
               color: 'var(--text-primary)',
               margin: 0,
             }}
@@ -75,7 +75,7 @@ export function ContinueWatchingBanner({
               cursor: 'pointer',
               position: 'relative',
               overflow: 'hidden',
-              transition: 'all 0.2s ease',
+              transition: 'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease',
             }}
             onMouseEnter={(e) => {
               e.currentTarget.style.borderColor = 'rgba(var(--accent-rgb), 0.5)'

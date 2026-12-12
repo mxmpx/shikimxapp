@@ -14,7 +14,7 @@ from errors import api_route
 logger = logging.getLogger("shikimxapp.explore")
 explore_bp = Blueprint('explore', __name__)
 
-EXPLORE_FEED_CACHE_KEY = "explore:tab_feed_v2"
+EXPLORE_FEED_CACHE_KEY = "explore:tab_feed_v3"
 EXPLORE_FEED_TTL = 1800  # 30 minutes
 
 _explore_mem_lock = threading.Lock()
@@ -74,7 +74,8 @@ def _fetch_explore_feed_raw():
         kind
         score
         studios { id name }
-        poster { mainUrl originalUrl }
+        poster { originalUrl main2xUrl mainUrl }
+        screenshots { originalUrl }
       }
       updates: animes(order: aired_on, limit: 16, kind: "tv,movie,ona,ova") {
         id
@@ -85,7 +86,7 @@ def _fetch_explore_feed_raw():
         rating
         airedOn { year }
         updatedAt
-        poster { mainUrl originalUrl }
+        poster { originalUrl main2xUrl mainUrl }
         genres { name russian }
       }
     }
@@ -130,13 +131,20 @@ def _fetch_explore_feed_raw():
     on_screens = []
     for a in gql_data.get("on_screens", []) or []:
         p = a.get("poster") or {}
-        poster = p.get("mainUrl") or p.get("originalUrl") or ""
+        poster = p.get("originalUrl") or p.get("main2xUrl") or p.get("mainUrl") or ""
+        screenshots = a.get("screenshots") or []
+        banner = ""
+        for sc in screenshots:
+            if isinstance(sc, dict) and sc.get("originalUrl"):
+                banner = sc["originalUrl"]
+                break
         studios = ", ".join([s["name"] for s in a.get("studios", []) if s.get("name")])
         on_screens.append({
             "id": a.get("id"),
             "name": a.get("name"),
             "russian": a.get("russian") or a.get("name"),
             "image": fix_image_url(poster),
+            "banner_image": fix_image_url(banner) if banner else fix_image_url(poster),
             "score": a.get("score"),
             "kind": (a.get("kind") or "").upper(),
             "studios": studios or "Студия не указана"
@@ -145,7 +153,7 @@ def _fetch_explore_feed_raw():
     anime_updates = []
     for a in gql_data.get("updates", []) or []:
         p = a.get("poster") or {}
-        poster = p.get("mainUrl") or p.get("originalUrl") or ""
+        poster = p.get("originalUrl") or p.get("main2xUrl") or p.get("mainUrl") or ""
         genres = [g.get("russian") or g.get("name") for g in a.get("genres", []) if g]
         anime_updates.append({
             "id": a.get("id"),

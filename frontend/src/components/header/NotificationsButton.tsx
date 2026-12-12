@@ -3,6 +3,10 @@ import { createPortal } from 'react-dom'
 import { fetchCalendar, fetchRates } from '../../api/client'
 import { UserProfile } from '../../types/anime'
 import { SafeImage } from '../SafeImage'
+import {
+  loadInterfaceSettings,
+  subscribeSettingsChanges,
+} from '../../utils/userSettings'
 
 interface EpisodeAlert {
   animeId: number
@@ -46,7 +50,17 @@ export const NotificationsButton: React.FC<NotificationsButtonProps> = ({
   const [isOpen, setIsOpen] = useState(false)
   const [alerts, setAlerts] = useState<EpisodeAlert[]>([])
   const [seenKeys, setSeenKeys] = useState<Set<string>>(() => readSeenKeys())
+  const [alertsEnabled, setAlertsEnabled] = useState<boolean>(
+    () => loadInterfaceSettings().episodeAlerts
+  )
   const [loading, setLoading] = useState(false)
+
+  useEffect(() => {
+    return subscribeSettingsChanges(() => {
+      setAlertsEnabled(loadInterfaceSettings().episodeAlerts)
+      setSeenKeys(readSeenKeys())
+    })
+  }, [])
 
   const anchorRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
@@ -120,8 +134,9 @@ export const NotificationsButton: React.FC<NotificationsButtonProps> = ({
   }, [userProfile])
 
   useEffect(() => {
+    if (!alertsEnabled) return
     void loadAlerts()
-  }, [loadAlerts])
+  }, [loadAlerts, alertsEnabled])
 
   useEffect(() => {
     if (!isOpen) return
@@ -146,7 +161,7 @@ export const NotificationsButton: React.FC<NotificationsButtonProps> = ({
     }
   }, [isOpen])
 
-  if (!userProfile) return null
+  if (!userProfile || !alertsEnabled) return null
 
   const unreadCount = alerts.filter((a) => !seenKeys.has(a.key)).length
 
@@ -185,7 +200,7 @@ export const NotificationsButton: React.FC<NotificationsButtonProps> = ({
           alignItems: 'center',
           justifyContent: 'center',
           fontSize: 16,
-          transition: 'all 0.15s ease',
+          transition: 'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease',
         }}
       >
         <i className="ti ti-bell" />
@@ -202,7 +217,7 @@ export const NotificationsButton: React.FC<NotificationsButtonProps> = ({
               background: 'var(--accent)',
               color: '#090a10',
               fontSize: 10,
-              fontWeight: 800,
+              fontWeight: 600,
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -325,7 +340,7 @@ export const NotificationsButton: React.FC<NotificationsButtonProps> = ({
                     lineHeight: 1.5,
                   }}
                 >
-                  Все серии из списка «Смотрю» просмотрены!
+                  Все серии из списка «Смотрю» просмотрены
                 </div>
               ) : (
                 alerts.map((a) => {

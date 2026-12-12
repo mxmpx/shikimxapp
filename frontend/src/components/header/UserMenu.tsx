@@ -76,7 +76,7 @@ export function UserMenu({
           alignItems: 'center',
           justifyContent: 'center',
           fontSize: 15,
-          transition: 'all 0.15s ease',
+          transition: 'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease',
         }}
         title="Форум и обсуждения"
       >

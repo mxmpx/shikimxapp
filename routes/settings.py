@@ -16,13 +16,38 @@ DEFAULT_SETTINGS = {
         "mode": "color",  # color — свой цвет | image — своё фото
         "color": "",
         "image": "",
+        "image_dim": 45,
+    },
+    "appearance": {
+        "accent": "indigo",
+        "card_density": "comfortable",
+        "reduced_motion": False,
+    },
+    "player": {
+        "auto_next": True,
+        "auto_mark_watched": True,
+        "auto_skip_opening": False,
+        "auto_skip_ending": False,
+        "preferred_quality": "",
+        "default_speed": 1.0,
+        "default_volume": 0.9,
+    },
+    "interface": {
+        "start_tab": "profile",
+        "episode_alerts": True,
+        "show_continue_watching": True,
     },
     "section_visibility": {},
-    "language": "ru"
+    "language": "ru",
 }
 
 
-ALLOWED_SETTINGS_KEYS = set(DEFAULT_SETTINGS.keys()) | {"player", "sidebar", "video_player"}
+ALLOWED_SETTINGS_KEYS = set(DEFAULT_SETTINGS.keys()) | {"sidebar", "video_player"}
+ALLOWED_ACCENTS = {"indigo", "violet", "sky", "emerald", "amber", "rose"}
+ALLOWED_CARD_DENSITIES = {"compact", "comfortable", "large"}
+ALLOWED_START_TABS = {"profile", "catalog-anime", "rates", "calendar", "top100"}
+ALLOWED_QUALITIES = {"", "1080p", "720p", "480p", "360p"}
+ALLOWED_SPEEDS = {0.5, 0.75, 1.0, 1.25, 1.5, 2.0}
 MAX_AUTH_SETTING_VAL_BYTES = 16384
 MAX_GUEST_SETTING_VAL_BYTES = 512
 MAX_AUTH_CONTINUE_WATCHING = 30
@@ -52,7 +77,71 @@ def _sanitize_background_setting(value):
             if parsed.scheme in ("http", "https") and parsed.netloc:
                 image = candidate
 
-    return {"mode": mode, "color": color, "image": image}
+    raw_dim = value.get("image_dim", 45)
+    try:
+        image_dim = max(0, min(85, int(raw_dim)))
+    except (ValueError, TypeError):
+        image_dim = 45
+
+    return {"mode": mode, "color": color, "image": image, "image_dim": image_dim}
+
+
+def _sanitize_appearance_setting(value):
+    """Validate and normalize appearance preferences."""
+    if not isinstance(value, dict):
+        return dict(DEFAULT_SETTINGS["appearance"])
+    accent = value.get("accent", "indigo")
+    if not isinstance(accent, str) or accent not in ALLOWED_ACCENTS:
+        accent = "indigo"
+    card_density = value.get("card_density", "comfortable")
+    if not isinstance(card_density, str) or card_density not in ALLOWED_CARD_DENSITIES:
+        card_density = "comfortable"
+    reduced_motion = bool(value.get("reduced_motion", False))
+    return {
+        "accent": accent,
+        "card_density": card_density,
+        "reduced_motion": reduced_motion,
+    }
+
+
+def _sanitize_player_setting(value):
+    """Validate and normalize ShikiPlayer preferences."""
+    if not isinstance(value, dict):
+        return dict(DEFAULT_SETTINGS["player"])
+    raw_quality = value.get("preferred_quality", "")
+    preferred_quality = raw_quality if isinstance(raw_quality, str) and raw_quality in ALLOWED_QUALITIES else ""
+    try:
+        raw_speed = float(value.get("default_speed", 1.0))
+        default_speed = raw_speed if raw_speed in ALLOWED_SPEEDS else 1.0
+    except (ValueError, TypeError):
+        default_speed = 1.0
+    try:
+        default_volume = round(max(0.0, min(1.0, float(value.get("default_volume", 0.9)))), 2)
+    except (ValueError, TypeError):
+        default_volume = 0.9
+    return {
+        "auto_next": bool(value.get("auto_next", True)),
+        "auto_mark_watched": bool(value.get("auto_mark_watched", True)),
+        "auto_skip_opening": bool(value.get("auto_skip_opening", False)),
+        "auto_skip_ending": bool(value.get("auto_skip_ending", False)),
+        "preferred_quality": preferred_quality,
+        "default_speed": default_speed,
+        "default_volume": default_volume,
+    }
+
+
+def _sanitize_interface_setting(value):
+    """Validate and normalize UI & notifications preferences."""
+    if not isinstance(value, dict):
+        return dict(DEFAULT_SETTINGS["interface"])
+    start_tab = value.get("start_tab", "profile")
+    if not isinstance(start_tab, str) or start_tab not in ALLOWED_START_TABS:
+        start_tab = "profile"
+    return {
+        "start_tab": start_tab,
+        "episode_alerts": bool(value.get("episode_alerts", True)),
+        "show_continue_watching": bool(value.get("show_continue_watching", True)),
+    }
 
 
 def _validate_setting_entry(key, value, max_bytes):
@@ -61,6 +150,12 @@ def _validate_setting_entry(key, value, max_bytes):
         return False, None
     if key == "background":
         value = _sanitize_background_setting(value)
+    elif key == "appearance":
+        value = _sanitize_appearance_setting(value)
+    elif key == "player":
+        value = _sanitize_player_setting(value)
+    elif key == "interface":
+        value = _sanitize_interface_setting(value)
     try:
         serialized = json.dumps(value)
     except (TypeError, ValueError):

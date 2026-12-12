@@ -131,7 +131,7 @@ export function OngoingSection({
             <h2
               style={{
                 fontSize: 20,
-                fontWeight: 800,
+                fontWeight: 600,
                 color: 'var(--text-primary)',
                 margin: 0,
               }}
@@ -174,7 +174,7 @@ export function OngoingSection({
               <h2
                 style={{
                   fontSize: 20,
-                  fontWeight: 800,
+                  fontWeight: 600,
                   color: 'var(--text-primary)',
                   margin: 0,
                 }}
@@ -244,7 +244,6 @@ export function OngoingSection({
                       alignSelf: 'flex-start',
                       fontSize: 12,
                       fontWeight: 700,
-                      textTransform: 'uppercase',
                       color: 'var(--accent)',
                       padding: '2px 7px',
                       borderRadius: 999,

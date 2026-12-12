@@ -195,7 +195,7 @@ export function StudioBadge({ name }: { name?: string }) {
         background: 'rgba(9, 4, 16, 0.85)',
         border: '1px solid rgba(40, 199, 146, 0.35)',
         cursor: 'default',
-        transition: 'all 0.18s ease',
+        transition: 'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease',
       }}
       title={`Студия: ${name}`}
     >
@@ -234,7 +234,6 @@ export function SectionLabel({
         display: 'flex',
         alignItems: 'center',
         gap: 6,
-        textTransform: 'uppercase',
         ...style,
       }}
     >
@@ -386,7 +385,7 @@ export function ExternalSiteIcon({ name }: { name: string }) {
       <span
         style={{
           fontSize: 10,
-          fontWeight: 900,
+          fontWeight: 600,
           color: '#38bdf8',
           padding: '1px 5px',
           background: 'rgba(56,189,248,0.15)',

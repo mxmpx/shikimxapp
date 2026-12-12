@@ -46,7 +46,7 @@ export function ProfileSummarySection({
             <h4
               style={{
                 fontSize: 16,
-                fontWeight: 800,
+                fontWeight: 600,
                 color: 'var(--text-primary)',
                 margin: 0,
               }}
@@ -102,7 +102,7 @@ export function ProfileSummarySection({
               <h4
                 style={{
                   fontSize: 16,
-                  fontWeight: 800,
+                  fontWeight: 600,
                   color: 'var(--text-primary)',
                   margin: 0,
                 }}

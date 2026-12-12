@@ -1,8 +1,16 @@
 import React, { useMemo, useState } from 'react'
 import { AnimeDetail } from '../../types/anime'
-import { SectionLabel, StudioBadge, Pill } from '../AnimeModalIcons'
+import { SectionLabel, Pill } from '../AnimeModalIcons'
 import { sanitizeHtml } from '../../utils/sanitizeHtml'
-import { formatKind, formatStatus } from '../../utils/formatters'
+import {
+  formatFranchise,
+  formatKind,
+  formatRating,
+  formatReleasePeriod,
+  formatSeason,
+  formatSource,
+  formatStatus,
+} from '../../utils/formatters'
 
 interface AnimeInfoDetailsProps {
   anime: AnimeDetail
@@ -55,37 +63,6 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
             <SectionLabel icon="ti ti-info-circle" style={{ marginBottom: 0 }}>
               ИНФОРМАЦИЯ О ТАЙТЛЕ
             </SectionLabel>
-            {anime.studios && anime.studios.length > 0 && (
-              <StudioBadge name={anime.studios.join(', ')} />
-            )}
-          </div>
-
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 7,
-              padding: '5px 12px',
-              borderRadius: 999,
-              background: 'rgba(56, 189, 248, 0.12)',
-              border: '1px solid rgba(56, 189, 248, 0.35)',
-              color: '#38bdf8',
-              fontSize: 11.5,
-              fontWeight: 700,
-            }}
-          >
-            <span
-              className="live-pulse-dot"
-              style={{
-                width: 7,
-                height: 7,
-                borderRadius: '50%',
-                background: '#38bdf8',
-                boxShadow: '0 0 8px #38bdf8',
-                display: 'inline-block',
-              }}
-            />
-            <span>{formatStatus(anime.status)}</span>
           </div>
         </div>
 
@@ -120,13 +97,13 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
             {anime.season && (
               <div className="info-table-row reveal-item">
                 <span className="info-key">Сезон:</span>
-                <span className="info-val">{anime.season}</span>
+                <span className="info-val">{formatSeason(anime.season)}</span>
               </div>
             )}
             <div className="info-table-row reveal-item">
               <span className="info-key">Выпуск:</span>
               <span className="info-val">
-                {anime.aired_on ? `с ${anime.aired_on}` : '—'}
+                {formatReleasePeriod(anime.aired_on, anime.released_on)}
               </span>
             </div>
           </div>
@@ -147,7 +124,7 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
             {anime.source && (
               <div className="info-table-row reveal-item">
                 <span className="info-key">Первоисточник:</span>
-                <span className="info-val">{anime.source}</span>
+                <span className="info-val">{formatSource(anime.source)}</span>
               </div>
             )}
             <div className="info-table-row reveal-item">
@@ -156,7 +133,7 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
                 className="info-val"
                 style={{ color: '#fbbf24', fontWeight: 700 }}
               >
-                {anime.rating || '—'}
+                {formatRating(anime.rating)}
               </span>
             </div>
             <div className="info-table-row reveal-item">
@@ -172,7 +149,7 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
                   className="info-val"
                   style={{ color: 'var(--text-muted)' }}
                 >
-                  {anime.franchise}
+                  {formatFranchise(anime.franchise)}
                 </span>
               </div>
             )}
@@ -194,7 +171,6 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
                 fontSize: 11,
                 marginBottom: 8,
                 fontWeight: 600,
-                textTransform: 'uppercase',
               }}
             >
               Жанры и тематика
@@ -225,9 +201,15 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
               color: 'var(--text-muted)',
               fontSize: 14.5,
               lineHeight: 1.88,
-              maxHeight: showFullDesc ? 'none' : 120,
+              maxHeight: showFullDesc ? 'none' : 128,
               overflow: 'hidden',
               position: 'relative',
+              maskImage: showFullDesc
+                ? 'none'
+                : 'linear-gradient(to bottom, #000 52%, transparent 100%)',
+              WebkitMaskImage: showFullDesc
+                ? 'none'
+                : 'linear-gradient(to bottom, #000 52%, transparent 100%)',
             }}
             dangerouslySetInnerHTML={{ __html: safeDescription }}
           />

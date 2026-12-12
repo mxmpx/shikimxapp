@@ -210,11 +210,10 @@ export function ArticlesView() {
                   <div
                     style={{
                       height: 150,
-                      background:
-                        'linear-gradient(135deg, rgba(99, 102, 241, 0.15) 0%, rgba(10, 11, 15, 0.95) 100%)',
+                      background: 'var(--sub-bg)',
                       position: 'relative',
                       overflow: 'hidden',
-                      padding: '12px 14px',
+                      padding: '12px 16px',
                       display: 'flex',
                       alignItems: 'flex-start',
                       justifyContent: 'space-between',

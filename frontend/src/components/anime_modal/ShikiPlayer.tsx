@@ -4,12 +4,17 @@ import { HlsEpisode, HlsQualitySource } from '../../api/client'
 import { useDownloadManager } from '../../context/DownloadManagerContext'
 import {
   getAutoNextEnabled,
+  getAutoSkipEndingEnabled,
+  getAutoSkipOpeningEnabled,
+  getDefaultPlaybackSpeed,
+  getDefaultVolume,
   getEpisodeProgress,
   getPreferredQuality,
   saveEpisodeProgress,
   savePreferredQuality,
   setAutoNextEnabled,
 } from '../../utils/playerPreferences'
+import { subscribeSettingsChanges } from '../../utils/userSettings'
 
 interface ShikiPlayerProps {
   animeId?: number
@@ -63,9 +68,9 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
   const [bufferedEnd, setBufferedEnd] = useState(0)
-  const [volume, setVolume] = useState(0.9)
+  const [volume, setVolume] = useState(() => getDefaultVolume())
   const [muted, setMuted] = useState(false)
-  const [speed, setSpeed] = useState(1)
+  const [speed, setSpeed] = useState(() => getDefaultPlaybackSpeed())
   const [controlsVisible, setControlsVisible] = useState(true)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [openMenu, setOpenMenu] = useState<
@@ -97,6 +102,14 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
   onNextRef.current = onNext
   const watchedNotifiedRef = useRef(false)
   const lastSavedSecRef = useRef(0)
+  const autoSkippedOpRef = useRef(false)
+  const autoSkippedEdRef = useRef(false)
+
+  useEffect(() => {
+    return subscribeSettingsChanges(() => {
+      setAutoNext(getAutoNextEnabled())
+    })
+  }, [])
 
   useEffect(() => {
     const prefQ = getPreferredQuality()
@@ -114,6 +127,8 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
     setNextCountdown(null)
     watchedNotifiedRef.current = false
     lastSavedSecRef.current = 0
+    autoSkippedOpRef.current = false
+    autoSkippedEdRef.current = false
     failedUrlsRef.current.clear()
     if (animeId && episode?.ordinal) {
       const savedSec = getEpisodeProgress(animeId, episode.ordinal)
@@ -494,6 +509,47 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
     ed?.stop != null &&
     currentTime >= ed.start &&
     currentTime < ed.stop - 1
+
+  // Auto-skip opening / ending if enabled in user settings (once per episode)
+  useEffect(() => {
+    const v = videoRef.current
+    if (!v || !isPlaying) return
+    if (
+      inOpening &&
+      op?.stop != null &&
+      !autoSkippedOpRef.current &&
+      getAutoSkipOpeningEnabled()
+    ) {
+      autoSkippedOpRef.current = true
+      v.currentTime = op.stop
+      setCurrentTime(op.stop)
+      setSeekBadge('Автопропуск опенинга')
+      if (seekFeedbackTimerRef.current) {
+        window.clearTimeout(seekFeedbackTimerRef.current)
+      }
+      seekFeedbackTimerRef.current = window.setTimeout(
+        () => setSeekBadge(null),
+        1200
+      )
+    } else if (
+      inEnding &&
+      ed?.stop != null &&
+      !autoSkippedEdRef.current &&
+      getAutoSkipEndingEnabled()
+    ) {
+      autoSkippedEdRef.current = true
+      v.currentTime = ed.stop
+      setCurrentTime(ed.stop)
+      setSeekBadge('Автопропуск эндинга')
+      if (seekFeedbackTimerRef.current) {
+        window.clearTimeout(seekFeedbackTimerRef.current)
+      }
+      seekFeedbackTimerRef.current = window.setTimeout(
+        () => setSeekBadge(null),
+        1200
+      )
+    }
+  }, [inOpening, inEnding, op?.stop, ed?.stop, isPlaying])
 
   const progressPct = duration > 0 ? (currentTime / duration) * 100 : 0
   const bufferedPct = duration > 0 ? (bufferedEnd / duration) * 100 : 0

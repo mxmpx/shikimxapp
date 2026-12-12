@@ -263,6 +263,7 @@ export interface OnScreenItem {
   name: string
   russian: string
   image: string
+  banner_image?: string
   score?: number | string | null
   kind?: string
   studios?: string
@@ -396,5 +397,5 @@ export interface AppInfo {
   description: string
   features: string[]
   stack: string[]
-  changelog?: { version: string; date: string; changes: string[] }[]
+  changelog?: { version: string; date: string; title?: string; changes: string[] }[]
 }

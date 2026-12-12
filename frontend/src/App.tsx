@@ -1,18 +1,21 @@
 import React, { useState, useEffect, useRef, Suspense, lazy } from 'react'
 import { AppHeader, TabKey } from './components/AppHeader'
 import { AppFooter } from './components/AppFooter'
+import { BackToTopButton } from './components/ui/BackToTopButton'
+import { TopProgressBar } from './components/ui/TopProgressBar'
+import { NetworkStatusBanner } from './components/ui/NetworkStatusBanner'
+import { CommandPalette } from './components/ui/CommandPalette'
+import { ShortcutsModal } from './components/ui/ShortcutsModal'
 import { BottomNav } from './components/navigation/BottomNav'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { NotFoundView } from './views/NotFoundView'
 import { UserProfile } from './types/anime'
 import { fetchSettings, fetchUserProfileWithStatus } from './api/client'
 import {
-  applyBackgroundSettings,
-  loadLocalBackgroundSettings,
-  persistLocalBackgroundSettings,
-  sanitizeBgColor,
-  sanitizeBgImage,
-} from './utils/backgroundTheme'
+  applyAllLocalSettingsOnBoot,
+  hydrateSettingsFromServer,
+  loadInterfaceSettings,
+} from './utils/userSettings'
 
 // Code splitting: Lazy load views and heavy modals for minimal initial bundle
 const ExploreView = lazy(() =>
@@ -193,7 +196,14 @@ function resolveTabFromLocation(): TabKey {
   if (rawHash && VALID_TABS.has(rawHash as TabKey)) {
     return rawHash as TabKey
   }
-  const pathTab = PATH_TO_TAB[normalizePathname(window.location.pathname)]
+  const normalized = normalizePathname(window.location.pathname)
+  if (normalized === '/') {
+    const startTab = loadInterfaceSettings().startTab
+    if (VALID_TABS.has(startTab as TabKey)) {
+      return startTab as TabKey
+    }
+  }
+  const pathTab = PATH_TO_TAB[normalized]
   return pathTab || 'profile'
 }
 
@@ -237,6 +247,34 @@ export default function App() {
   const [showStatsModal, setShowStatsModal] = useState(false)
   const [showSettingsModal, setShowSettingsModal] = useState(false)
   const [showAboutModal, setShowAboutModal] = useState(false)
+  const [showCommandPalette, setShowCommandPalette] = useState(false)
+  const [showShortcutsModal, setShowShortcutsModal] = useState(false)
+
+  // Global keyboard shortcuts: Ctrl+K (Command Palette), ? (Shortcuts help)
+  useEffect(() => {
+    const onGlobalKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setShowCommandPalette((v) => !v)
+        return
+      }
+      const tag = (e.target as HTMLElement)?.tagName
+      if (
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        (e.target as HTMLElement)?.isContentEditable
+      ) {
+        return
+      }
+      if (e.key === '?' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault()
+        setShowShortcutsModal((v) => !v)
+      }
+    }
+    window.addEventListener('keydown', onGlobalKey)
+    return () => window.removeEventListener('keydown', onGlobalKey)
+  }, [])
 
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null)
   const [profileLoading, setProfileLoading] = useState(true)
@@ -253,21 +291,11 @@ export default function App() {
     }
     meta.content = 'dark'
 
-    // Apply persisted background immediately on mount, then sync from backend
-    const localBg = loadLocalBackgroundSettings()
-    applyBackgroundSettings(localBg)
+    // Apply persisted appearance & background immediately on mount, then sync from backend
+    applyAllLocalSettingsOnBoot()
     fetchSettings()
       .then((s) => {
-        const bg = s?.background
-        if (!bg || typeof bg !== 'object') return
-        const mode = bg.mode === 'image' ? 'image' : 'color'
-        const color = sanitizeBgColor(bg.color)
-        const image = sanitizeBgImage(bg.image)
-        if (color || image || mode === 'image') {
-          const next = { mode, color, image } as const
-          applyBackgroundSettings(next)
-          persistLocalBackgroundSettings(next)
-        }
+        hydrateSettingsFromServer(s)
       })
       .catch(() => {})
   }, [])
@@ -520,7 +548,7 @@ export default function App() {
     <div
       style={{
         minHeight: '100vh',
-        background: 'var(--bg-page)',
+        background: 'transparent',
         color: 'var(--text-primary)',
         display: 'flex',
         flexDirection: 'column',
@@ -643,12 +671,49 @@ export default function App() {
         onOpenStats={() => setShowStatsModal(true)}
       />
 
+      <TopProgressBar
+        triggerKey={`${activeTab}-${modalAnimeId ?? ''}-${modalMangaId ?? ''}`}
+      />
+      <NetworkStatusBanner />
+      <BackToTopButton />
+
+      <CommandPalette
+        open={showCommandPalette}
+        onClose={() => setShowCommandPalette(false)}
+        onSelectTab={handleTabChange}
+        onOpenAnime={handleOpenAnime}
+        onOpenSettings={() => setShowSettingsModal(true)}
+        onOpenStats={() => setShowStatsModal(true)}
+        onOpenAbout={() => setShowAboutModal(true)}
+        onOpenShortcuts={() => setShowShortcutsModal(true)}
+      />
+
+      <ShortcutsModal
+        open={showShortcutsModal}
+        onClose={() => setShowShortcutsModal(false)}
+      />
+
       {/* Modals with Suspense fallback */}
       <Suspense fallback={null}>
         {/* Anime Modal (mxstyle2) */}
         {modalAnimeId !== null && (
           <ErrorBoundary>
-            <AnimeModal animeId={modalAnimeId} onClose={handleCloseAnime} />
+            <AnimeModal
+              animeId={modalAnimeId}
+              onClose={handleCloseAnime}
+              footer={
+                <AppFooter
+                  setActiveTab={(tab) => {
+                    handleCloseAnime()
+                    handleTabChange(tab)
+                  }}
+                  onOpenAnime={handleOpenAnime}
+                  onOpenAbout={() => setShowAboutModal(true)}
+                  onOpenSettings={() => setShowSettingsModal(true)}
+                  onOpenStats={() => setShowStatsModal(true)}
+                />
+              }
+            />
           </ErrorBoundary>
         )}
 
@@ -674,10 +739,15 @@ export default function App() {
         {/* Settings Modal */}
         {showSettingsModal && (
           <SettingsModal
+            userProfile={userProfile}
             onClose={() => setShowSettingsModal(false)}
             onOpenAbout={() => {
               setShowSettingsModal(false)
               setShowAboutModal(true)
+            }}
+            onOpenShortcuts={() => {
+              setShowSettingsModal(false)
+              setShowShortcutsModal(true)
             }}
           />
         )}

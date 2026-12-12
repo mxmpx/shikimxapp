@@ -142,7 +142,7 @@ export const DownloadManagerButton: React.FC = () => {
           fontSize: 13,
           fontWeight: 700,
           overflow: 'hidden',
-          transition: 'all 0.15s ease',
+          transition: 'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease',
         }}
       >
         <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
@@ -400,7 +400,7 @@ export const DownloadManagerButton: React.FC = () => {
                               fontSize: 13,
                             }}
                           >
-                            ✕
+                            <i className="ti ti-x" aria-hidden="true" />
                           </button>
                         ) : (
                           <button
@@ -422,7 +422,7 @@ export const DownloadManagerButton: React.FC = () => {
                               fontSize: 13,
                             }}
                           >
-                            ✕
+                            <i className="ti ti-x" aria-hidden="true" />
                           </button>
                         )}
                       </div>

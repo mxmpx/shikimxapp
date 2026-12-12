@@ -175,7 +175,7 @@ export function AnimePlayer({
         aria-expanded={playerOpen}
         style={{
           width: '100%',
-          padding: '15px 22px',
+          padding: '16px 20px',
           background: playerOpen ? 'rgba(var(--accent-rgb), 0.08)' : 'none',
           border: 'none',
           borderBottom: playerOpen ? '1px solid var(--card-border)' : 'none',
@@ -185,7 +185,7 @@ export function AnimePlayer({
           alignItems: 'center',
           justifyContent: 'space-between',
           cursor: 'pointer',
-          transition: 'all 0.2s ease',
+          transition: 'background-color 0.18s ease',
         }}
       >
         <div
@@ -198,30 +198,27 @@ export function AnimePlayer({
         >
           <div
             style={{
-              width: 30,
-              height: 30,
-              borderRadius: 9,
-              background:
-                'linear-gradient(135deg, var(--accent) 0%, #8b5cf6 100%)',
+              width: 32,
+              height: 32,
+              borderRadius: 8,
+              background: 'var(--accent-btn-bg)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              boxShadow: '0 2px 12px rgba(var(--accent-rgb), 0.4)',
             }}
           >
             <i
               className="ti ti-player-play-filled"
-              style={{ color: '#fff', fontSize: 13 }}
+              style={{ color: '#fff', fontSize: 14 }}
             />
           </div>
           <span
             style={{
-              fontWeight: 800,
-              fontSize: 13.5,
-              letterSpacing: '0.04em',
+              fontWeight: 600,
+              fontSize: 14,
             }}
           >
-            ОНЛАЙН ПРОСМОТР
+            Онлайн просмотр
           </span>
 
           <div
@@ -231,8 +228,8 @@ export function AnimePlayer({
               gap: 6,
               fontSize: 12,
               color: 'var(--text-muted)',
-              padding: '3px 10px',
-              borderRadius: 999,
+              padding: '4px 10px',
+              borderRadius: 8,
               background: 'rgba(255,255,255,0.06)',
               border: '1px solid rgba(255,255,255,0.08)',
             }}
@@ -436,7 +433,7 @@ export function AnimePlayer({
                   background: 'var(--accent)',
                   color: '#090a10',
                   fontSize: 12.5,
-                  fontWeight: 800,
+                  fontWeight: 600,
                   cursor: 'pointer',
                 }}
               >

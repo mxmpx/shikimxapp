@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { AppInfo } from '../types/anime'
 import { fetchAboutInfo } from '../api/client'
 
@@ -8,10 +9,13 @@ interface AboutModalProps {
 
 export function AboutModal({ onClose }: AboutModalProps) {
   const [info, setInfo] = useState<AppInfo | null>(null)
+  const [tab, setTab] = useState<'overview' | 'changelog'>('overview')
   const modalRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    fetchAboutInfo().then(setInfo)
+    fetchAboutInfo()
+      .then(setInfo)
+      .catch(() => {})
   }, [])
 
   useEffect(() => {
@@ -23,27 +27,34 @@ export function AboutModal({ onClose }: AboutModalProps) {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [onClose])
 
-  const defaultFeatures = [
-    'Быстрый поиск аниме и манги с горячей клавишей /',
-    'Мульти-агрегатор видеопотоков Kodik и Anicli с выбором озвучки',
-    'Синхронизация списков и отметок с профилем Shikimori',
-    'Кинотеатральный темный интерфейс с мгновенной навигацией',
-    'Расписание онгоингов с таймером до новых эпизодов',
-    'Топ-100, Форум, Клубы, Коллекции, Рецензии и Статьи сообщества',
-  ]
+  const features =
+    info?.features && info.features.length > 0
+      ? info.features
+      : [
+          'Встроенный ShikiPlayer (HLS / MP4) с пропуском опенингов, Auto-Next и PiP',
+          'Менеджер загрузок серий и сезонов с ремуксом в MP4 через FFmpeg',
+          'Память таймкода, озвучки, качества и авто-отметка серий в Shikimori',
+          'Колокольчик новых серий онгоингов, командная палитра Ctrl+K и шорткаты',
+        ]
 
-  const defaultStack = [
-    'Python 3.13',
-    'Flask',
-    'React 19',
-    'TypeScript',
-    'Vite',
-    'Cinema UI CSS',
-    'Shikimori API v1/v2',
-    'Kodik & Anicli',
-  ]
+  const stack =
+    info?.stack && info.stack.length > 0
+      ? info.stack
+      : [
+          'Python 3.13',
+          'Flask',
+          'React 19',
+          'TypeScript',
+          'Vite',
+          'hls.js',
+          'FFmpeg',
+          'SQLite',
+        ]
 
-  return (
+  const changelog = info?.changelog || []
+  const version = info?.version || '2.4.0'
+
+  return createPortal(
     <div
       className="modal-overlay"
       role="dialog"
@@ -54,13 +65,14 @@ export function AboutModal({ onClose }: AboutModalProps) {
       style={{
         position: 'fixed',
         inset: 0,
-        background: 'rgba(5, 7, 12, 0.82)',
-        backdropFilter: 'blur(16px)',
-        zIndex: 1000,
+        background: 'rgba(4, 6, 12, 0.72)',
+        backdropFilter: 'blur(10px)',
+        WebkitBackdropFilter: 'blur(10px)',
+        zIndex: 1350,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: 'clamp(10px, 3vw, 20px)',
+        padding: 'clamp(12px, 3vw, 24px)',
         outline: 'none',
       }}
       onClick={(e) => {
@@ -68,252 +80,402 @@ export function AboutModal({ onClose }: AboutModalProps) {
       }}
     >
       <div
-        className="modal-content"
+        className="modal-content reveal-pop"
         style={{
           width: '100%',
-          maxWidth: 600,
-          background: 'var(--card-bg)',
-          border: '1px solid var(--card-border)',
-          borderRadius: 16,
-          boxShadow: '0 24px 48px rgba(0, 0, 0, 0.65)',
+          maxWidth: 640,
+          background: 'rgba(13, 15, 23, 0.96)',
+          border: '1px solid rgba(255, 255, 255, 0.12)',
+          borderRadius: 20,
+          boxShadow: '0 24px 64px rgba(0, 0, 0, 0.7)',
           overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column',
-          maxHeight: 'min(90vh, 100dvh)',
+          maxHeight: 'min(86dvh, 720px)',
+          contain: 'layout paint style',
         }}
       >
-        {/* Banner */}
+        {/* Top Header */}
         <div
           style={{
-            padding: '24px',
-            borderBottom: '1px solid var(--border-subtle)',
-            background: 'var(--modal-bg)',
+            padding: '20px 24px 16px',
+            borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            position: 'relative',
+            gap: 16,
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <div
               style={{
                 width: 44,
                 height: 44,
-                borderRadius: 10,
-                background: 'var(--accent)',
+                borderRadius: 12,
+                background: 'var(--accent-btn-bg)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 color: '#ffffff',
-                fontSize: 22,
+                fontWeight: 700,
+                fontSize: 16,
+                letterSpacing: '-0.02em',
+                flexShrink: 0,
               }}
             >
-              <i className="ti ti-brand-shikimori" />
+              MX
             </div>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <h3
                   id="about-modal-title"
                   style={{
-                    fontSize: 18,
-                    fontWeight: 700,
-                    color: 'var(--text-primary)',
                     margin: 0,
+                    fontSize: 18,
+                    fontWeight: 600,
+                    color: '#fff',
                     letterSpacing: '-0.01em',
                   }}
                 >
-                  Shiki MX
+                  {info?.app_name || 'Shiki MX App'}
                 </h3>
                 <span
                   style={{
+                    padding: '2px 8px',
+                    borderRadius: 6,
+                    background: 'rgba(var(--accent-rgb), 0.14)',
+                    border: '1px solid rgba(var(--accent-rgb), 0.3)',
+                    color: 'var(--accent)',
                     fontSize: 11,
                     fontWeight: 600,
-                    padding: '2px 7px',
-                    borderRadius: 4,
-                    background: 'var(--primary-container)',
-                    color: 'var(--on-primary-container)',
-                    border: '1px solid rgba(var(--accent-rgb), 0.35)',
-                    fontFamily: 'ui-monospace, SFMono-Regular, monospace',
+                    fontFamily:
+                      'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
                   }}
                 >
-                  v{info?.version || '2.3.1'}
+                  v{version}
                 </span>
               </div>
               <div
-                style={{ fontSize: 13, color: 'var(--text-dim)', marginTop: 4 }}
+                style={{
+                  fontSize: 12.5,
+                  color: 'var(--text-muted)',
+                  marginTop: 3,
+                }}
               >
-                Производительный клиент базы данных Shikimori
+                Современный веб-клиент Shikimori с плеером и загрузчиком
               </div>
             </div>
           </div>
 
           <button
+            type="button"
             onClick={onClose}
-            aria-label="Закрыть информацию о сайте"
-            className="touch-btn"
+            aria-label="Закрыть"
             style={{
-              width: 44,
-              height: 44,
+              width: 34,
+              height: 34,
               borderRadius: 10,
-              border: '1px solid var(--border-subtle)',
-              background: 'var(--subtle-bg)',
+              border: '1px solid rgba(255, 255, 255, 0.12)',
+              background: 'rgba(255, 255, 255, 0.04)',
               color: 'var(--text-muted)',
-              cursor: 'pointer',
-              display: 'flex',
+              display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
+              cursor: 'pointer',
+              flexShrink: 0,
             }}
           >
-            <i className="ti ti-x" />
+            <i className="ti ti-x" style={{ fontSize: 16 }} />
           </button>
         </div>
 
-        {/* Content */}
+        {/* Tabs */}
         <div
           style={{
-            padding: '24px',
+            display: 'flex',
+            gap: 6,
+            padding: '12px 24px 0',
+            borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+          }}
+        >
+          {(
+            [
+              { key: 'overview', label: 'Обзор и стек' },
+              {
+                key: 'changelog',
+                label: `История версий${changelog.length ? ` (${changelog.length})` : ''}`,
+              },
+            ] as const
+          ).map((t) => {
+            const active = tab === t.key
+            return (
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => setTab(t.key)}
+                style={{
+                  padding: '8px 14px 10px',
+                  background: 'none',
+                  border: 'none',
+                  borderBottom: `2px solid ${active ? 'var(--accent)' : 'transparent'}`,
+                  color: active ? '#fff' : 'var(--text-muted)',
+                  fontSize: 13,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  transition: 'color 0.15s ease',
+                }}
+              >
+                {t.label}
+              </button>
+            )
+          })}
+        </div>
+
+        {/* Body */}
+        <div
+          style={{
+            padding: '20px 24px 22px',
             overflowY: 'auto',
             display: 'flex',
             flexDirection: 'column',
             gap: 20,
           }}
         >
-          <p
-            style={{
-              margin: 0,
-              fontSize: 13.5,
-              color: 'var(--text-muted)',
-              lineHeight: 1.6,
-            }}
-          >
-            {info?.description ||
-              'Быстрый и функциональный веб-клиент базы данных Shikimori с интеграцией видеоплееров Kodik/Anicli, строгой кинотеатральной эстетикой и полной поддержкой каталогов, списков и сообщества.'}
-          </p>
+          {tab === 'overview' ? (
+            <>
+              <p
+                style={{
+                  margin: 0,
+                  fontSize: 13.5,
+                  lineHeight: 1.65,
+                  color: 'var(--text-secondary)',
+                }}
+              >
+                {info?.description ||
+                  'Быстрый и современный веб-клиент Shikimori с собственным HLS-плеером, менеджером загрузок серий, умными уведомлениями об онгоингах и синхронизацией списков.'}
+              </p>
 
-          {/* Features */}
-          <div>
-            <h4
-              style={{
-                fontSize: 14,
-                fontWeight: 600,
-                color: 'var(--text-primary)',
-                margin: '0 0 10px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-              }}
-            >
-              <i
-                className="ti ti-circle-check"
-                style={{ color: 'var(--accent)' }}
-              />
-              <span>Возможности приложения</span>
-            </h4>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {(info?.features && info.features.length > 0
-                ? info.features
-                : defaultFeatures
-              ).map((f, i) => (
+              {/* Features Grid */}
+              <div>
                 <div
-                  key={i}
                   style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 10,
-                    fontSize: 13,
-                    color: 'var(--text-muted)',
+                    fontSize: 11,
+                    fontWeight: 700,
+                    letterSpacing: '0.08em',
+                    color: 'var(--text-dim)',
+                    marginBottom: 10,
                   }}
                 >
-                  <i
-                    className="ti ti-check"
-                    style={{
-                      color: 'var(--success, #4ade80)',
-                      fontSize: 14,
-                      flexShrink: 0,
-                    }}
-                  />
-                  <span>{f}</span>
+                  Ключевые возможности
                 </div>
-              ))}
-            </div>
-          </div>
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns:
+                      'repeat(auto-fit, minmax(240px, 1fr))',
+                    gap: 8,
+                  }}
+                >
+                  {features.map((feat) => (
+                    <div
+                      key={feat}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: 9,
+                        padding: '10px 12px',
+                        borderRadius: 11,
+                        background: 'rgba(255, 255, 255, 0.03)',
+                        border: '1px solid rgba(255, 255, 255, 0.07)',
+                        fontSize: 12.5,
+                        lineHeight: 1.45,
+                        color: '#e5e7eb',
+                      }}
+                    >
+                      <span
+                        style={{
+                          width: 6,
+                          height: 6,
+                          borderRadius: '50%',
+                          background: 'var(--accent)',
+                          marginTop: 6,
+                          flexShrink: 0,
+                        }}
+                      />
+                      <span>{feat}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
 
-          {/* Tech stack */}
-          <div>
-            <h4
+              {/* Tech Stack */}
+              <div>
+                <div
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 700,
+                    letterSpacing: '0.08em',
+                    color: 'var(--text-dim)',
+                    marginBottom: 10,
+                  }}
+                >
+                  Технологический стек
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  {stack.map((tech) => (
+                    <span
+                      key={tech}
+                      style={{
+                        padding: '4px 10px',
+                        borderRadius: 8,
+                        background: 'rgba(255, 255, 255, 0.05)',
+                        border: '1px solid rgba(255, 255, 255, 0.09)',
+                        fontSize: 11.5,
+                        fontWeight: 600,
+                        color: 'var(--text-secondary)',
+                        fontFamily:
+                          'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+                      }}
+                    >
+                      {tech}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              {changelog.length === 0 ? (
+                <div
+                  style={{
+                    textAlign: 'center',
+                    padding: '24px 0',
+                    color: 'var(--text-muted)',
+                    fontSize: 13,
+                  }}
+                >
+                  История изменений загружается...
+                </div>
+              ) : (
+                changelog.map((rel, idx) => (
+                  <div
+                    key={`${rel.version}-${idx}`}
+                    style={{
+                      padding: '14px 16px',
+                      borderRadius: 13,
+                      background:
+                        idx === 0
+                          ? 'rgba(var(--accent-rgb), 0.07)'
+                          : 'rgba(255, 255, 255, 0.025)',
+                      border: `1px solid ${
+                        idx === 0
+                          ? 'rgba(var(--accent-rgb), 0.28)'
+                          : 'rgba(255, 255, 255, 0.07)'
+                      }`,
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 8,
+                        marginBottom: 8,
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontSize: 13,
+                          fontWeight: 600,
+                          color: idx === 0 ? 'var(--accent)' : '#fff',
+                        }}
+                      >
+                        v{rel.version}
+                        {rel.title ? ` — ${rel.title}` : ''}
+                      </span>
+                      {rel.date && (
+                        <span
+                          style={{
+                            fontSize: 11.5,
+                            color: 'var(--text-dim)',
+                            flexShrink: 0,
+                          }}
+                        >
+                          {rel.date}
+                        </span>
+                      )}
+                    </div>
+                    <ul
+                      style={{
+                        margin: 0,
+                        paddingLeft: 18,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 5,
+                        fontSize: 12.5,
+                        lineHeight: 1.5,
+                        color: 'var(--text-secondary)',
+                      }}
+                    >
+                      {rel.changes.map((c, i) => (
+                        <li key={i}>{c}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Footer bar */}
+        <div
+          style={{
+            padding: '12px 24px',
+            borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 10,
+            fontSize: 12,
+            color: 'var(--text-dim)',
+          }}
+        >
+          <span>© {new Date().getFullYear()} Shiki MX App • Mxmpx</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+            <a
+              href="https://github.com/mxmpx/shikimxapp"
+              target="_blank"
+              rel="noreferrer"
               style={{
-                fontSize: 14,
-                fontWeight: 600,
-                color: 'var(--text-primary)',
-                margin: '0 0 10px',
-                display: 'flex',
+                color: 'var(--text-muted)',
+                textDecoration: 'none',
+                display: 'inline-flex',
                 alignItems: 'center',
-                gap: 8,
+                gap: 5,
+                fontWeight: 600,
               }}
             >
-              <i className="ti ti-code" style={{ color: 'var(--accent)' }} />
-              <span>Технологический стек</span>
-            </h4>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              {(info?.stack && info.stack.length > 0
-                ? info.stack
-                : defaultStack
-              ).map((item, i) => (
-                <span
-                  key={i}
-                  style={{
-                    padding: '4px 10px',
-                    borderRadius: 6,
-                    background: 'var(--sub-bg)',
-                    border: '1px solid var(--border-subtle)',
-                    fontSize: 12,
-                    fontWeight: 500,
-                    color: 'var(--text-muted)',
-                    fontFamily: 'ui-monospace, SFMono-Regular, monospace',
-                  }}
-                >
-                  {item}
-                </span>
-              ))}
-            </div>
-          </div>
-
-          {/* Footer link */}
-          <div
-            style={{
-              paddingTop: 10,
-              borderTop: '1px solid var(--border-subtle)',
-              display: 'flex',
-              justifyContent: 'center',
-            }}
-          >
+              <i className="ti ti-brand-github" style={{ fontSize: 15 }} />
+              GitHub
+            </a>
             <a
               href="https://shikimori.io"
               target="_blank"
               rel="noreferrer"
               style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                padding: '9px 18px',
-                borderRadius: 8,
-                background: 'var(--sub-bg)',
-                border: '1px solid var(--border-subtle)',
-                color: 'var(--text-primary)',
-                fontSize: 13,
-                fontWeight: 500,
+                color: 'var(--text-muted)',
                 textDecoration: 'none',
+                fontWeight: 600,
               }}
             >
-              <i
-                className="ti ti-brand-shikimori"
-                style={{ color: 'var(--accent)' }}
-              />
-              <span>Открыть Shikimori.io</span>
+              Shikimori.io
             </a>
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }

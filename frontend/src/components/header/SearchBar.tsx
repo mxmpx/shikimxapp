@@ -363,11 +363,20 @@ export function SearchBar({ onOpenAnime, onOpenManga }: SearchBarProps) {
                       {item.score ? (
                         <span
                           style={{
-                            color: 'var(--accent-gold, #ffd700)',
+                            color: 'var(--score-color)',
                             fontWeight: 600,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 3,
+                            fontVariantNumeric: 'tabular-nums',
                           }}
                         >
-                          ★ {item.score}
+                          <i
+                            className="ti ti-star-filled"
+                            aria-hidden="true"
+                            style={{ fontSize: 11 }}
+                          />
+                          {item.score}
                         </span>
                       ) : null}
                     </div>
@@ -402,7 +411,7 @@ export function SearchBar({ onOpenAnime, onOpenManga }: SearchBarProps) {
             border: `1px solid ${searchFocused ? 'var(--accent)' : 'var(--input-border)'}`,
             borderRadius: 20,
             padding: '6px 12px 6px 14px',
-            transition: 'all 0.18s ease',
+            transition: 'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease',
           }}
         >
           <i
@@ -584,7 +593,22 @@ export function SearchBar({ onOpenAnime, onOpenManga }: SearchBarProps) {
                     >
                       <span>{formatKind(item.kind, 'Аниме')}</span>
                       {item.score ? (
-                        <span style={{ color: '#ffd700' }}>★ {item.score}</span>
+                        <span
+                          style={{
+                            color: 'var(--score-color)',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 3,
+                            fontVariantNumeric: 'tabular-nums',
+                          }}
+                        >
+                          <i
+                            className="ti ti-star-filled"
+                            aria-hidden="true"
+                            style={{ fontSize: 11 }}
+                          />
+                          {item.score}
+                        </span>
                       ) : null}
                     </div>
                   </div>

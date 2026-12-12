@@ -22,6 +22,10 @@ import { OngoingSection } from '../components/explore/OngoingSection'
 import { CatalogFilterBar } from '../components/explore/CatalogFilterBar'
 import { CatalogGrid } from '../components/explore/CatalogGrid'
 import { ProfileSummarySection } from '../components/explore/ProfileSummarySection'
+import {
+  loadInterfaceSettings,
+  subscribeSettingsChanges,
+} from '../utils/userSettings'
 
 interface ExploreViewProps {
   onOpenAnime: (id: number) => void
@@ -41,7 +45,16 @@ export function ExploreView({
   const [hotTopics, setHotTopics] = useState<FeedTopic[]>([])
   const [news, setNews] = useState<NewsTopic[]>([])
   const [continueList, setContinueList] = useState<ContinueWatchingItem[]>([])
+  const [showContinueWatching, setShowContinueWatching] = useState<boolean>(
+    () => loadInterfaceSettings().showContinueWatching
+  )
   const [loadingExplore, setLoadingExplore] = useState(true)
+
+  useEffect(() => {
+    return subscribeSettingsChanges(() => {
+      setShowContinueWatching(loadInterfaceSettings().showContinueWatching)
+    })
+  }, [])
   const [exploreError, setExploreError] = useState<string | null>(null)
   const [exploreReloadTick, setExploreReloadTick] = useState(0)
 
@@ -167,11 +180,13 @@ export function ExploreView({
   return (
     <div className="page-container">
       {/* 1. Continue Watching Banner */}
-      <ContinueWatchingBanner
-        continueList={continueList}
-        onOpenAnime={onOpenAnime}
-        onDeleteContinue={handleDeleteContinue}
-      />
+      {showContinueWatching && (
+        <ContinueWatchingBanner
+          continueList={continueList}
+          onOpenAnime={onOpenAnime}
+          onDeleteContinue={handleDeleteContinue}
+        />
+      )}
 
       {exploreError && (
         <div

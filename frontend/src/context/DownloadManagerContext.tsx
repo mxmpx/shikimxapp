@@ -16,6 +16,7 @@ import {
   HlsQualitySource,
   startEpisodeDownloadJob,
 } from '../api/client'
+import { useToast } from './ToastContext'
 
 export type ManagedDownloadStage = DownloadJobStage | 'queued'
 
@@ -128,6 +129,7 @@ export const DownloadManagerProvider: React.FC<{
   const [isOpen, setIsOpen] = useState(false)
   const autoSavedIdsRef = useRef<Set<string>>(new Set())
   const launchingIdsRef = useRef<Set<string>>(new Set())
+  const { showToast } = useToast()
 
   const toggleOpen = useCallback(() => {
     setIsOpen((prev) => !prev)
@@ -379,6 +381,13 @@ export const DownloadManagerProvider: React.FC<{
 
       for (const jid of readyToSave) {
         triggerBrowserSave(getDownloadJobFileUrl(jid))
+        const finished = downloadsRef.current.find((d) => d.id === jid)
+        showToast(
+          finished
+            ? `Готово: ${finished.animeTitle} — Серия ${finished.episodeOrdinal}`
+            : 'Серия готова и сохраняется',
+          'success'
+        )
       }
     }
 

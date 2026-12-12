@@ -59,7 +59,7 @@ export function CatalogFilterBar({
           <h2
             style={{
               fontSize: 20,
-              fontWeight: 800,
+              fontWeight: 600,
               color: 'var(--text-primary)',
               margin: 0,
             }}

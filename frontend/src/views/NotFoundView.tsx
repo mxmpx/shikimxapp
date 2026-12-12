@@ -38,7 +38,7 @@ export const NotFoundView: React.FC<NotFoundViewProps> = ({
           aria-hidden="true"
           style={{
             fontSize: 56,
-            fontWeight: 800,
+            fontWeight: 600,
             lineHeight: 1,
             letterSpacing: '-0.04em',
             color: 'var(--accent-primary, #818cf8)',

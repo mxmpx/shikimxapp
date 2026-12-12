@@ -3,7 +3,13 @@ const DUB_PREF_KEY = 'shikimx_dub_pref_v1'
 const QUALITY_PREF_KEY = 'shikimx_quality_pref_v1'
 const AUTO_NEXT_KEY = 'shikimx_auto_next_v1'
 const AUTO_MARK_KEY = 'shikimx_auto_mark_watched_v1'
+const AUTO_SKIP_OP_KEY = 'shikimx_auto_skip_op_v1'
+const AUTO_SKIP_ED_KEY = 'shikimx_auto_skip_ed_v1'
+const DEFAULT_SPEED_KEY = 'shikimx_default_speed_v1'
+const DEFAULT_VOLUME_KEY = 'shikimx_default_volume_v1'
 const MAX_PROGRESS_ENTRIES = 200
+
+const ALLOWED_SPEEDS = new Set([0.5, 0.75, 1, 1.25, 1.5, 2])
 
 interface ProgressEntry {
   time: number
@@ -82,6 +88,19 @@ export function saveEpisodeProgress(
   writeJson(PROGRESS_KEY, map)
 }
 
+export function getEpisodeProgressCount(): number {
+  const map = readJson<Record<string, ProgressEntry>>(PROGRESS_KEY, {})
+  return Object.keys(map).length
+}
+
+export function clearEpisodeProgress(): void {
+  try {
+    localStorage.removeItem(PROGRESS_KEY)
+  } catch {
+    // ignore
+  }
+}
+
 export function getPreferredDub(animeId: number): string | null {
   if (!animeId) return null
   const map = readJson<Record<string, string>>(DUB_PREF_KEY, {})
@@ -101,6 +120,19 @@ export function getLastGlobalDub(): string | null {
   return map['__last_global__'] || null
 }
 
+export function getPreferredDubCount(): number {
+  const map = readJson<Record<string, string>>(DUB_PREF_KEY, {})
+  return Object.keys(map).filter((k) => k !== '__last_global__').length
+}
+
+export function clearPreferredDubs(): void {
+  try {
+    localStorage.removeItem(DUB_PREF_KEY)
+  } catch {
+    // ignore
+  }
+}
+
 export function getPreferredQuality(): string | null {
   try {
     return localStorage.getItem(QUALITY_PREF_KEY) || null
@@ -110,9 +142,12 @@ export function getPreferredQuality(): string | null {
 }
 
 export function savePreferredQuality(label: string): void {
-  if (!label) return
   try {
-    localStorage.setItem(QUALITY_PREF_KEY, label)
+    if (!label) {
+      localStorage.removeItem(QUALITY_PREF_KEY)
+    } else {
+      localStorage.setItem(QUALITY_PREF_KEY, label)
+    }
   } catch {
     // ignore
   }
@@ -147,6 +182,78 @@ export function getAutoMarkWatchedEnabled(): boolean {
 export function setAutoMarkWatchedEnabled(enabled: boolean): void {
   try {
     localStorage.setItem(AUTO_MARK_KEY, enabled ? '1' : '0')
+  } catch {
+    // ignore
+  }
+}
+
+export function getAutoSkipOpeningEnabled(): boolean {
+  try {
+    return localStorage.getItem(AUTO_SKIP_OP_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function setAutoSkipOpeningEnabled(enabled: boolean): void {
+  try {
+    localStorage.setItem(AUTO_SKIP_OP_KEY, enabled ? '1' : '0')
+  } catch {
+    // ignore
+  }
+}
+
+export function getAutoSkipEndingEnabled(): boolean {
+  try {
+    return localStorage.getItem(AUTO_SKIP_ED_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function setAutoSkipEndingEnabled(enabled: boolean): void {
+  try {
+    localStorage.setItem(AUTO_SKIP_ED_KEY, enabled ? '1' : '0')
+  } catch {
+    // ignore
+  }
+}
+
+export function getDefaultPlaybackSpeed(): number {
+  try {
+    const raw = Number(localStorage.getItem(DEFAULT_SPEED_KEY))
+    return ALLOWED_SPEEDS.has(raw) ? raw : 1
+  } catch {
+    return 1
+  }
+}
+
+export function setDefaultPlaybackSpeed(speed: number): void {
+  if (!ALLOWED_SPEEDS.has(speed)) return
+  try {
+    localStorage.setItem(DEFAULT_SPEED_KEY, String(speed))
+  } catch {
+    // ignore
+  }
+}
+
+export function getDefaultVolume(): number {
+  try {
+    const raw = localStorage.getItem(DEFAULT_VOLUME_KEY)
+    if (raw === null) return 0.9
+    const val = Number(raw)
+    if (!Number.isFinite(val)) return 0.9
+    return Math.max(0, Math.min(1, Math.round(val * 100) / 100))
+  } catch {
+    return 0.9
+  }
+}
+
+export function setDefaultVolume(volume: number): void {
+  if (!Number.isFinite(volume)) return
+  const clamped = Math.max(0, Math.min(1, Math.round(volume * 100) / 100))
+  try {
+    localStorage.setItem(DEFAULT_VOLUME_KEY, String(clamped))
   } catch {
     // ignore
   }

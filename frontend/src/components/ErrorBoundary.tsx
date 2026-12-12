@@ -65,7 +65,7 @@ export class ErrorBoundary extends React.Component<
           <h2
             style={{
               fontSize: 20,
-              fontWeight: 800,
+              fontWeight: 600,
               color: 'var(--text-primary)',
               margin: '0 0 8px',
             }}

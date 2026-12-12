@@ -9,6 +9,7 @@ interface SeasonalHeroBannerProps {
         russian: string
         name: string
         image?: string
+        banner_image?: string
         score?: string | number
       }
   onOpenAnime: (id: number) => void
@@ -20,6 +21,8 @@ export function SeasonalHeroBanner({
   onOpenAnime,
   onRandomAnime,
 }: SeasonalHeroBannerProps) {
+  const heroImage = featuredAnime.image || ''
+
   return (
     <div
       className="reveal-pop"
@@ -36,7 +39,7 @@ export function SeasonalHeroBanner({
         alignItems: 'center',
       }}
     >
-      {featuredAnime.image && (
+      {heroImage && (
         <div
           style={{
             position: 'absolute',
@@ -44,17 +47,29 @@ export function SeasonalHeroBanner({
             right: 0,
             bottom: 0,
             width: '58%',
-            backgroundImage: `url(${featuredAnime.image})`,
-            backgroundSize: 'cover',
-            backgroundPosition: 'center 20%',
             maskImage:
               'linear-gradient(to right, transparent 0%, rgba(0,0,0,0.5) 25%, #000 80%)',
             WebkitMaskImage:
               'linear-gradient(to right, transparent 0%, rgba(0,0,0,0.5) 25%, #000 80%)',
-            opacity: 0.65,
+            opacity: 0.72,
             pointerEvents: 'none',
           }}
-        />
+        >
+          <img
+            src={heroImage}
+            alt=""
+            aria-hidden="true"
+            loading="eager"
+            decoding="async"
+            style={{
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              objectPosition: 'center 20%',
+              display: 'block',
+            }}
+          />
+        </div>
       )}
 
       <div
@@ -139,8 +154,23 @@ export function SeasonalHeroBanner({
             maxWidth: 520,
           }}
         >
-          Синхронизация списков Shikimori, мульти-агрегатор озвучек и встроенный
-          плеер для непрерывного просмотра.
+          {(() => {
+            const parts: string[] = []
+            if ('kind' in featuredAnime && featuredAnime.kind) {
+              parts.push(featuredAnime.kind)
+            }
+            if (
+              'studios' in featuredAnime &&
+              featuredAnime.studios &&
+              featuredAnime.studios !== 'Студия не указана'
+            ) {
+              parts.push(featuredAnime.studios)
+            }
+            if (parts.length > 0) {
+              return `${parts.join(' · ')} — онгоинг сезона, доступен к просмотру в ShikiPlayer`
+            }
+            return 'Популярный онгоинг сезона — озвучки, расписание серий и встроенный ShikiPlayer'
+          })()}
         </p>
 
         <div

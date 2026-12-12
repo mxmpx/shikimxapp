@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client'
 import App from './App'
 import './index.css'
 import { applyConfigToDOM } from './config/appConfig'
+import { ToastProvider } from './context/ToastContext'
 import { DownloadManagerProvider } from './context/DownloadManagerContext'
 
 const DevAgentation = import.meta.env.DEV
@@ -28,9 +29,11 @@ if (
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <DownloadManagerProvider>
-      <App />
-    </DownloadManagerProvider>
+    <ToastProvider>
+      <DownloadManagerProvider>
+        <App />
+      </DownloadManagerProvider>
+    </ToastProvider>
     {DevAgentation && (
       <React.Suspense fallback={null}>
         <DevAgentation endpoint="http://localhost:4747" />

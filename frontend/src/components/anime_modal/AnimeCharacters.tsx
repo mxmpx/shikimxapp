@@ -1,6 +1,7 @@
-import React, { useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { SectionLabel } from '../AnimeModalIcons'
 import { CharacterItem } from '../../types/anime'
+import { formatCharacterRole } from '../../utils/formatters'
 
 interface AnimeCharactersProps {
   characters?: CharacterItem[]
@@ -8,8 +9,65 @@ interface AnimeCharactersProps {
 
 export function AnimeCharacters({ characters }: AnimeCharactersProps) {
   const [hoveredCard, setHoveredCard] = useState<number | null>(null)
+  const stripRef = useRef<HTMLDivElement>(null)
 
-  if (!characters || characters.length === 0) {
+  const sortedCharacters = useMemo(() => {
+    if (!characters || characters.length === 0) return []
+    return [...characters].sort((a, b) => {
+      const aMain = formatCharacterRole(a.role).includes('Главный') ? 0 : 1
+      const bMain = formatCharacterRole(b.role).includes('Главный') ? 0 : 1
+      return aMain - bMain
+    })
+  }, [characters])
+
+  useEffect(() => {
+    const el = stripRef.current
+    if (!el) return
+
+    let targetLeft = el.scrollLeft
+    let rafId: number | null = null
+
+    const animateWheel = () => {
+      const diff = targetLeft - el.scrollLeft
+      if (Math.abs(diff) < 0.8) {
+        el.scrollLeft = targetLeft
+        rafId = null
+        return
+      }
+      el.scrollLeft += diff * 0.2
+      rafId = window.requestAnimationFrame(animateWheel)
+    }
+
+    const onNativeWheel = (e: WheelEvent) => {
+      if (el.scrollWidth <= el.clientWidth) return
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        const maxLeft = el.scrollWidth - el.clientWidth
+        const atStart = el.scrollLeft <= 1 && e.deltaY < 0
+        const atEnd = el.scrollLeft >= maxLeft - 1 && e.deltaY > 0
+        if (!atStart && !atEnd) {
+          e.preventDefault()
+          if (rafId === null) {
+            targetLeft = el.scrollLeft
+          }
+          targetLeft = Math.max(
+            0,
+            Math.min(maxLeft, targetLeft + e.deltaY * 1.15)
+          )
+          if (rafId === null) {
+            rafId = window.requestAnimationFrame(animateWheel)
+          }
+        }
+      }
+    }
+
+    el.addEventListener('wheel', onNativeWheel, { passive: false })
+    return () => {
+      el.removeEventListener('wheel', onNativeWheel)
+      if (rafId !== null) window.cancelAnimationFrame(rafId)
+    }
+  }, [sortedCharacters.length])
+
+  if (sortedCharacters.length === 0) {
     return null
   }
 
@@ -32,7 +90,8 @@ export function AnimeCharacters({ characters }: AnimeCharactersProps) {
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          marginBottom: 16,
+          gap: 10,
+          marginBottom: 14,
         }}
       >
         <SectionLabel icon="ti ti-users" style={{ marginBottom: 0 }}>
@@ -53,10 +112,12 @@ export function AnimeCharacters({ characters }: AnimeCharactersProps) {
           }}
         >
           <i className="ti ti-users" style={{ fontSize: 12 }} />
-          <span>{characters.length} персонажей</span>
+          <span>{sortedCharacters.length} персонажей</span>
         </div>
       </div>
+
       <div
+        ref={stripRef}
         tabIndex={0}
         role="region"
         aria-label="Персонажи и сэйю"
@@ -67,12 +128,15 @@ export function AnimeCharacters({ characters }: AnimeCharactersProps) {
           maxWidth: '100%',
           minWidth: 0,
           WebkitOverflowScrolling: 'touch',
+          scrollbarWidth: 'thin',
           padding: '8px 4px 12px 4px',
           outline: 'none',
         }}
       >
-        {characters.map((char) => {
+        {sortedCharacters.map((char) => {
           const isHovered = hoveredCard === char.id
+          const roleRu = formatCharacterRole(char.role)
+          const isMain = roleRu.includes('Главный')
           return (
             <div
               key={char.id}
@@ -86,7 +150,6 @@ export function AnimeCharacters({ characters }: AnimeCharactersProps) {
                 flexDirection: 'column',
                 alignItems: 'center',
                 gap: 10,
-                cursor: 'pointer',
                 background: isHovered
                   ? 'var(--card-hover-bg)'
                   : 'var(--card-bg)',
@@ -109,6 +172,7 @@ export function AnimeCharacters({ characters }: AnimeCharactersProps) {
                 alt={char.name}
                 loading="lazy"
                 decoding="async"
+                draggable={false}
                 onError={(e) => {
                   const target = e.currentTarget as HTMLImageElement
                   if (
@@ -150,17 +214,13 @@ export function AnimeCharacters({ characters }: AnimeCharactersProps) {
                     borderRadius: 999,
                     fontSize: 9.5,
                     fontWeight: 700,
-                    background:
-                      char.role === 'Главный'
-                        ? 'rgba(var(--accent-rgb), 0.18)'
-                        : 'rgba(255,255,255,0.06)',
-                    color:
-                      char.role === 'Главный'
-                        ? 'var(--accent)'
-                        : 'var(--text-dim)',
+                    background: isMain
+                      ? 'rgba(var(--accent-rgb), 0.18)'
+                      : 'rgba(255,255,255,0.06)',
+                    color: isMain ? 'var(--accent)' : 'var(--text-dim)',
                   }}
                 >
-                  {char.role}
+                  {roleRu}
                 </div>
               </div>
             </div>

@@ -11,12 +11,11 @@ import {
 } from '../api/client'
 import { useAnimeStreams } from '../hooks/useAnimeStreams'
 import { getAutoMarkWatchedEnabled } from '../utils/playerPreferences'
+import { useToast } from '../context/ToastContext'
 import {
   ShikimoriIcon,
-  WorldArtIcon,
   KinopoiskIcon,
   MalIcon,
-  StarIcon,
   ExternalSiteIcon,
 } from './AnimeModalIcons'
 import { AnimeCommunitySection } from './anime_modal/AnimeCommunitySection'
@@ -30,9 +29,10 @@ import { AnimeRelatedTimeline } from './anime_modal/AnimeRelatedTimeline'
 interface AnimeModalProps {
   animeId: number
   onClose: () => void
+  footer?: React.ReactNode
 }
 
-export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
+export function AnimeModal({ animeId, onClose, footer }: AnimeModalProps) {
   const [anime, setAnime] = useState<AnimeDetail | null>(null)
   const [community, setCommunity] = useState<AnimeCommunityData | null>(null)
   const [externalScores, setExternalScores] =
@@ -47,6 +47,7 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
   const [hoverRating, setHoverRating] = useState(0)
   const [userNote, setUserNote] = useState('')
   const [savedSuccess, setSavedSuccess] = useState(false)
+  const { showToast } = useToast()
 
   // Player & streams state (extracted into useAnimeStreams hook)
   const {
@@ -228,6 +229,7 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
       )
       if (ok) {
         setSavedSuccess(true)
+        showToast('Изменения в списке сохранены', 'success')
         setTimeout(() => setSavedSuccess(false), 3000)
       }
     } catch (err) {
@@ -275,6 +277,7 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
           setUserEpisode(episodeOrdinal)
           setUserStatus(nextStatus)
           setSavedSuccess(true)
+          showToast(`Серия ${episodeOrdinal} отмечена просмотренной`, 'success')
           setTimeout(() => setSavedSuccess(false), 3000)
         }
       } catch {
@@ -569,10 +572,6 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
     `https://www.kinopoisk.ru/index.php?kp_query=${encodeURIComponent(title)}`
   const malDirect = extLinks.find((l) => l.kind === 'myanimelist')?.url
   const malUrl = malDirect || `https://myanimelist.net/anime/${anime.id}`
-  const waDirect = extLinks.find((l) => l.kind === 'world_art')?.url
-  const waUrl =
-    waDirect ||
-    `https://yandex.ru/search/?text=${encodeURIComponent(`site:world-art.ru ${title}`)}`
   const crDirect = extLinks.find((l) => l.kind === 'crunchyroll')?.url
   const officialSite = extLinks.find((l) => l.kind === 'official_site')?.url
   const ruWiki = extLinks.find(
@@ -629,12 +628,12 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
           justifyContent: 'center',
           cursor: 'pointer',
           zIndex: 10,
-          transition: 'all 0.18s ease',
+          transition: 'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease',
         }}
         onMouseEnter={(e) => {
           e.currentTarget.style.color = 'var(--text-primary)'
           e.currentTarget.style.background = 'var(--subtle-hover-bg)'
-          e.currentTarget.style.transform = 'scale(1.05)'
+          e.currentTarget.style.opacity = '0.92'
         }}
         onMouseLeave={(e) => {
           e.currentTarget.style.color = 'var(--text-muted)'
@@ -729,15 +728,6 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
                   }}
                 />
                 <div
-                  style={{
-                    position: 'absolute',
-                    inset: 0,
-                    background:
-                      'linear-gradient(to top, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.2) 45%, transparent 70%)',
-                    pointerEvents: 'none',
-                  }}
-                />
-                <div
                   className="poster-zoom-btn"
                   style={{
                     position: 'absolute',
@@ -764,67 +754,6 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
                     style={{ fontSize: 13, color: 'var(--accent)' }}
                   />
                   <span>На весь экран</span>
-                </div>
-                {/* Score badge at poster bottom */}
-                <div
-                  className="poster-score-badge"
-                  onClick={(e) => e.stopPropagation()}
-                  style={{
-                    position: 'absolute',
-                    bottom: 10,
-                    left: 10,
-                    right: 10,
-                    borderRadius: 12,
-                    padding: '8px 12px',
-                    background: 'rgba(10, 5, 20, 0.88)',
-                    backdropFilter: 'blur(16px)',
-                    border: '1px solid rgba(255, 215, 0, 0.4)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 6,
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    boxShadow: '0 4px 16px rgba(0,0,0,0.4)',
-                    cursor: 'default',
-                  }}
-                >
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 5,
-                      flexShrink: 0,
-                    }}
-                  >
-                    <StarIcon filled={true} size={16} />
-                    <span
-                      style={{
-                        color: '#ffd700',
-                        fontWeight: 800,
-                        fontSize: 16,
-                        lineHeight: 1,
-                      }}
-                    >
-                      {shikiScore}
-                    </span>
-                    <span
-                      style={{ color: 'rgba(255,255,255,0.45)', fontSize: 12 }}
-                    >
-                      / 10
-                    </span>
-                  </div>
-                  <div
-                    className="poster-score-source"
-                    style={{
-                      color: 'rgba(255,255,255,0.55)',
-                      fontSize: 12,
-                      fontWeight: 500,
-                      flexShrink: 0,
-                    }}
-                  >
-                    Shikimori
-                  </div>
                 </div>
               </div>
 
@@ -855,7 +784,7 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
                     background: '#ffffff',
                     color: '#111827',
                     fontSize: 13,
-                    fontWeight: 800,
+                    fontWeight: 600,
                     cursor: 'pointer',
                     boxShadow: '0 2px 8px rgba(0,0,0,0.25)',
                     transition: 'transform 0.15s ease',
@@ -869,44 +798,6 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
                 >
                   <ShikimoriIcon size={16} color="#111827" />
                   <span>{shikiScore}</span>
-                </div>
-
-                {/* World Art Badge */}
-                <div
-                  className="reveal-pop stagger-2"
-                  title={
-                    externalScores?.wa
-                      ? `World Art: ${externalScores.wa.toFixed(1)}`
-                      : 'World Art'
-                  }
-                  onClick={() => waUrl && window.open(waUrl, '_blank')}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 5,
-                    padding: '6px 10px',
-                    borderRadius: 8,
-                    background: '#851414',
-                    color: '#ffffff',
-                    fontSize: 13,
-                    fontWeight: 800,
-                    fontVariantNumeric: 'tabular-nums',
-                    cursor: 'pointer',
-                    boxShadow: '0 2px 8px rgba(133, 20, 20, 0.4)',
-                    transition: 'transform 0.15s ease',
-                  }}
-                  onMouseEnter={(e) =>
-                    (e.currentTarget.style.transform = 'translateY(-1px)')
-                  }
-                  onMouseLeave={(e) =>
-                    (e.currentTarget.style.transform = 'none')
-                  }
-                >
-                  <WorldArtIcon width={26} height={14} color="#ffffff" />
-                  {externalScores?.wa ? (
-                    <span>{externalScores.wa.toFixed(1)}</span>
-                  ) : null}
                 </div>
 
                 {/* КиноПоиск Badge */}
@@ -944,7 +835,7 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
                   <KinopoiskIcon size={16} />
                   <span
                     style={{
-                      fontWeight: 800,
+                      fontWeight: 600,
                       fontSize: externalScores?.kp ? 13 : 12,
                       color: '#ff7a00',
                       fontVariantNumeric: 'tabular-nums',
@@ -977,7 +868,7 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
                     background: '#2e51a2',
                     color: '#ffffff',
                     fontSize: 13,
-                    fontWeight: 800,
+                    fontWeight: 600,
                     fontVariantNumeric: 'tabular-nums',
                     cursor: 'pointer',
                     boxShadow: '0 2px 8px rgba(46, 81, 162, 0.4)',
@@ -1057,7 +948,7 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
                       gap: 8,
                       textDecoration: 'none',
                       boxSizing: 'border-box',
-                      transition: 'all 0.2s ease',
+                      transition: 'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease',
                     }}
                   >
                     <i
@@ -1068,30 +959,73 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
                   </a>
                 )}
 
-                {anime.shikimori_url && (
-                  <a
-                    href={anime.shikimori_url}
-                    target="_blank"
-                    rel="noreferrer"
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 14,
+                    padding: '6px 0',
+                  }}
+                >
+                  {anime.shikimori_url && (
+                    <a
+                      href={anime.shikimori_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 5,
+                        fontSize: 12,
+                        color: 'var(--text-dim)',
+                        textDecoration: 'none',
+                        transition: 'color 0.2s ease',
+                      }}
+                    >
+                      <i
+                        className="ti ti-arrow-up-right"
+                        style={{ fontSize: 13 }}
+                      />
+                      <span>Shikimori</span>
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const shareUrl = `${window.location.origin}/animes/${animeId}`
+                      try {
+                        if (navigator.share) {
+                          await navigator.share({ title, url: shareUrl })
+                          return
+                        }
+                      } catch {
+                        // fallback to clipboard
+                      }
+                      try {
+                        await navigator.clipboard.writeText(shareUrl)
+                        showToast('Ссылка на аниме скопирована', 'success')
+                      } catch {
+                        showToast('Не удалось скопировать ссылку', 'error')
+                      }
+                    }}
                     style={{
-                      display: 'flex',
+                      background: 'none',
+                      border: 'none',
+                      padding: 0,
+                      display: 'inline-flex',
                       alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: 6,
-                      padding: '6px 0',
+                      gap: 5,
                       fontSize: 12,
                       color: 'var(--text-dim)',
-                      textDecoration: 'none',
+                      cursor: 'pointer',
                       transition: 'color 0.2s ease',
                     }}
                   >
-                    <i
-                      className="ti ti-arrow-up-right"
-                      style={{ fontSize: 13 }}
-                    />
-                    <span>Открыть на Shikimori</span>
-                  </a>
-                )}
+                    <i className="ti ti-share-3" style={{ fontSize: 13 }} />
+                    <span>Поделиться</span>
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -1134,9 +1068,8 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
               <div
                 style={{
                   color: '#9ca3af',
-                  fontWeight: 800,
+                  fontWeight: 600,
                   fontSize: 12.5,
-                  textTransform: 'uppercase',
                   letterSpacing: '0.04em',
                   marginBottom: 4,
                 }}
@@ -1148,7 +1081,6 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
                   { id: 'shiki', name: 'Shikimori', url: shikiUrl },
                   { id: 'kp', name: 'КиноПоиск', url: kpUrl },
                   { id: 'mal', name: 'MyAnimeList', url: malUrl },
-                  { id: 'wa', name: 'World Art', url: waUrl },
                   officialSite
                     ? {
                         id: 'official',
@@ -1192,7 +1124,7 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
                         textDecoration: 'none',
                         fontSize: 12.5,
                         fontWeight: 600,
-                        transition: 'all 0.15s ease',
+                        transition: 'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease',
                       }}
                       onMouseEnter={(e) => {
                         e.currentTarget.style.color = 'var(--accent)'
@@ -1237,7 +1169,7 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
                 id="anime-modal-title"
                 className="title-main"
                 style={{
-                  fontWeight: 800,
+                  fontWeight: 600,
                   fontSize: 'clamp(20px, 3.8vw, 32px)',
                   lineHeight: 1.16,
                   margin: 0,
@@ -1307,6 +1239,7 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
             </div>
           </div>
         </div>
+        {footer}
       </div>
 
       {/* Bottom scroll vignette */}
@@ -1516,7 +1449,7 @@ export function AnimeModal({ animeId, onClose }: AnimeModalProps) {
                       boxShadow: isPoster
                         ? '0 0 100px rgba(var(--accent-rgb), 0.3), 0 30px 80px rgba(0,0,0,0.95)'
                         : '0 0 90px rgba(var(--accent-rgb), 0.2), 0 30px 70px rgba(0,0,0,0.9)',
-                      transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
+                      transition: 'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease',
                       display: 'block',
                     }}
                   />

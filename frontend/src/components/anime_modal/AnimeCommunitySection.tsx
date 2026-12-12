@@ -149,9 +149,8 @@ export function AnimeCommunitySection({
             <span
               style={{
                 color: '#818cf8',
-                fontWeight: 800,
+                fontWeight: 600,
                 fontSize: 13,
-                textTransform: 'uppercase',
                 letterSpacing: '0.04em',
               }}
             >
@@ -192,13 +191,13 @@ export function AnimeCommunitySection({
                   border: '1px solid rgba(255,255,255,0.08)',
                   cursor: 'pointer',
                   background: 'rgba(255,255,255,0.05)',
-                  transition: 'all 0.18s ease',
+                  transition: 'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease',
                   display: 'block',
                 }}
                 onMouseEnter={(e) => {
                   e.currentTarget.style.borderColor =
                     'rgba(255, 255, 255, 0.25)'
-                  e.currentTarget.style.transform = 'scale(1.08)'
+                  e.currentTarget.style.opacity = '0.92'
                   e.currentTarget.style.boxShadow =
                     '0 4px 12px rgba(0, 0, 0, 0.4)'
                 }}

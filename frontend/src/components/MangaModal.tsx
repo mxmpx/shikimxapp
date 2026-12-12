@@ -6,6 +6,7 @@ import {
   deleteUserRate,
 } from '../api/client'
 import { formatKind, formatStatus } from '../utils/formatters'
+import { useToast } from '../context/ToastContext'
 
 interface MangaModalProps {
   mangaId: number
@@ -35,6 +36,7 @@ function stripHtml(html?: string): string {
 
 export function MangaModal({ mangaId, onClose, onOpenAnime }: MangaModalProps) {
   const [manga, setManga] = useState<MangaItem | null>(null)
+  const { showToast } = useToast()
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [tab, setTab] = useState<'info' | 'characters' | 'related'>('info')
@@ -186,12 +188,12 @@ export function MangaModal({ mangaId, onClose, onOpenAnime }: MangaModalProps) {
           zIndex: 60,
           backdropFilter: 'blur(12px)',
           boxShadow: '0 4px 16px rgba(0, 0, 0, 0.25)',
-          transition: 'all 0.18s ease',
+          transition: 'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease',
         }}
         onMouseEnter={(e) => {
           e.currentTarget.style.color = 'var(--text-primary)'
           e.currentTarget.style.borderColor = 'var(--accent)'
-          e.currentTarget.style.transform = 'scale(1.05)'
+          e.currentTarget.style.opacity = '0.92'
         }}
         onMouseLeave={(e) => {
           e.currentTarget.style.color = 'var(--text-muted)'
@@ -439,6 +441,47 @@ export function MangaModal({ mangaId, onClose, onOpenAnime }: MangaModalProps) {
                     <i className="ti ti-external-link" /> Открыть на Shikimori
                   </a>
                 )}
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const shareUrl = `${window.location.origin}/mangas/${mangaId}`
+                    try {
+                      if (navigator.share) {
+                        await navigator.share({
+                          title: manga?.russian || manga?.name || 'Манга',
+                          url: shareUrl,
+                        })
+                        return
+                      }
+                    } catch {
+                      // fallback to clipboard
+                    }
+                    try {
+                      await navigator.clipboard.writeText(shareUrl)
+                      showToast('Ссылка скопирована', 'success')
+                    } catch {
+                      showToast('Не удалось скопировать ссылку', 'error')
+                    }
+                  }}
+                  style={{
+                    marginTop: 8,
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                    padding: '8px 12px',
+                    borderRadius: 8,
+                    border: '1px solid var(--border-subtle)',
+                    background: 'var(--sub-bg)',
+                    color: 'var(--text-secondary)',
+                    fontSize: 12.5,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <i className="ti ti-share-3" /> Поделиться ссылкой
+                </button>
               </div>
 
               {/* Main */}

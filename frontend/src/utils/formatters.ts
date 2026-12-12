@@ -115,3 +115,210 @@ export function decodeHtmlEntities(text?: string | null): string {
     })
     .replace(/\u00A0/g, ' ')
 }
+
+const FRANCHISE_LOWER_WORDS = new Set([
+  'no',
+  'wa',
+  'to',
+  'ni',
+  'de',
+  'wo',
+  'ga',
+  'kara',
+  'of',
+  'the',
+  'and',
+  'in',
+  'on',
+  'at',
+  'for',
+  'a',
+  'an',
+  'vs',
+])
+
+const ROMAN_NUMERALS = new Set([
+  'ii',
+  'iii',
+  'iv',
+  'v',
+  'vi',
+  'vii',
+  'viii',
+  'ix',
+  'x',
+])
+
+/**
+ * Format raw Shikimori franchise slug (e.g. "[oshi_no_ko]", "shingeki_no_kyojin")
+ * into a clean human-readable title ("Oshi no Ko", "Shingeki no Kyojin").
+ */
+export function formatFranchise(franchise?: string | null): string {
+  if (!franchise) return ''
+  const cleaned = String(franchise)
+    .trim()
+    .replace(/^\[+|\]+$/g, '')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!cleaned) return ''
+
+  return cleaned
+    .split(' ')
+    .map((word, idx) => {
+      const lower = word.toLowerCase()
+      if (ROMAN_NUMERALS.has(lower)) return lower.toUpperCase()
+      if (idx > 0 && FRANCHISE_LOWER_WORDS.has(lower)) return lower
+      return lower.charAt(0).toUpperCase() + lower.slice(1)
+    })
+    .join(' ')
+}
+
+const RU_MONTHS_GEN = [
+  'января',
+  'февраля',
+  'марта',
+  'апреля',
+  'мая',
+  'июня',
+  'июля',
+  'августа',
+  'сентября',
+  'октября',
+  'ноября',
+  'декабря',
+]
+
+/**
+ * Format ISO date ("2023-04-12", "2023-04", "2023") into readable Russian date ("12 апреля 2023 г.").
+ */
+export function formatRuDate(raw?: string | null): string {
+  if (!raw) return ''
+  const s = String(raw).trim()
+  if (!s) return ''
+
+  const full = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s)
+  if (full) {
+    const year = Number(full[1])
+    const month = Number(full[2])
+    const day = Number(full[3])
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      return `${day} ${RU_MONTHS_GEN[month - 1]} ${year} г.`
+    }
+  }
+
+  const ym = /^(\d{4})-(\d{1,2})$/.exec(s)
+  if (ym) {
+    const year = Number(ym[1])
+    const month = Number(ym[2])
+    if (month >= 1 && month <= 12) {
+      return `${RU_MONTHS_GEN[month - 1]} ${year} г.`
+    }
+  }
+
+  if (/^\d{4}$/.test(s)) {
+    return `${s} г.`
+  }
+
+  return s
+}
+
+/**
+ * Format anime/manga release period from aired_on and optional released_on.
+ */
+export function formatReleasePeriod(
+  airedOn?: string | null,
+  releasedOn?: string | null
+): string {
+  const start = formatRuDate(airedOn)
+  const end = formatRuDate(releasedOn)
+  if (start && end && start !== end) {
+    return `с ${start} по ${end}`
+  }
+  if (start && end && start === end) {
+    return start
+  }
+  if (start) {
+    return `с ${start}`
+  }
+  if (end) {
+    return end
+  }
+  return '—'
+}
+
+const RATING_LABELS: Record<string, string> = {
+  g: 'G (0+)',
+  pg: 'PG (6+)',
+  pg_13: 'PG-13 (13+)',
+  r: 'R-17 (17+)',
+  r_plus: 'R+ (17+)',
+  rx: 'Rx (18+)',
+  none: 'Без рейтинга',
+}
+
+/**
+ * Format age rating enum ("PG_13", "R_PLUS", ...) into readable label ("PG-13 (13+)").
+ */
+export function formatRating(rating?: string | null, fallback = '—'): string {
+  if (!rating) return fallback
+  const key = String(rating).trim().toLowerCase().replace(/[\s-]+/g, '_')
+  if (!key) return fallback
+  return RATING_LABELS[key] ?? String(rating).replace(/_/g, '-')
+}
+
+const SOURCE_LABELS: Record<string, string> = {
+  manga: 'Манга',
+  light_novel: 'Ранобэ',
+  novel: 'Новелла',
+  original: 'Оригинал',
+  visual_novel: 'Визуальная новелла',
+  game: 'Игра',
+  web_manga: 'Веб-манга',
+  web_novel: 'Веб-новелла',
+  other: 'Другое',
+}
+
+export function formatSource(source?: string | null): string {
+  if (!source) return ''
+  const key = String(source).trim().toLowerCase().replace(/[\s-]+/g, '_')
+  return SOURCE_LABELS[key] ?? source
+}
+
+const SEASON_LABELS: Record<string, string> = {
+  winter: 'Зима',
+  spring: 'Весна',
+  summer: 'Лето',
+  fall: 'Осень',
+  autumn: 'Осень',
+}
+
+export function formatSeason(season?: string | null): string {
+  if (!season) return ''
+  const m = /^([a-z]+)[_\s-]+(\d{4})$/i.exec(String(season).trim())
+  if (!m) return season
+  const ru = SEASON_LABELS[m[1].toLowerCase()]
+  return ru ? `${ru} ${m[2]}` : season
+}
+
+const ROLE_LABELS: Record<string, string> = {
+  main: 'Главный',
+  supporting: 'Второстепенный',
+  background: 'Фоновый',
+}
+
+/**
+ * Translate character role ("Main", "Supporting", "Main, Supporting") into Russian.
+ */
+export function formatCharacterRole(role?: string | null): string {
+  if (!role) return ''
+  return String(role)
+    .split(',')
+    .map((part) => {
+      const trimmed = part.trim()
+      const mapped = ROLE_LABELS[trimmed.toLowerCase()]
+      return mapped ?? trimmed
+    })
+    .filter(Boolean)
+    .join(', ')
+}

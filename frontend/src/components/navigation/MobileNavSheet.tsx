@@ -151,7 +151,6 @@ export function MobileNavSheet({
                 style={{
                   fontSize: 11,
                   fontWeight: 700,
-                  textTransform: 'uppercase',
                   letterSpacing: '0.06em',
                   color: 'var(--text-dim)',
                   marginBottom: 10,
@@ -197,7 +196,7 @@ export function MobileNavSheet({
                         fontWeight: isActive ? 700 : 500,
                         textAlign: 'left',
                         cursor: 'pointer',
-                        transition: 'all 0.15s ease',
+                        transition: 'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease',
                       }}
                     >
                       <i

@@ -196,7 +196,7 @@ export function NavigationTabs({
             display: 'flex',
             alignItems: 'center',
             gap: 8,
-            transition: 'all 0.15s ease',
+            transition: 'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease',
           }}
         >
           <i

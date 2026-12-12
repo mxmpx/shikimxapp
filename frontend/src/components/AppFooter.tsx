@@ -244,7 +244,16 @@ export const AppFooter: React.FC<AppFooterProps> = ({
 
       {/* Giant cropped wordmark (Outway style) */}
       <div className="mx-footer-wordmark-wrap" aria-hidden="true">
-        <span className="mx-footer-wordmark">SHIKIMX</span>
+        <span className="mx-footer-wordmark">
+          {'SHIKIMX'.split('').map((char, idx) => (
+            <span
+              key={`${char}-${idx}`}
+              className={`mx-footer-letter mx-footer-letter-${idx}`}
+            >
+              {char}
+            </span>
+          ))}
+        </span>
       </div>
     </footer>
   )

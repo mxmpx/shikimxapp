@@ -126,7 +126,7 @@ export function AnimeRelatedTimeline({ related }: AnimeRelatedTimelineProps) {
                   border: isMain
                     ? '1px solid rgba(var(--accent-rgb), 0.35)'
                     : '1px solid var(--card-border)',
-                  transition: 'all 0.18s ease',
+                  transition: 'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease',
                 }}
               >
                 <img

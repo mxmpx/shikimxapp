@@ -280,7 +280,7 @@ export function AnimeListTracker({
             alignItems: 'center',
             justifyContent: 'center',
             gap: 6,
-            transition: 'all 0.25s ease',
+            transition: 'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease',
           }}
         >
           <i
@@ -304,7 +304,7 @@ export function AnimeListTracker({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            transition: 'all 0.2s ease',
+            transition: 'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease',
           }}
         >
           <i className="ti ti-trash" />

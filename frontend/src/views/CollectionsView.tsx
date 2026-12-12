@@ -269,9 +269,9 @@ export function CollectionsView() {
                       height: 140,
                       background: cover
                         ? `linear-gradient(to bottom, transparent 40%, rgba(10, 11, 15, 0.95)), url(${cover}) center/cover no-repeat`
-                        : 'linear-gradient(135deg, rgba(99, 102, 241, 0.15) 0%, rgba(10, 11, 15, 0.95) 100%)',
+                        : 'var(--sub-bg)',
                       position: 'relative',
-                      padding: '12px 14px',
+                      padding: '12px 16px',
                       display: 'flex',
                       alignItems: 'flex-start',
                       justifyContent: 'space-between',
