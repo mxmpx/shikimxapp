@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, Suspense, lazy } from 'react'
 import { AppHeader, TabKey } from './components/AppHeader'
+import { AppFooter } from './components/AppFooter'
 import { BottomNav } from './components/navigation/BottomNav'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { NotFoundView } from './views/NotFoundView'
@@ -633,6 +634,14 @@ export default function App() {
           </ErrorBoundary>
         )}
       </main>
+
+      <AppFooter
+        setActiveTab={handleTabChange}
+        onOpenAnime={handleOpenAnime}
+        onOpenAbout={() => setShowAboutModal(true)}
+        onOpenSettings={() => setShowSettingsModal(true)}
+        onOpenStats={() => setShowStatsModal(true)}
+      />
 
       {/* Modals with Suspense fallback */}
       <Suspense fallback={null}>

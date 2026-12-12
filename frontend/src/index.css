@@ -2617,3 +2617,217 @@ input[type='search']::-webkit-search-results-decoration {
     padding: 20px 10px 8px;
   }
 }
+
+/* ════════════ EDITORIAL FOOTER (OUTWAY STYLE) ════════════ */
+.mx-footer {
+  margin-top: 72px;
+  background: #06070a;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  color: #f3f2ed;
+  overflow: hidden;
+}
+
+.mx-footer-inner {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 64px var(--page-gutter, 28px) 48px;
+}
+
+.mx-footer-grid {
+  display: grid;
+  grid-template-columns: minmax(260px, 1.8fr) repeat(3, minmax(130px, 1fr));
+  gap: 48px 40px;
+  align-items: start;
+}
+
+.mx-footer-lead {
+  display: flex;
+  flex-direction: column;
+  max-width: 380px;
+}
+
+.mx-footer-heading {
+  margin: 0 0 22px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(26px, 2.6vw, 34px);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: #f5f4ef;
+}
+
+.mx-footer-form {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.32);
+  padding-bottom: 8px;
+  gap: 8px;
+  transition: border-color 0.2s ease;
+}
+
+.mx-footer-form:focus-within {
+  border-bottom-color: #fff;
+}
+
+.mx-footer-input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #f5f4ef;
+  font-size: 14px;
+  padding: 4px 0;
+}
+
+.mx-footer-input::placeholder {
+  color: rgba(255, 255, 255, 0.42);
+}
+
+.mx-footer-submit {
+  background: transparent;
+  border: none;
+  color: #f5f4ef;
+  font-size: 18px;
+  line-height: 1;
+  padding: 2px 4px;
+  cursor: pointer;
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+.mx-footer-submit:hover:not(:disabled) {
+  transform: translateX(3px);
+}
+
+.mx-footer-submit:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.mx-footer-sub {
+  margin: 12px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.56);
+}
+
+.mx-footer-meta {
+  margin-top: 56px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.52);
+}
+
+.mx-footer-lang {
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #f5f4ef;
+}
+
+.mx-footer-meta-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 11.5px;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.mx-footer-meta-link:hover {
+  color: #fff;
+  text-decoration: underline;
+}
+
+.mx-footer-copy {
+  color: rgba(255, 255, 255, 0.42);
+}
+
+.mx-footer-col-title {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #f5f4ef;
+  margin-bottom: 20px;
+}
+
+.mx-footer-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mx-footer-list button,
+.mx-footer-list a {
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.68);
+  text-decoration: none;
+  cursor: pointer;
+  text-align: left;
+  transition: color 0.15s ease;
+}
+
+.mx-footer-list button:hover,
+.mx-footer-list a:hover {
+  color: #fff;
+}
+
+.mx-footer-wordmark-wrap {
+  width: 100%;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+  user-select: none;
+  pointer-events: none;
+  margin-top: 12px;
+  padding: 0 8px;
+}
+
+.mx-footer-wordmark {
+  display: block;
+  font-size: clamp(4.2rem, 20.5vw, 19rem);
+  font-weight: 900;
+  line-height: 0.76;
+  letter-spacing: -0.04em;
+  color: #f3f2ed;
+  transform: translateY(10%);
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .mx-footer-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 36px 28px;
+  }
+
+  .mx-footer-lead {
+    grid-column: 1 / -1;
+    max-width: 100%;
+  }
+
+  .mx-footer-meta {
+    margin-top: 28px;
+  }
+}
+
+@media (max-width: 768px) {
+  .mx-footer {
+    padding-bottom: 68px;
+  }
+
+  .mx-footer-inner {
+    padding: 44px 18px 28px;
+  }
+}
