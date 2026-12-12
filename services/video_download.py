@@ -27,7 +27,6 @@ STREAM_CHUNK_SIZE = 262144
 
 _INVALID_FILENAME_CHARS_RE = re.compile(r'[\\/:*?"<>|\x00-\x1f]+')
 _VIDEO_EXT_RE = re.compile(r"\.(mp4|ts|webm|m3u8|mkv)$", re.IGNORECASE)
-_SAFE_HEADER_KEY_RE = re.compile(r"^[A-Za-z0-9-]+$")
 
 
 def _validated_public_url(raw_url: str) -> str:
@@ -515,86 +514,6 @@ def _remux_with_ffmpeg(
         return jsonify({"error": "Не удалось собрать видеофайл из HLS-потока"}), 502
 
 
-def _remux_encrypted_hls_via_ffmpeg(
-    ffmpeg_bin: str,
-    playlist_url: str,
-    headers: dict[str, str],
-    raw_filename: str,
-) -> Response:
-    """Fallback for AES-128 HLS when Python crypto library is unavailable but ffmpeg is installed."""
-    safe_playlist_url = _validated_public_url(playlist_url)
-    if safe_playlist_url.startswith("-"):
-        raise ValueError("Invalid playlist URL")
-    resolved_ffmpeg = shutil.which(ffmpeg_bin) or (ffmpeg_bin if os.path.isfile(ffmpeg_bin) else None)
-    if not resolved_ffmpeg:
-        raise RuntimeError("ffmpeg binary not found")
-
-    tmpdir = tempfile.mkdtemp(prefix="shiki_dl_")
-    try:
-        out_path = os.path.join(tmpdir, "out.mp4")
-        safe_header_lines: list[str] = []
-        for k, v in headers.items():
-            if not _SAFE_HEADER_KEY_RE.match(k):
-                continue
-            clean_v = str(v).replace("\r", "").replace("\n", "").replace("\x00", "")
-            safe_header_lines.append(f"{k}: {clean_v}\r\n")
-        cmd = [
-            resolved_ffmpeg,
-            "-y",
-            "-protocol_whitelist",
-            "file,http,https,tcp,tls,crypto",
-            "-headers",
-            "".join(safe_header_lines),
-            "-i",
-            safe_playlist_url,
-            "-c",
-            "copy",
-            "-bsf:a",
-            "aac_adtstoasc",
-            "-movflags",
-            "+faststart",
-            out_path,
-        ]
-        proc = subprocess.run(cmd, capture_output=True, timeout=600, shell=False)
-        if proc.returncode != 0 or not os.path.exists(out_path):
-            raise RuntimeError(f"ffmpeg encrypted HLS download failed (rc={proc.returncode})")
-
-        file_size = os.path.getsize(out_path)
-        if file_size > MAX_TOTAL_BYTES:
-            shutil.rmtree(tmpdir, ignore_errors=True)
-            return jsonify({"error": "Размер видео превышает допустимый лимит (4 ГБ)"}), 413
-
-        filename = sanitize_filename(raw_filename, "mp4")
-
-        def _stream_out():
-            try:
-                with open(out_path, "rb") as f_out:
-                    while True:
-                        chunk = f_out.read(STREAM_CHUNK_SIZE)
-                        if not chunk:
-                            break
-                        yield chunk
-            finally:
-                shutil.rmtree(tmpdir, ignore_errors=True)
-
-        resp = Response(
-            stream_with_context(_stream_out()),
-            status=200,
-            content_type="video/mp4",
-            headers={
-                "Content-Disposition": build_content_disposition(filename),
-                "Content-Length": str(file_size),
-                "Cache-Control": "no-store",
-            },
-        )
-        resp.call_on_close(lambda: shutil.rmtree(tmpdir, ignore_errors=True))
-        return resp
-    except Exception as exc:
-        shutil.rmtree(tmpdir, ignore_errors=True)
-        logger.warning("Encrypted HLS ffmpeg fallback error: %s", exc)
-        return jsonify({"error": "Не удалось расшифровать и собрать HLS-поток"}), 502
-
-
 def _stream_hls_segments(
     segments: list[HlsSegment],
     init_map_url: str | None,
@@ -791,14 +710,10 @@ def build_video_download_response(
     keys_map: dict[str, bytes] = {}
     if key_urls:
         if not _has_aes_crypto():
-            if ffmpeg_bin:
-                return _remux_encrypted_hls_via_ffmpeg(
-                    ffmpeg_bin, base_url, headers, raw_filename
-                )
             return (
                 jsonify(
                     {
-                        "error": "Поток зашифрован AES-128, для скачивания требуется библиотека cryptography или ffmpeg"
+                        "error": "Поток зашифрован AES-128, для скачивания требуется библиотека cryptography"
                     }
                 ),
                 501,

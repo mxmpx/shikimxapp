@@ -182,12 +182,7 @@ def callback():
     if not state or not (is_valid_server_state or (saved_state and state == saved_state)):
         if code and _is_code_processed(code):
             return redirect("/")
-        logger.warning(
-            "OAuth CSRF state mismatch: has_received=%s, has_session_state=%s, server_valid=%s",
-            bool(state),
-            bool(saved_state),
-            is_valid_server_state,
-        )
+        logger.warning("OAuth CSRF state validation failed")
         raise AppError("Ошибка безопасности: неверный CSRF токен (state)", 400)
 
     token_data = {
