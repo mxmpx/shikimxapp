@@ -22,7 +22,7 @@ load_dotenv()
 
 logger = logging.getLogger("shikimxapp.api_client")
 
-SHIKIMORI_BASE = "https://shikimori.io"
+SHIKIMORI_BASE = os.getenv("SHIKIMORI_BASE", "https://shikimori.io").rstrip("/")
 CLIENT_ID = os.getenv("SHIKIMORI_CLIENT_ID")
 CLIENT_SECRET = os.getenv("SHIKIMORI_CLIENT_SECRET")
 REDIRECT_URI = os.getenv("SHIKIMORI_REDIRECT_URI", "http://127.0.0.1:5000/auth/callback")
@@ -30,6 +30,28 @@ APP_NAME = os.getenv("SHIKIMORI_APP_NAME", "MyLocalApp/1.0")
 AUTH_URL = f"{SHIKIMORI_BASE}/oauth/authorize"
 TOKEN_URL = f"{SHIKIMORI_BASE}/oauth/token"
 WHOAMI_URL = f"{SHIKIMORI_BASE}/api/users/whoami"
+
+_PROXY_LOCK = threading.Lock()
+_RUNTIME_PROXY: str = (os.getenv("SHIKIMORI_PROXY") or "").strip()
+
+
+def set_runtime_proxy(proxy_url: str) -> None:
+    """Update optional HTTP/SOCKS proxy URL used for outgoing Shikimori requests."""
+    global _RUNTIME_PROXY
+    cleaned = (proxy_url or "").strip()
+    if cleaned and not cleaned.startswith(("http://", "https://", "socks5://", "socks5h://")):
+        cleaned = ""
+    with _PROXY_LOCK:
+        _RUNTIME_PROXY = cleaned
+
+
+def get_shiki_proxies() -> Optional[Dict[str, str]]:
+    """Return requests proxies dict if SHIKIMORI_PROXY is configured."""
+    with _PROXY_LOCK:
+        p = _RUNTIME_PROXY
+    if not p:
+        return None
+    return {"http": p, "https": p}
 
 _API_CACHE_CLEANUP_INTERVAL = 300
 _last_api_cache_cleanup = 0.0
@@ -209,7 +231,7 @@ def fetch_with_retry(
 
         shiki_rate_limiter.wait()
         try:
-            r = requests.get(url, headers=headers, timeout=6)
+            r = requests.get(url, headers=headers, timeout=6, proxies=get_shiki_proxies())
             if r.status_code == 200:
                 return r.json()
             last_status = r.status_code
@@ -301,6 +323,7 @@ def fetch_graphql(
                 json={"query": query, "variables": variables or {}},
                 headers=req_headers,
                 timeout=8,
+                proxies=get_shiki_proxies(),
             )
             if r.status_code == 200:
                 resp_json = r.json()

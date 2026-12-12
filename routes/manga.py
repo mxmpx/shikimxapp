@@ -122,7 +122,11 @@ def _build_manga_from_graphql(m, manga_id):
         "genres": genres,
         "publishers": publishers,
         "description": m.get("descriptionHtml") or m.get("description") or "",
-        "rates_statuses_stats": [],
+        "rates_statuses_stats": [
+            {"name": s.get("status"), "size": s.get("count")}
+            for s in (m.get("statusesStats") or [])
+            if isinstance(s, dict)
+        ],
         "characters": characters[:30],
         "characters_total": len(characters),
         "related": related[:20],
@@ -205,6 +209,7 @@ def get_manga_details(manga_id):
         poster { originalUrl mainUrl }
         genres { id name russian }
         publishers { id name }
+        statusesStats { status count }
         url
         characterRoles {
           rolesRu

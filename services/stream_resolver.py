@@ -212,6 +212,57 @@ def _resolve_cdnvideohub(clean_url: str) -> list:
     return out
 
 
+def _probe_stream_source(v_url: str, v_type: str, referer: str = "") -> str:
+    """Fast liveness check for a resolved direct stream URL.
+
+    Returns:
+      - 'ok'      : HTTP 200/206 with valid media/playlist content
+      - 'dead'    : explicit HTTP 4xx/5xx or HTML error page instead of m3u8/video
+      - 'unknown' : transient network timeout/error (keep as lower-priority fallback)
+    """
+    headers = {"User-Agent": _BROWSER_UA}
+    if referer and is_safe_public_url(referer):
+        headers["Referer"] = referer
+    is_hls = v_type == "m3u8" or ".m3u8" in v_url.lower()
+    if not is_hls:
+        headers["Range"] = "bytes=0-1023"
+
+    resp = None
+    try:
+        resp = get_proxy_session().get(v_url, headers=headers, stream=True, timeout=3.5)
+        if resp.status_code >= 400:
+            return "dead"
+        ctype = (resp.headers.get("Content-Type") or "").lower()
+        if "text/html" in ctype:
+            return "dead"
+        if is_hls:
+            # Read first chunk to verify valid HLS manifest (#EXTM3U)
+            head = b""
+            for chunk in resp.iter_content(chunk_size=256):
+                if chunk:
+                    head += chunk
+                    if len(head) >= 32:
+                        break
+            if head and b"#EXTM3U" not in head[:64]:
+                return "dead"
+        return "ok"
+    except requests.RequestException:
+        return "unknown"
+    finally:
+        if resp is not None:
+            resp.close()
+
+
+def _run_with_timeout(fn, *args, timeout_sec: float = 8.0):
+    """Execute a blocking parser call with a hard timeout so hung hosts cannot stall /api/video/resolve."""
+    ex = ThreadPoolExecutor(max_workers=1)
+    fut = ex.submit(fn, *args)
+    try:
+        return fut.result(timeout=timeout_sec)
+    finally:
+        ex.shutdown(wait=False, cancel_futures=True)
+
+
 def resolve_embed_to_direct(embed_url: str) -> dict:
     """Resolve an embed player URL (Kodik, Sibnet, Aksor, CdnVideoHub, Aniboom)
     into direct proxied HLS/MP4 quality sources for ShikiPlayer."""
@@ -241,14 +292,14 @@ def resolve_embed_to_direct(embed_url: str) -> dict:
     videos = []
     if "cdn-iframe/" in clean_url.lower():
         try:
-            videos = _resolve_cdnvideohub(clean_url)
+            videos = _run_with_timeout(_resolve_cdnvideohub, clean_url, timeout_sec=8.0) or []
         except Exception as exc:
             logger.debug("Resilient CdnVideoHub resolver failed for %s: %s", clean_url, exc)
     if not videos:
         for parser_cls in parsers:
             try:
                 parser = parser_cls()
-                vids = parser.parse(clean_url)
+                vids = _run_with_timeout(parser.parse, clean_url, timeout_sec=8.0)
                 if vids:
                     videos = vids
                     break
@@ -259,7 +310,7 @@ def resolve_embed_to_direct(embed_url: str) -> dict:
         return {"resolved": False, "sources": []}
 
     seen_labels = set()
-    sources = []
+    candidates = []
     # Sort highest quality first (1080 -> 720 -> 480 -> 360)
     def _q_key(v):
         try:
@@ -284,12 +335,43 @@ def resolve_embed_to_direct(embed_url: str) -> dict:
         seen_labels.add(label)
         v_headers = getattr(v, "headers", None) or {}
         referer = v_headers.get("Referer") or v_headers.get("referer") or ""
-        sources.append({
+        resolved_type = v_type or ("m3u8" if ".m3u8" in v_url.lower() else "mp4")
+        candidates.append((v_url, resolved_type, referer, {
             "label": label,
             "url": _proxy_url(v_url, referer),
-            "type": v_type or ("m3u8" if ".m3u8" in v_url.lower() else "mp4"),
-        })
+            "type": resolved_type,
+        }))
 
+    # Probe candidate streams in parallel so dead qualities (e.g. Kodik 720p returning 404)
+    # are filtered out before reaching ShikiPlayer.
+    ok_sources = []
+    unknown_sources = []
+    if candidates:
+        probe_ex = ThreadPoolExecutor(max_workers=min(4, len(candidates)))
+        try:
+            probe_futs = [
+                (probe_ex.submit(_probe_stream_source, u, t, ref), src_dict)
+                for u, t, ref, src_dict in candidates
+            ]
+            for fut, src_dict in probe_futs:
+                try:
+                    status = fut.result(timeout=4.5)
+                except Exception:
+                    status = "unknown"
+                if status == "ok":
+                    ok_sources.append(src_dict)
+                elif status == "unknown":
+                    unknown_sources.append(src_dict)
+                else:
+                    logger.debug(
+                        "Filtered dead stream quality %s for %s",
+                        src_dict.get("label"),
+                        clean_url[:80],
+                    )
+        finally:
+            probe_ex.shutdown(wait=False, cancel_futures=True)
+
+    sources = ok_sources + unknown_sources
     result = {"resolved": len(sources) > 0, "sources": sources}
     if result["resolved"]:
         with _RESOLVE_LOCK:

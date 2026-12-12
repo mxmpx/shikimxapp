@@ -1,11 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { UserProfile } from '../../types/anime'
 import { TabKey } from './NavigationTabs'
+import { DownloadManagerButton } from './DownloadManagerButton'
+import { NotificationsButton } from './NotificationsButton'
 
 interface UserMenuProps {
   userProfile: UserProfile | null
   activeTab: TabKey
   setActiveTab: (tab: TabKey) => void
+  onOpenAnime: (id: number) => void
   onOpenStats: () => void
   onOpenSettings: () => void
   onOpenAbout: () => void
@@ -16,6 +19,7 @@ export function UserMenu({
   userProfile,
   activeTab,
   setActiveTab,
+  onOpenAnime,
   onOpenStats,
   onOpenSettings,
   onOpenAbout,
@@ -46,6 +50,15 @@ export function UserMenu({
 
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+      {/* Notifications Bell (new ongoing episodes) */}
+      <NotificationsButton
+        userProfile={userProfile}
+        onOpenAnime={onOpenAnime}
+      />
+
+      {/* Download Manager button */}
+      <DownloadManagerButton />
+
       {/* Forum button (desktop only, accessible via BottomNav on mobile) */}
       <button
         onClick={() => setActiveTab('forum')}

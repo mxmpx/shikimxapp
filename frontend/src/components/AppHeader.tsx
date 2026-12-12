@@ -56,6 +56,7 @@ export function AppHeader({
         userProfile={userProfile}
         activeTab={activeTab}
         setActiveTab={setActiveTab}
+        onOpenAnime={onOpenAnime}
         onOpenStats={onOpenStats}
         onOpenSettings={onOpenSettings}
         onOpenAbout={onOpenAbout}

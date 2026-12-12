@@ -192,10 +192,25 @@ def callback():
         "code": code,
         "redirect_uri": REDIRECT_URI
     }
-    try:
-        response = requests.post(TOKEN_URL, headers={"User-Agent": APP_NAME}, data=token_data, timeout=10)
-    except requests.RequestException as exc:
-        logger.error("Token request failed: %s", exc)
+    response = None
+    last_exc = None
+    for attempt in range(3):
+        try:
+            response = requests.post(
+                TOKEN_URL,
+                headers={"User-Agent": APP_NAME},
+                data=token_data,
+                timeout=10,
+            )
+            last_exc = None
+            break
+        except requests.RequestException as exc:
+            last_exc = exc
+            logger.warning("Token request attempt %d/3 failed: %s", attempt + 1, exc)
+            if attempt < 2:
+                time.sleep(0.4 * (attempt + 1))
+    if last_exc is not None or response is None:
+        logger.error("Token request failed: %s", last_exc)
         raise AppError("Не удалось связаться с Shikimori для получения токена", 502, logging.ERROR)
 
     if response.status_code != 200:
@@ -221,14 +236,24 @@ def callback():
     except (TypeError, ValueError):
         session.pop("token_expires_at", None)
 
-    try:
-        whoami_res = requests.get(
-            WHOAMI_URL,
-            headers={"User-Agent": APP_NAME, "Authorization": f"Bearer {access_token}"},
-            timeout=10,
-        )
-    except requests.RequestException as exc:
-        logger.error("Whoami request failed: %s", exc)
+    whoami_res = None
+    whoami_exc = None
+    for attempt in range(3):
+        try:
+            whoami_res = requests.get(
+                WHOAMI_URL,
+                headers={"User-Agent": APP_NAME, "Authorization": f"Bearer {access_token}"},
+                timeout=10,
+            )
+            whoami_exc = None
+            break
+        except requests.RequestException as exc:
+            whoami_exc = exc
+            logger.warning("Whoami request attempt %d/3 failed: %s", attempt + 1, exc)
+            if attempt < 2:
+                time.sleep(0.4 * (attempt + 1))
+    if whoami_exc is not None or whoami_res is None:
+        logger.error("Whoami request failed: %s", whoami_exc)
         raise AppError("Не удалось проверить авторизацию пользователя", 502, logging.ERROR)
 
     if whoami_res.status_code != 200:

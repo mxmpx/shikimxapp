@@ -48,7 +48,7 @@ def _validate_rate_input(data):
     status = data.get("status", "watching")
     if status not in VALID_RATE_STATUSES:
         raise AppError("Некорректный статус оценки", 400)
-    if status == "rereading" and target_type == "Anime":
+    if status == "rereading":
         status = "rewatching"
 
     score = _coerce_non_negative_int(data.get("score", 0), max_value=10)

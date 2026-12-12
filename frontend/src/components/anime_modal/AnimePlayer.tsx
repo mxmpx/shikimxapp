@@ -1,13 +1,15 @@
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { MxSelect, MxSelectOption, MxSelectGroup } from '../MxSelect'
 import {
   HlsEpisode,
   HlsQualitySource,
   resolveDirectStream,
 } from '../../api/client'
+import { useDownloadManager } from '../../context/DownloadManagerContext'
 import { ShikiPlayer } from './ShikiPlayer'
 
 interface AnimePlayerProps {
+  animeId: number
   playerOpen: boolean
   setPlayerOpen: (open: boolean) => void
   selectedEpisode: number
@@ -28,9 +30,11 @@ interface AnimePlayerProps {
   totalEpisodes: number
   animeTitle: string
   shikiUrl: string
+  onEpisodeWatched?: (episodeOrdinal: number) => void
 }
 
 export function AnimePlayer({
+  animeId,
   playerOpen,
   setPlayerOpen,
   selectedEpisode,
@@ -51,6 +55,7 @@ export function AnimePlayer({
   totalEpisodes,
   animeTitle,
   shikiUrl,
+  onEpisodeWatched,
 }: AnimePlayerProps) {
   const isAniLibriaCdn =
     selectedSource === 'AniLibria CDN' && Boolean(activeHlsEpisode)
@@ -58,6 +63,44 @@ export function AnimePlayer({
     HlsQualitySource[] | null
   >(null)
   const [resolving, setResolving] = useState(false)
+  const [batchOpen, setBatchOpen] = useState(false)
+  const [batchFrom, setBatchFrom] = useState(1)
+  const [batchTo, setBatchTo] = useState(1)
+  const failedSourcesRef = useRef<Set<string>>(new Set())
+  const { enqueueBatchDownload } = useDownloadManager()
+
+  useEffect(() => {
+    if (hlsEpisodes.length > 0) {
+      setBatchFrom(hlsEpisodes[0].ordinal)
+      setBatchTo(hlsEpisodes[hlsEpisodes.length - 1].ordinal)
+    }
+  }, [hlsEpisodes])
+
+  useEffect(() => {
+    failedSourcesRef.current.clear()
+  }, [selectedEpisode, selectedDub, animeTitle])
+
+  const tryNextWorkingSource = useCallback(
+    (failedSource: string) => {
+      if (!failedSource) return false
+      failedSourcesRef.current.add(failedSource)
+      const nextOpt = sourceOptions.find((opt) => {
+        const val = String(opt.value)
+        return val !== failedSource && !failedSourcesRef.current.has(val)
+      })
+      if (nextOpt) {
+        setSelectedSource(String(nextOpt.value))
+        return true
+      }
+      return false
+    },
+    [sourceOptions, setSelectedSource]
+  )
+
+  const tryNextWorkingSourceRef = useRef(tryNextWorkingSource)
+  tryNextWorkingSourceRef.current = tryNextWorkingSource
+  const selectedSourceRef = useRef(selectedSource)
+  selectedSourceRef.current = selectedSource
 
   // Resolve any embed source (Kodik, AnimeGo CDN, Aksor TV, Sibnet, Aniboom...) into direct streams for ShikiPlayer
   useEffect(() => {
@@ -72,10 +115,18 @@ export function AnimePlayer({
     resolveDirectStream(iframeSrc)
       .then((res) => {
         if (cancelled) return
-        setResolvedSources(res.resolved && res.sources.length > 0 ? res.sources : [])
+        if (res.resolved && res.sources.length > 0) {
+          setResolvedSources(res.sources)
+        } else {
+          setResolvedSources([])
+          tryNextWorkingSourceRef.current(selectedSourceRef.current)
+        }
       })
       .catch(() => {
-        if (!cancelled) setResolvedSources([])
+        if (!cancelled) {
+          setResolvedSources([])
+          tryNextWorkingSourceRef.current(selectedSourceRef.current)
+        }
       })
       .finally(() => {
         if (!cancelled) setResolving(false)
@@ -279,7 +330,128 @@ export function AnimePlayer({
                 placeholder={loadingStream ? 'Загрузка...' : 'Нет источников'}
               />
             </div>
+
+            {hlsEpisodes.length > 1 && (
+              <button
+                type="button"
+                onClick={() => setBatchOpen((v) => !v)}
+                title="Пакетное скачивание нескольких серий (AniLibria)"
+                aria-label="Скачать несколько серий"
+                style={{
+                  height: 40,
+                  padding: '0 12px',
+                  borderRadius: 10,
+                  border: `1px solid ${batchOpen ? 'rgba(var(--accent-rgb), 0.5)' : 'var(--card-border)'}`,
+                  background: batchOpen
+                    ? 'rgba(var(--accent-rgb), 0.14)'
+                    : 'rgba(255, 255, 255, 0.04)',
+                  color: batchOpen ? 'var(--accent)' : 'var(--text-primary)',
+                  fontSize: 12.5,
+                  fontWeight: 700,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  cursor: 'pointer',
+                  flexShrink: 0,
+                }}
+              >
+                <i className="ti ti-download" style={{ fontSize: 15 }} />
+                <span>Сезон</span>
+              </button>
+            )}
           </div>
+
+          {batchOpen && hlsEpisodes.length > 1 && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: 10,
+                padding: '10px 14px',
+                borderRadius: 12,
+                background: 'rgba(var(--accent-rgb), 0.06)',
+                border: '1px solid rgba(var(--accent-rgb), 0.25)',
+                fontSize: 12.5,
+                color: 'var(--text-primary)',
+              }}
+            >
+              <span style={{ fontWeight: 700 }}>Пакетное скачивание:</span>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <span>С серии</span>
+                <input
+                  type="number"
+                  min={hlsEpisodes[0].ordinal}
+                  max={hlsEpisodes[hlsEpisodes.length - 1].ordinal}
+                  value={batchFrom}
+                  onChange={(e) => setBatchFrom(Number(e.target.value) || 1)}
+                  style={{
+                    width: 64,
+                    padding: '4px 8px',
+                    borderRadius: 8,
+                    border: '1px solid var(--card-border)',
+                    background: 'var(--input-bg)',
+                    color: 'var(--text-primary)',
+                    fontSize: 12.5,
+                  }}
+                />
+              </label>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <span>по</span>
+                <input
+                  type="number"
+                  min={hlsEpisodes[0].ordinal}
+                  max={hlsEpisodes[hlsEpisodes.length - 1].ordinal}
+                  value={batchTo}
+                  onChange={(e) => setBatchTo(Number(e.target.value) || 1)}
+                  style={{
+                    width: 64,
+                    padding: '4px 8px',
+                    borderRadius: 8,
+                    border: '1px solid var(--card-border)',
+                    background: 'var(--input-bg)',
+                    color: 'var(--text-primary)',
+                    fontSize: 12.5,
+                  }}
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  const lo = Math.min(batchFrom, batchTo)
+                  const hi = Math.max(batchFrom, batchTo)
+                  const batchItems = hlsEpisodes
+                    .filter((ep) => ep.ordinal >= lo && ep.ordinal <= hi && ep.sources.length > 0)
+                    .map((ep) => ({ source: ep.sources[0], episode: ep }))
+                  if (batchItems.length > 0) {
+                    enqueueBatchDownload(batchItems, animeTitle)
+                    setBatchOpen(false)
+                  }
+                }}
+                style={{
+                  marginLeft: 'auto',
+                  padding: '6px 14px',
+                  borderRadius: 8,
+                  border: 'none',
+                  background: 'var(--accent)',
+                  color: '#090a10',
+                  fontSize: 12.5,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                В очередь (
+                {
+                  hlsEpisodes.filter(
+                    (ep) =>
+                      ep.ordinal >= Math.min(batchFrom, batchTo) &&
+                      ep.ordinal <= Math.max(batchFrom, batchTo)
+                  ).length
+                }{' '}
+                сер.)
+              </button>
+            </div>
+          )}
 
           {/* Video Viewport: Always ShikiPlayer when direct stream resolved (AniLibria, Kodik, Sibnet, Aksor, CdnVideoHub, Aniboom) */}
           <div
@@ -312,6 +484,7 @@ export function AnimePlayer({
               </div>
             ) : effectiveEpisode ? (
               <ShikiPlayer
+                animeId={animeId}
                 title={animeTitle}
                 episode={effectiveEpisode}
                 hasPrev={
@@ -337,6 +510,10 @@ export function AnimePlayer({
                 }}
                 autoPlay={isPlaying}
                 onPlayingChange={setIsPlaying}
+                onEpisodeWatched={onEpisodeWatched}
+                onAllSourcesFailed={() => {
+                  tryNextWorkingSource(selectedSource)
+                }}
               />
             ) : iframeSrc ? (
               <iframe

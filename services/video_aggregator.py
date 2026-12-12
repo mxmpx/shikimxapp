@@ -104,6 +104,15 @@ def clean_translation_name(trans: str) -> str:
     t = t.strip(' ()[]"\'')
     return t or str(trans).strip()
 
+def _canonical_player_key(url_str: str) -> str:
+    """Return a normalized deduplication key so identical Kodik mirrors on different domains merge cleanly."""
+    u = (url_str or "").strip().lower()
+    m = re.search(r"/(seria|video)/(\d+)/([a-z0-9]+)", u)
+    if m and any(h in u for h in ("kodik", "aniqit")):
+        return f"kodik:{m.group(1)}:{m.group(2)}:{m.group(3)}"
+    return u
+
+
 def is_valid_embed_player_url(url_str: str) -> bool:
     if not url_str or url_str.strip() in ("_", ""):
         return False
@@ -630,10 +639,10 @@ class VideoAggregator:
                         score = max(score, 1.0)
 
                 cand_season = extract_season_num(cand_title)
-                if cand_season == target_season and idx < 3:
-                    score = max(score, 0.65)
+                if cand_season == target_season and idx < 3 and score >= 0.45:
+                    score = min(0.95, score + 0.08)
 
-                if score >= 0.40:
+                if score >= 0.48:
                     scored_candidates.append((score, cand, cand_title))
 
             if not scored_candidates:
@@ -667,7 +676,7 @@ class VideoAggregator:
                             except (ValueError, TypeError):
                                 pass
 
-                    if best_score < 0.45:
+                    if best_score < 0.55:
                         continue
 
                     result = self._process_episodes(mod_name, anime)
@@ -780,8 +789,23 @@ class VideoAggregator:
                                     merged_episodes[ep_num][clean_trans] = []
 
                                 for p in player_list:
-                                    if not any(existing["url"] == p["url"] for existing in merged_episodes[ep_num][clean_trans]):
+                                    p_key = _canonical_player_key(p["url"])
+                                    existing_idx = next(
+                                        (
+                                            idx
+                                            for idx, existing in enumerate(merged_episodes[ep_num][clean_trans])
+                                            if _canonical_player_key(existing["url"]) == p_key
+                                        ),
+                                        None,
+                                    )
+                                    if existing_idx is None:
                                         merged_episodes[ep_num][clean_trans].append(p)
+                                    else:
+                                        # Prefer kodik.info / kodik.cc / aniqit over kodikplayer.com
+                                        old_u = merged_episodes[ep_num][clean_trans][existing_idx]["url"].lower()
+                                        new_u = p["url"].lower()
+                                        if "kodikplayer.com" in old_u and "kodikplayer.com" not in new_u:
+                                            merged_episodes[ep_num][clean_trans][existing_idx] = p
 
                         if first_success_time is None and merged_episodes:
                             first_success_time = time.monotonic()
