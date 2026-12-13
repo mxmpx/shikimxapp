@@ -1,6 +1,6 @@
 # Shiki MX App
 
-Веб-клиент для [Shikimori](https://shikimori.one) со встроенным HLS/MP4-плеером `ShikiPlayer`, менеджером загрузок серий (FFmpeg), синхронизацией списков через OAuth 2.0, уведомлениями о новых сериях онгоингов и 12 разделами базы и сообщества.
+Веб-клиент для [Shikimori](https://shikimori.one) со встроенным HLS/MP4-плеером `ShikiPlayer` (включая режимы TV и кинотеатра), встроенной читалкой манги на базе `kotatsu-parsers-redo` (990+ источников), менеджером загрузок серий (FFmpeg), синхронизацией списков через OAuth 2.0, уведомлениями о новых сериях онгоингов и 12 разделами базы и сообщества.
 
 [![CI](https://github.com/mxmpx/shikimxapp/actions/workflows/ci.yml/badge.svg)](https://github.com/mxmpx/shikimxapp/actions/workflows/ci.yml)
 [![Python 3.12 | 3.13](https://img.shields.io/badge/Python-3.12%20%7C%203.13-3776AB)](https://www.python.org/)
@@ -71,6 +71,19 @@ python run.py
 
 Приложение доступно по адресу [http://127.0.0.1:5000](http://127.0.0.1:5000).
 
+### 4. Сборка моста читалки манги (опционально, требуется Java 21)
+```powershell
+# Windows (PowerShell)
+cd manga-bridge
+.\gradlew.bat shadowJar
+```
+```bash
+# Linux / macOS
+cd manga-bridge
+./gradlew shadowJar
+```
+После сборки `manga-bridge/build/libs/manga-bridge-all.jar` Flask автоматически поднимает локальный JVM-мост (`127.0.0.1:8091`) при первом открытии читалки манги.
+
 ### Запуск в Docker
 ```bash
 docker-compose up -d --build
@@ -82,10 +95,15 @@ docker-compose up -d --build
 ## Ключевые возможности
 
 ### Плеер ShikiPlayer и агрегатор потоков
-- Воспроизведение HLS и MP4 (`hls.js`) с переключением качества, скорости, Picture-in-Picture и полноэкранным режимом.
-- Сбор потоков из Kodik, AnimeGo, AniLibria и YummyAnime с серверной проверкой доступности качеств (отсев 404) и автоматическим fallback по качеству и зеркалам.
-- Пропуск и автопропуск опенингов/эндингов, 5-секундный Auto-Next и память точного таймкода, озвучки и качества для каждого тайтла.
+- Воспроизведение HLS и MP4 (`hls.js`) с переключением качества, расширенной скоростью (`0.5×–2.5×`), Picture-in-Picture, **режимом кинотеатра (`T`)** и **режимом TV** с навигацией с пульта/клавиатуры.
+- Сбор потоков из AniLiberty (с резервным зеркалом `anilibria.top` и вкладкой торрентов), Dream Cast, SameBand, AnimeVost, Kodik, AnimeGo и YummyAnime с серверной проверкой доступности качеств (отсев 404) и автоматическим fallback.
+- Выдвижная панель эпизодов с превью-кадрами, пропуск и автопропуск опенингов/эндингов, 5-секундный Auto-Next и память точного таймкода, озвучки и качества для каждого тайтла.
 - Автоматическая отметка просмотренной серии в Shikimori при просмотре ≥ 85%.
+
+### Встроенная читалка манги (`kotatsu-parsers-redo`)
+- Подключение **990+ источников манги** (включая **70+ RU/multi**: Senkuro, Реманга, Manga Ball, Desu, MangaBuff, ReadManga, MangaLib, MangaDex и др.) через локальный JVM-мост `manga-bridge` с проксированием страниц.
+- Автопоиск оригинала при открытии карточки манги с ранжированием по русскому и английскому названиям, переключение между найденными источниками, фильтр и сортировка глав.
+- Полноэкранная читалка с режимами **вертикальной ленты (вебтун)** и **постраничного чтения** (`←` / `→`), пресетами ширины (`720px` / `920px` / `1120px` / `100%`) и сохранением прочитанной главы в Shikimori.
 
 ### Менеджер загрузок серий
 - Скачивание отдельных серий и пакетная очередь диапазона эпизодов прямо из шапки сайта.
@@ -94,7 +112,7 @@ docker-compose up -d --build
 ### Личный кабинет, списки и уведомления
 - Авторизация через Shikimori OAuth 2.0, смена статусов, быстрый инкремент серий (`+1`), оценки (1–10), заметки и мгновенное обновление локального кэша.
 - Колокольчик новых серий онгоингов: сверяет ваш список «Смотрю» с календарём выхода эпизодов.
-- Блок «Продолжить просмотр» с синхронизацией в БД и локальным резервом.
+- Блок «Продолжить просмотр» с синхронизацией в БД, локальным резервом и автоматическим fallback обложек через AniList / MyAnimeList, если Shikimori не отдаёт постер.
 
 ### Центр настроек и быстрая навигация
 - **Настройки (4 раздела):** 6 акцентных палитр, фон сайта (цвет или фото-обои с ползунком затемнения), плотность сетки карточек, режим уменьшения анимаций, все параметры `ShikiPlayer`, выбор стартовой страницы, управление локальной памятью и экспорт/импорт настроек в JSON.
@@ -108,10 +126,11 @@ docker-compose up -d --build
 | Слой | Технологии |
 |---|---|
 | **Frontend** | React 19, TypeScript 5.7, Vite 8, Tailwind CSS v4, `hls.js`, Tabler Icons |
-| **Backend** | Python 3.12 / 3.13, Flask 3.x (17 Blueprints), Gunicorn, Shikimori GraphQL & REST |
+| **Backend** | Python 3.12 / 3.13, Flask 3.x (18 Blueprints), Gunicorn, Shikimori GraphQL & REST |
+| **Читалка манги** | Kotlin / JVM 21, Javalin 6, `Kotatsu-Redo/kotatsu-parsers-redo` (991 источник) |
 | **Данные и кэш** | SQLite 3 (WAL mode), многоуровневый RAM SWR-кэш + дисковый кэш |
-| **Медиа** | FFmpeg (ремукс HLS → MP4), проксирование потоков и обложек |
-| **Качество и CI** | Pytest (67 тестов), TypeScript (`tsc --noEmit`), Stylelint, Prettier, GitHub Actions |
+| **Медиа** | FFmpeg (ремукс HLS → MP4), проксирование потоков, страниц манги и обложек (AniList / MAL fallback) |
+| **Качество и CI** | Pytest (73 теста), Vitest (13 тестов), TypeScript (`tsc --noEmit`), Stylelint, Prettier, GitHub Actions + CodeQL |
 
 ---
 
@@ -130,8 +149,9 @@ npm --prefix frontend run dev
 
 ### Обязательные проверки
 ```bash
-# Frontend: проверка типов, Stylelint и сборка в static/dist
+# Frontend: проверка типов, Stylelint, Vitest и сборка в static/dist
 npm --prefix frontend run lint
+npm --prefix frontend run test
 npm --prefix frontend run build
 
 # Backend: тесты (Pytest)
@@ -147,8 +167,9 @@ shikimxapp/
 ├── app.py / run.py / wsgi.py   # Flask-приложение, CSP, точки входа
 ├── database.py / security.py   # SQLite WAL, миграции, валидация
 ├── app_info.txt                # Единый источник версии и истории изменений
-├── routes/                     # 17 Flask Blueprints (auth, anime, catalog, settings...)
-├── services/                   # GraphQL/REST клиенты, SWR-кэш, агрегатор и резолвер потоков
+├── routes/                     # 18 Flask Blueprints (auth, anime, manga_reader, catalog, settings...)
+├── services/                   # GraphQL/REST клиенты, SWR-кэш, агрегатор потоков, клиент manga-bridge
+├── manga-bridge/               # Kotlin/JVM-мост для kotatsu-parsers-redo (Gradle + Javalin)
 ├── frontend/src/               # React 19 + TypeScript SPA (components, views, hooks, utils)
 ├── static/dist/                # Собранный production-бандл фронтенда
 └── tests/                      # Набор тестов Pytest
