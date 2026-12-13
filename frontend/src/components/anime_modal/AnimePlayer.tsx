@@ -1,4 +1,11 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react'
 import { MxSelect, MxSelectOption, MxSelectGroup } from '../MxSelect'
 import {
   HlsEpisode,
@@ -6,7 +13,10 @@ import {
   resolveDirectStream,
 } from '../../api/client'
 import { useDownloadManager } from '../../context/DownloadManagerContext'
-import { ShikiPlayer } from './ShikiPlayer'
+
+const ShikiPlayer = lazy(() =>
+  import('./ShikiPlayer').then((m) => ({ default: m.ShikiPlayer }))
+)
 
 interface AnimePlayerProps {
   animeId: number
@@ -480,38 +490,59 @@ export function AnimePlayer({
                 <span>Загрузка потока {selectedSource}...</span>
               </div>
             ) : effectiveEpisode ? (
-              <ShikiPlayer
-                animeId={animeId}
-                title={animeTitle}
-                episode={effectiveEpisode}
-                hasPrev={
-                  hlsIdx > 0 || (hlsIdx === -1 && selectedEpisode > 1)
+              <Suspense
+                fallback={
+                  <div
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 12,
+                      color: 'var(--text-muted)',
+                      fontSize: 13,
+                    }}
+                  >
+                    <div className="sp-spinner" />
+                    <span>Загрузка плеера...</span>
+                  </div>
                 }
-                hasNext={
-                  (hlsIdx >= 0 && hlsIdx < hlsEpisodes.length - 1) ||
-                  selectedEpisode < totalEpisodes
-                }
-                onPrev={() => {
-                  if (hlsIdx > 0) {
-                    onEpisodeChange(hlsEpisodes[hlsIdx - 1].ordinal)
-                  } else if (selectedEpisode > 1) {
-                    onEpisodeChange(selectedEpisode - 1)
+              >
+                <ShikiPlayer
+                  animeId={animeId}
+                  title={animeTitle}
+                  episode={effectiveEpisode}
+                  hasPrev={
+                    hlsIdx > 0 || (hlsIdx === -1 && selectedEpisode > 1)
                   }
-                }}
-                onNext={() => {
-                  if (hlsIdx >= 0 && hlsIdx < hlsEpisodes.length - 1) {
-                    onEpisodeChange(hlsEpisodes[hlsIdx + 1].ordinal)
-                  } else if (selectedEpisode < totalEpisodes) {
-                    onEpisodeChange(selectedEpisode + 1)
+                  hasNext={
+                    (hlsIdx >= 0 && hlsIdx < hlsEpisodes.length - 1) ||
+                    selectedEpisode < totalEpisodes
                   }
-                }}
-                autoPlay={isPlaying}
-                onPlayingChange={setIsPlaying}
-                onEpisodeWatched={onEpisodeWatched}
-                onAllSourcesFailed={() => {
-                  tryNextWorkingSource(selectedSource)
-                }}
-              />
+                  onPrev={() => {
+                    if (hlsIdx > 0) {
+                      onEpisodeChange(hlsEpisodes[hlsIdx - 1].ordinal)
+                    } else if (selectedEpisode > 1) {
+                      onEpisodeChange(selectedEpisode - 1)
+                    }
+                  }}
+                  onNext={() => {
+                    if (hlsIdx >= 0 && hlsIdx < hlsEpisodes.length - 1) {
+                      onEpisodeChange(hlsEpisodes[hlsIdx + 1].ordinal)
+                    } else if (selectedEpisode < totalEpisodes) {
+                      onEpisodeChange(selectedEpisode + 1)
+                    }
+                  }}
+                  autoPlay={isPlaying}
+                  onPlayingChange={setIsPlaying}
+                  onEpisodeWatched={onEpisodeWatched}
+                  onAllSourcesFailed={() => {
+                    tryNextWorkingSource(selectedSource)
+                  }}
+                />
+              </Suspense>
             ) : iframeSrc ? (
               <iframe
                 key={iframeSrc}

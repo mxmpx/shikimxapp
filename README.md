@@ -12,11 +12,10 @@
 
 ## 🆕 Последние изменения
 
-### v2.5.2 — Исправления безопасности CodeQL *(12.12.2026)*
-- Усилена защита от SSRF и инъекции команд: валидация и пересборка URL перед исходящими запросами в `video_download`, `media` и `anime`, явный `shell=False` и белый список протоколов для FFmpeg.
-- Устранены уязвимости path traversal в кэше изображений (`routes/media.py`): строгий allowlist расширений и проверка `os.path.commonpath`.
-- Заменён полиномиальный regex парсера HLS-атрибутов на линейный сканер `O(n)` и убрано логирование OAuth CSRF-токенов в открытом виде (`routes/auth.py`).
-- Закрыты оставшиеся предупреждения CodeQL: отключён `debug=True` в `app.py`, добавлены минимальные `permissions: contents: read` в CI workflow, исправлена проверка доменов и санитизация HTML во фронтенде.
+### v2.6.0 — Оптимизация бандла плеера и автотесты фронтенда *(13.12.2026)*
+- Вынесен `ShikiPlayer` в отдельный lazy-чанк с `React.lazy` и выделены vendor-чанки (`vendor-hls`, `vendor-react`) в Vite — вес `AnimeModal` уменьшился в 7.5 раз (с 685 КБ до 91 КБ).
+- Подключён Vitest + React Testing Library (`npm run test`) с набором из 13 unit- и component-тестов для санитизации HTML, тем фона, настроек, форматтеров и `SettingsModal`.
+- Прогон фронтенд-тестов встроен в GitHub Actions CI (`.github/workflows/ci.yml`).
 
 > Полная история изменений: [app_info.txt](app_info.txt) и [GitHub Releases](https://github.com/mxmpx/shikimxapp/releases).
 
