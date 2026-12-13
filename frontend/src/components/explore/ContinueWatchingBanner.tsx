@@ -1,5 +1,6 @@
 import React from 'react'
 import { ContinueWatchingItem } from '../../types/anime'
+import { SafeImage } from '../SafeImage'
 
 interface ContinueWatchingBannerProps {
   continueList: ContinueWatchingItem[]
@@ -86,21 +87,16 @@ export function ContinueWatchingBanner({
               e.currentTarget.style.transform = 'none'
             }}
           >
-            <img
-              src={item.image}
+            <SafeImage
+              src={
+                !item.image ||
+                /missing_(?:original|preview)/i.test(item.image)
+                  ? `/api/poster_fallback/anime/${item.id}`
+                  : item.image
+              }
+              fallbackSrc={`/api/poster_fallback/anime/${item.id}`}
               alt={item.title}
               loading="lazy"
-              decoding="async"
-              onError={(e) => {
-                const target = e.currentTarget as HTMLImageElement
-                if (
-                  target.src !==
-                  'https://shikimori.io/assets/globals/missing_original.jpg'
-                ) {
-                  target.src =
-                    'https://shikimori.io/assets/globals/missing_original.jpg'
-                }
-              }}
               style={{
                 width: 44,
                 height: 60,
