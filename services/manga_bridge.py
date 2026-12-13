@@ -247,10 +247,12 @@ def search_manga(
     source: str | None = None,
     lang: str = "ru",
     limit: int = 20,
+    alt_query: str | None = None,
 ) -> dict[str, Any]:
     """Search manga across a specific Kotatsu source or top sources for a language."""
     clean_q = (query or "").strip()[:120]
-    if not clean_q:
+    clean_alt = (alt_query or "").strip()[:120]
+    if not clean_q and not clean_alt:
         return {"results": [], "errors": []}
 
     clean_source = (source or "").strip()
@@ -260,7 +262,7 @@ def search_manga(
     clean_lang = (lang or "ru").strip().lower()[:8]
     safe_limit = max(1, min(int(limit or 20), 40))
 
-    cache_key = f"{clean_source}|{clean_lang}|{safe_limit}|{clean_q.lower()}"
+    cache_key = f"{clean_source}|{clean_lang}|{safe_limit}|{clean_q.lower()}|{clean_alt.lower()}"
     now = time.time()
     cached = _search_cache.get(cache_key)
     if cached is not None and now < cached[1]:
@@ -275,6 +277,8 @@ def search_manga(
         "lang": clean_lang,
         "limit": str(safe_limit),
     }
+    if clean_alt:
+        params["alt"] = clean_alt
     if clean_source:
         params["source"] = clean_source
 

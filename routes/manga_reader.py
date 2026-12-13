@@ -35,6 +35,7 @@ def api_manga_reader_sources():
 @manga_reader_bp.route("/api/manga_reader/search", methods=["GET"])
 def api_manga_reader_search():
     q = (request.args.get("q") or "").strip()
+    alt = (request.args.get("alt") or "").strip() or None
     source = (request.args.get("source") or "").strip() or None
     lang = (request.args.get("lang") or "ru").strip().lower()
     try:
@@ -42,11 +43,13 @@ def api_manga_reader_search():
     except ValueError:
         limit = 20
 
-    if not q:
+    if not q and not alt:
         return jsonify({"results": [], "errors": []})
 
     try:
-        data = manga_bridge.search_manga(query=q, source=source, lang=lang, limit=limit)
+        data = manga_bridge.search_manga(
+            query=q, source=source, lang=lang, limit=limit, alt_query=alt
+        )
         return jsonify(data)
     except ValueError as exc:
         return jsonify({"error": str(exc), "results": []}), 400

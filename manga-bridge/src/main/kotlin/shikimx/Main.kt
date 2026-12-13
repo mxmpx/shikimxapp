@@ -51,8 +51,9 @@ fun main() {
     }
 
     app.get("/sources") { ctx ->
-        val lang = ctx.queryParam("lang")?.trim()?.lowercase() ?: "ru"
-        val includeNsfw = ctx.queryParam("nsfw") == "1"
+        val rawLang = ctx.queryParam("lang")?.trim()?.lowercase().orEmpty()
+        val lang = if (rawLang.isEmpty()) "all" else rawLang
+        val includeNsfw = ctx.queryParam("nsfw") == "1" || ctx.queryParam("nsfw") == "true"
         val filtered = allSources.filter { src ->
             if (!includeNsfw && src.contentType == ContentType.HENTAI) return@filter false
             when (lang) {
@@ -64,13 +65,16 @@ fun main() {
             compareBy<ParserMangaSource>(
                 {
                     when (it.name) {
-                        "MANGADEX" -> 0
-                        "DESU" -> 1
-                        "REMANGA" -> 2
-                        "MANGALIB" -> 3
+                        "SENKURO" -> 0
+                        "DESUME" -> 1
+                        "MANGABALL_RU" -> 2
+                        "MANGABUFF" -> 3
                         "READMANGA_RU" -> 4
-                        "MANGACHAN" -> 5
-                        else -> if (it.locale.equals("ru", ignoreCase = true)) 10 else 20
+                        "REMANGA" -> 5
+                        "MANGALIB" -> 6
+                        "MANGADEX" -> 7
+                        "MANGACHAN" -> 8
+                        else -> if (it.locale.equals("ru", ignoreCase = true)) 15 else 25
                     }
                 },
                 { it.title.lowercase() }
@@ -85,28 +89,68 @@ fun main() {
                         "title" to s.title,
                         "locale" to s.locale,
                         "contentType" to s.contentType.name,
+                        "nsfw" to (s.contentType == ContentType.HENTAI),
                     )
                 }
             )
         )
     }
 
+    fun normalizeTitle(s: String): String =
+        s.lowercase()
+            .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+            .trim()
+
+    fun scoreMatch(title: String, altTitles: Collection<String>, queries: List<String>): Int {
+        val candidates = (listOf(title) + altTitles).map(::normalizeTitle).filter { it.isNotEmpty() }
+        if (candidates.isEmpty()) return 0
+        var best = 0
+        for (q in queries) {
+            val nq = normalizeTitle(q)
+            if (nq.isEmpty()) continue
+            for ((idx, cand) in candidates.withIndex()) {
+                val primaryBonus = if (idx == 0) 5 else 0
+                val score = when {
+                    cand == nq -> 100 + primaryBonus
+                    cand.startsWith("$nq ") || cand.startsWith("$nq:") -> 72 + primaryBonus - minOf(20, cand.length - nq.length)
+                    cand.contains(" $nq ") || cand.endsWith(" $nq") -> 45 + primaryBonus - minOf(20, cand.length - nq.length)
+                    cand.contains(nq) -> 28 + primaryBonus - minOf(15, cand.length - nq.length)
+                    else -> 5
+                }
+                if (score > best) best = score
+            }
+        }
+        return best
+    }
+
     app.get("/search") { ctx ->
         val query = ctx.queryParam("q")?.trim().orEmpty()
+        val altQuery = ctx.queryParam("alt")?.trim().orEmpty()
         val sourceName = ctx.queryParam("source")?.trim().orEmpty()
-        if (query.isEmpty()) {
+        val lang = ctx.queryParam("lang")?.trim()?.lowercase().orEmpty().ifEmpty { "ru" }
+        val limit = (ctx.queryParam("limit")?.toIntOrNull() ?: 20).coerceIn(1, 50)
+        if (query.isEmpty() && altQuery.isEmpty()) {
             ctx.status(400).json(mapOf("error" to "Missing q"))
             return@get
         }
 
-        val targetSources: List<String> = if (sourceName.isNotEmpty() && sourceName != "AUTO") {
+        val allQueries = listOf(query, altQuery).filter { it.isNotBlank() }.distinct()
+        val primaryQuery = query.ifBlank { altQuery }
+        val latinQuery = allQueries.firstOrNull { it.any { ch -> ch in 'a'..'z' || ch in 'A'..'Z' } } ?: primaryQuery
+
+        val isAuto = sourceName.isEmpty() || sourceName == "AUTO"
+        val targetSources: List<String> = if (!isAuto) {
             listOf(sourceName)
+        } else if (lang == "en") {
+            val preferred = listOf("MANGADEX", "MANGABALL", "MANGAFIRE", "MANGAKAKALOT", "WEBCENTRAL", "BATO")
+                .filter { loaderContext.parsers.findSource(it) != null }
+            if (preferred.size >= 4) preferred else (preferred + allSources.filter { it.locale.equals("en", true) && it.contentType != ContentType.HENTAI }.map { it.name }).distinct().take(6)
         } else {
-            listOf("MANGADEX", "DESU", "REMANGA", "MANGACHAN", "MANGAPOISK", "SENKOGURO")
+            listOf("SENKURO", "MANGABALL_RU", "DESUME", "MANGABUFF", "READMANGA_RU", "REMANGA", "MANGADEX")
                 .filter { loaderContext.parsers.findSource(it) != null }
         }
 
-        val results = runBlocking(Dispatchers.IO) {
+        val perSource = runBlocking(Dispatchers.IO) {
             targetSources.map { sName ->
                 async {
                     withTimeoutOrNull(9000L) {
@@ -115,9 +159,17 @@ fun main() {
                             val order = parser.availableSortOrders.firstOrNull { it == SortOrder.RELEVANCE }
                                 ?: parser.availableSortOrders.firstOrNull { it == SortOrder.POPULARITY }
                                 ?: parser.availableSortOrders.first()
-                            val list = parser.getList(0, order, MangaListFilter(query = query))
-                            list.take(10).map { m ->
-                                mapOf(
+                            val preferLatin = src.locale.equals("en", true) || src.locale.isBlank() || src.name.startsWith("MANGABALL")
+                            val firstQ = if (preferLatin) latinQuery else primaryQuery
+                            val fallbackQ = if (firstQ == primaryQuery) altQuery else primaryQuery
+
+                            var list = parser.getList(0, order, MangaListFilter(query = firstQ))
+                            if (list.isEmpty() && fallbackQ.isNotBlank() && fallbackQ != firstQ) {
+                                list = parser.getList(0, order, MangaListFilter(query = fallbackQ))
+                            }
+                            list.take(20).map { m ->
+                                val score = scoreMatch(m.title, m.altTitles, allQueries)
+                                score to mapOf(
                                     "id" to m.id,
                                     "title" to m.title,
                                     "altTitle" to (m.altTitles.firstOrNull() ?: ""),
@@ -128,8 +180,10 @@ fun main() {
                                     "source" to src.name,
                                     "sourceTitle" to src.title,
                                     "locale" to src.locale,
+                                    "matchScore" to score,
                                 )
-                            }
+                            }.sortedByDescending { it.first }
+                                .let { sorted -> if (isAuto) sorted.take(3) else sorted }
                         } catch (_: Throwable) {
                             emptyList()
                         }
@@ -138,7 +192,12 @@ fun main() {
             }.awaitAll().flatten()
         }
 
-        ctx.json(mapOf("items" to results, "count" to results.size))
+        val ranked = perSource
+            .sortedByDescending { it.first }
+            .map { it.second }
+            .take(limit)
+
+        ctx.json(mapOf("items" to ranked, "count" to ranked.size))
     }
 
     app.get("/chapters") { ctx ->

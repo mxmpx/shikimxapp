@@ -34,12 +34,12 @@ export function MangaChaptersSection({
 }: MangaChaptersSectionProps) {
   const [lang, setLang] = useState<'ru' | 'en' | 'all'>('ru')
   const [sources, setSources] = useState<MangaSourceInfo[]>([])
-  const [totalSourcesCount, setTotalSourcesCount] = useState<number>(0)
-  const [selectedSource, setSelectedSource] = useState<string>('') // '' = auto-search
+  const [selectedSource, setSelectedSource] = useState<string>('') // '' = auto
   const [sourceSearch, setSourceSearch] = useState('')
   const [sourceDropdownOpen, setSourceDropdownOpen] = useState(false)
   const sourcePickerRef = useRef<HTMLDivElement | null>(null)
 
+  const [manualSearchOpen, setManualSearchOpen] = useState(false)
   const [query, setQuery] = useState(mangaTitle)
   const [searching, setSearching] = useState(false)
   const [searchError, setSearchError] = useState<string | null>(null)
@@ -51,26 +51,17 @@ export function MangaChaptersSection({
   const [chaptersError, setChaptersError] = useState<string | null>(null)
   const [chapterFilter, setChapterFilter] = useState('')
   const [sortAsc, setSortAsc] = useState(false)
-  const [hasSearchedOnce, setHasSearchedOnce] = useState(false)
-
-  useEffect(() => {
-    setQuery(lang === 'en' && altTitle ? altTitle : mangaTitle)
-  }, [mangaTitle, altTitle, lang])
 
   // Load sources list for selected language
   useEffect(() => {
     let mounted = true
-    const apiLang = lang === 'all' ? '' : lang
-    fetchMangaSources(apiLang, false)
+    fetchMangaSources(lang, false)
       .then((res) => {
         if (!mounted) return
         setSources(res.sources || [])
-        setTotalSourcesCount(res.total || res.sources?.length || 0)
       })
       .catch(() => {
-        if (mounted) {
-          setSources([])
-        }
+        if (mounted) setSources([])
       })
     return () => {
       mounted = false
@@ -102,7 +93,7 @@ export function MangaChaptersSection({
       const list = Array.isArray(res.chapters) ? res.chapters : []
       setChapters(list)
       if (list.length === 0) {
-        setChaptersError('У этого источника не найдено глав для выбранного тайтла.')
+        setChaptersError('У этого источника нет доступных глав. Попробуйте выбрать другой.')
       }
     } catch (err: unknown) {
       setChaptersError(
@@ -114,23 +105,26 @@ export function MangaChaptersSection({
   }, [])
 
   const runSearch = useCallback(
-    async (overrideQuery?: string, overrideSource?: string) => {
-      const q = (overrideQuery ?? query).trim()
-      if (!q) return
-      const src = overrideSource !== undefined ? overrideSource : selectedSource
+    async (opts?: { q?: string; alt?: string; source?: string; lang?: 'ru' | 'en' | 'all' }) => {
+      const q = (opts?.q ?? query).trim()
+      const alt = (opts?.alt !== undefined ? opts.alt : altTitle || '').trim()
+      if (!q && !alt) return
+      const src = opts?.source !== undefined ? opts.source : selectedSource
+      const targetLang = opts?.lang ?? lang
+
       setSearching(true)
       setSearchError(null)
-      setHasSearchedOnce(true)
       setHits([])
       setActiveHit(null)
       setChapters([])
       setChaptersError(null)
 
       try {
-        const res = await searchMangaInSources(q, {
+        const res = await searchMangaInSources(q || alt, {
+          alt: alt && alt !== q ? alt : undefined,
           source: src || undefined,
-          lang: lang === 'all' ? 'ru' : lang,
-          limit: 20,
+          lang: targetLang === 'all' ? 'ru' : targetLang,
+          limit: 24,
         })
         const found = Array.isArray(res.results) ? res.results : []
         setHits(found)
@@ -138,7 +132,7 @@ export function MangaChaptersSection({
           void loadChaptersForHit(found[0])
         } else {
           setSearchError(
-            'Ничего не найдено. Попробуйте выбрать другой источник или изменить поисковый запрос.'
+            'Не удалось найти главы автоматически. Выберите другой источник или уточните название.'
           )
         }
       } catch (err: unknown) {
@@ -151,8 +145,30 @@ export function MangaChaptersSection({
         setSearching(false)
       }
     },
-    [query, selectedSource, lang, loadChaptersForHit]
+    [query, altTitle, selectedSource, lang, loadChaptersForHit]
   )
+
+  // Auto-search immediately when opening a manga
+  useEffect(() => {
+    setQuery(mangaTitle)
+    setSelectedSource('')
+    setManualSearchOpen(false)
+    void runSearch({ q: mangaTitle, alt: altTitle || '', source: '', lang: 'ru' })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mangaTitle, altTitle])
+
+  // Best hit per source for clean quick-switch pills
+  const bestHitPerSource = useMemo(() => {
+    const seen = new Set<string>()
+    const list: MangaSearchHit[] = []
+    for (const h of hits) {
+      if (!seen.has(h.source)) {
+        seen.add(h.source)
+        list.push(h)
+      }
+    }
+    return list
+  }, [hits])
 
   const filteredSources = useMemo(() => {
     const q = sourceSearch.trim().toLowerCase()
@@ -167,13 +183,14 @@ export function MangaChaptersSection({
       .slice(0, 120)
   }, [sources, sourceSearch])
 
-  const selectedSourceTitle = useMemo(() => {
-    if (!selectedSource) {
-      return lang === 'en' ? 'Автопоиск (EN)' : 'Автопоиск (RU)'
+  const activeSourceLabel = useMemo(() => {
+    if (activeHit) return activeHit.sourceTitle || activeHit.source
+    if (selectedSource) {
+      const found = sources.find((s) => s.name === selectedSource)
+      return found ? found.title : selectedSource
     }
-    const found = sources.find((s) => s.name === selectedSource)
-    return found ? found.title : selectedSource
-  }, [selectedSource, sources, lang])
+    return 'Автовыбор'
+  }, [activeHit, selectedSource, sources])
 
   const displayedChapters = useMemo(() => {
     const q = chapterFilter.trim().toLowerCase()
@@ -183,13 +200,11 @@ export function MangaChaptersSection({
           return text.includes(q)
         })
       : chapters
-    const sorted = [...base].sort((a, b) =>
+    return [...base].sort((a, b) =>
       sortAsc ? (a.number || 0) - (b.number || 0) : (b.number || 0) - (a.number || 0)
     )
-    return sorted
   }, [chapters, chapterFilter, sortAsc])
 
-  // Find recommended chapter to start/continue reading
   const quickStartChapter = useMemo(() => {
     if (chapters.length === 0) return null
     const sortedAsc = [...chapters].sort((a, b) => (a.number || 0) - (b.number || 0))
@@ -215,186 +230,233 @@ export function MangaChaptersSection({
 
   return (
     <div className="manga-reader-card">
+      {/* Compact Header Row */}
       <div className="manga-reader-card-head">
         <SectionLabel icon="ti ti-book-2">ЧИТАТЬ ОНЛАЙН</SectionLabel>
-        <div className="manga-reader-card-meta">
-          {totalSourcesCount > 0 && (
-            <span className="manga-source-count-pill">
-              <i className="ti ti-books" />
-              {totalSourcesCount} ист.
-            </span>
-          )}
-          <div className="manga-lang-tabs" role="group" aria-label="Язык источников">
-            {(['ru', 'en', 'all'] as const).map((code) => (
-              <button
-                key={code}
-                type="button"
-                className={`manga-lang-tab ${lang === code ? 'active' : ''}`}
-                onClick={() => {
-                  setLang(code)
-                  setSelectedSource('')
-                }}
-              >
-                {code === 'ru' ? 'RU' : code === 'en' ? 'EN' : 'Все'}
-              </button>
-            ))}
+
+        <div className="manga-reader-head-actions">
+          {/* Source Picker Dropdown */}
+          <div className="manga-source-picker" ref={sourcePickerRef}>
+            <button
+              type="button"
+              className="manga-source-trigger"
+              onClick={() => setSourceDropdownOpen((v) => !v)}
+              aria-expanded={sourceDropdownOpen}
+              title="Выбрать источник манги"
+            >
+              <i className="ti ti-world" />
+              <span className="manga-source-trigger-label">{activeSourceLabel}</span>
+              <i className="ti ti-chevron-down" style={{ marginLeft: 'auto', opacity: 0.7 }} />
+            </button>
+
+            {sourceDropdownOpen && (
+              <div className="manga-source-popover">
+                <div className="manga-source-popover-top">
+                  <div className="manga-lang-tabs" role="group" aria-label="Язык источников">
+                    {(['ru', 'en', 'all'] as const).map((code) => (
+                      <button
+                        key={code}
+                        type="button"
+                        className={`manga-lang-tab ${lang === code ? 'active' : ''}`}
+                        onClick={() => setLang(code)}
+                      >
+                        {code === 'ru' ? 'RU' : code === 'en' ? 'EN' : `Все (${sources.length || 991})`}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="manga-source-search-box">
+                    <i className="ti ti-search" />
+                    <input
+                      type="text"
+                      value={sourceSearch}
+                      onChange={(e) => setSourceSearch(e.target.value)}
+                      placeholder="Поиск источника..."
+                      autoFocus
+                    />
+                  </div>
+                </div>
+
+                <div className="manga-source-list">
+                  {bestHitPerSource.length > 0 && !sourceSearch.trim() && (
+                    <>
+                      <div className="manga-source-group-label">Найдено для этой манги</div>
+                      {bestHitPerSource.map((hit) => {
+                        const isActive =
+                          activeHit?.source === hit.source && activeHit?.url === hit.url
+                        return (
+                          <button
+                            key={`hit-${hit.source}-${hit.url}`}
+                            type="button"
+                            className={`manga-source-option ${isActive ? 'active' : ''}`}
+                            onClick={() => {
+                              setSelectedSource(hit.source)
+                              setSourceDropdownOpen(false)
+                              void loadChaptersForHit(hit)
+                            }}
+                          >
+                            <span className="manga-source-opt-main">
+                              <span>{hit.sourceTitle}</span>
+                              <span className="manga-source-opt-sub">{hit.title}</span>
+                            </span>
+                            <span className="manga-source-locale">
+                              {(hit.locale || 'multi').toUpperCase()}
+                            </span>
+                          </button>
+                        )
+                      })}
+                      <div className="manga-source-group-label">
+                        Все источники ({sources.length})
+                      </div>
+                    </>
+                  )}
+
+                  {filteredSources.map((src) => (
+                    <button
+                      key={src.name}
+                      type="button"
+                      className={`manga-source-option ${selectedSource === src.name ? 'active' : ''}`}
+                      onClick={() => {
+                        setSelectedSource(src.name)
+                        setSourceDropdownOpen(false)
+                        void runSearch({ source: src.name })
+                      }}
+                    >
+                      <span>{src.title}</span>
+                      <span className="manga-source-locale">
+                        {(src.locale || 'multi').toUpperCase()}
+                      </span>
+                    </button>
+                  ))}
+                  {filteredSources.length === 0 && (
+                    <div className="manga-source-empty">Источники не найдены</div>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
+
+          <button
+            type="button"
+            className={`manga-icon-toggle-btn ${manualSearchOpen ? 'active' : ''}`}
+            onClick={() => setManualSearchOpen((v) => !v)}
+            title="Ручной поиск / выбрать другое совпадение"
+            aria-label="Ручной поиск"
+          >
+            <i className="ti ti-search" />
+          </button>
         </div>
       </div>
 
-      {/* Source & Query Controls */}
-      <div className="manga-reader-controls">
-        {/* Searchable Source Picker */}
-        <div className="manga-source-picker" ref={sourcePickerRef}>
-          <button
-            type="button"
-            className="manga-source-trigger"
-            onClick={() => setSourceDropdownOpen((v) => !v)}
-            aria-expanded={sourceDropdownOpen}
+      {/* Collapsible Manual Search & Alternate Matches */}
+      {manualSearchOpen && (
+        <div className="manga-manual-search-panel">
+          <form
+            className="manga-reader-search-form"
+            onSubmit={(e) => {
+              e.preventDefault()
+              void runSearch({ q: query, alt: '' })
+            }}
           >
-            <i className="ti ti-world" />
-            <span className="manga-source-trigger-label">{selectedSourceTitle}</span>
-            <i className="ti ti-chevron-down" style={{ marginLeft: 'auto', opacity: 0.7 }} />
-          </button>
+            <input
+              type="text"
+              className="manga-reader-query-input"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Уточнить название манги..."
+            />
+            <button
+              type="submit"
+              className="manga-reader-find-btn"
+              disabled={searching || !query.trim()}
+            >
+              <i className={searching ? 'ti ti-loader-2 manga-spin' : 'ti ti-search'} />
+              <span>Найти</span>
+            </button>
+          </form>
 
-          {sourceDropdownOpen && (
-            <div className="manga-source-popover">
-              <div className="manga-source-search-box">
-                <i className="ti ti-search" />
-                <input
-                  type="text"
-                  value={sourceSearch}
-                  onChange={(e) => setSourceSearch(e.target.value)}
-                  placeholder="Найти источник (MangaLib, Desu, MangaDex...)"
-                  autoFocus
-                />
-              </div>
-              <div className="manga-source-list">
-                <button
-                  type="button"
-                  className={`manga-source-option ${selectedSource === '' ? 'active' : ''}`}
-                  onClick={() => {
-                    setSelectedSource('')
-                    setSourceDropdownOpen(false)
-                    if (hasSearchedOnce) void runSearch(query, '')
-                  }}
-                >
-                  <span>Автопоиск ({lang === 'en' ? 'EN' : 'RU'})</span>
-                  <span className="manga-source-locale">AUTO</span>
-                </button>
-                {filteredSources.map((src) => (
+          {hits.length > 1 && (
+            <div className="manga-hits-strip" role="listbox" aria-label="Другие совпадения">
+              {hits.slice(0, 12).map((hit, idx) => {
+                const isSelected =
+                  activeHit?.source === hit.source && activeHit?.url === hit.url
+                return (
                   <button
-                    key={src.name}
+                    key={`${hit.source}-${hit.url}-${idx}`}
                     type="button"
-                    className={`manga-source-option ${selectedSource === src.name ? 'active' : ''}`}
-                    onClick={() => {
-                      setSelectedSource(src.name)
-                      setSourceDropdownOpen(false)
-                      void runSearch(query, src.name)
-                    }}
+                    className={`manga-hit-chip ${isSelected ? 'active' : ''}`}
+                    onClick={() => void loadChaptersForHit(hit)}
+                    title={`${hit.title} (${hit.sourceTitle})`}
                   >
-                    <span>{src.title}</span>
-                    <span className="manga-source-locale">
-                      {(src.locale || 'multi').toUpperCase()}
-                    </span>
+                    <span className="manga-hit-title">{hit.title}</span>
+                    <span className="manga-hit-source">{hit.sourceTitle}</span>
                   </button>
-                ))}
-                {filteredSources.length === 0 && (
-                  <div className="manga-source-empty">Источники не найдены</div>
-                )}
-              </div>
+                )
+              })}
             </div>
           )}
         </div>
+      )}
 
-        {/* Search Input */}
-        <form
-          className="manga-reader-search-form"
-          onSubmit={(e) => {
-            e.preventDefault()
-            void runSearch()
-          }}
-        >
-          <input
-            type="text"
-            className="manga-reader-query-input"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Название для поиска в источнике..."
-          />
-          <button
-            type="submit"
-            className="manga-reader-find-btn"
-            disabled={searching || !query.trim()}
-          >
-            <i className={searching ? 'ti ti-loader-2 manga-spin' : 'ti ti-search'} />
-            <span>{searching ? 'Поиск...' : 'Найти главы'}</span>
-          </button>
-        </form>
-      </div>
-
-      {/* Initial CTA before first search */}
-      {!hasSearchedOnce && !searching && (
-        <div className="manga-reader-initial-hint">
-          <div>
-            Подключено <strong>{totalSourcesCount || '1300+'}</strong> источников из{' '}
-            <code>kotatsu-parsers</code>. Нажмите «Найти главы» или выберите конкретный сайт.
+      {/* Active matched title bar (only if matched title differs noticeably or to confirm source) */}
+      {!searching && activeHit && (
+        <div className="manga-matched-bar">
+          <div className="manga-matched-info">
+            <i className="ti ti-circle-check" style={{ color: '#34d399', fontSize: 15 }} />
+            <span className="manga-matched-title">{activeHit.title}</span>
+            <span className="manga-matched-sep">·</span>
+            <span className="manga-matched-source">{activeHit.sourceTitle}</span>
           </div>
-          {altTitle && altTitle !== mangaTitle && (
-            <button
-              type="button"
-              className="manga-alt-query-btn"
-              onClick={() => {
-                setQuery(altTitle)
-                void runSearch(altTitle)
-              }}
-            >
-              Искать по оригиналу: «{altTitle}»
-            </button>
+          {bestHitPerSource.length > 1 && (
+            <div className="manga-quick-sources">
+              {bestHitPerSource.slice(0, 4).map((hit) => {
+                const isActive =
+                  activeHit.source === hit.source && activeHit.url === hit.url
+                return (
+                  <button
+                    key={`qs-${hit.source}`}
+                    type="button"
+                    className={`manga-quick-source-pill ${isActive ? 'active' : ''}`}
+                    onClick={() => void loadChaptersForHit(hit)}
+                    title={`${hit.sourceTitle}: ${hit.title}`}
+                  >
+                    {hit.sourceTitle}
+                  </button>
+                )
+              })}
+            </div>
           )}
         </div>
       )}
 
-      {/* Search error */}
-      {searchError && !searching && (
+      {/* Loading States */}
+      {(searching || loadingChapters) && (
+        <div className="manga-chapters-loading">
+          <i className="ti ti-loader-2 manga-spin" />
+          <span>
+            {searching
+              ? 'Ищем мангу в источниках...'
+              : `Загружаем главы из ${activeHit?.sourceTitle || 'источника'}...`}
+          </span>
+        </div>
+      )}
+
+      {/* Errors */}
+      {!searching && searchError && (
         <div className="manga-reader-alert">
           <i className="ti ti-info-circle" />
           <span>{searchError}</span>
+          <button
+            type="button"
+            className="manga-alt-query-btn"
+            style={{ marginLeft: 'auto' }}
+            onClick={() => setManualSearchOpen(true)}
+          >
+            Искать вручную
+          </button>
         </div>
       )}
 
-      {/* Search Hits Selector */}
-      {hits.length > 0 && (
-        <div className="manga-hits-strip" role="listbox" aria-label="Найденные совпадения">
-          {hits.slice(0, 10).map((hit, idx) => {
-            const isSelected =
-              activeHit?.source === hit.source && activeHit?.url === hit.url
-            return (
-              <button
-                key={`${hit.source}-${hit.url}-${idx}`}
-                type="button"
-                className={`manga-hit-chip ${isSelected ? 'active' : ''}`}
-                onClick={() => void loadChaptersForHit(hit)}
-                title={`${hit.title} (${hit.sourceTitle})`}
-              >
-                <span className="manga-hit-title">{hit.title}</span>
-                <span className="manga-hit-source">{hit.sourceTitle}</span>
-              </button>
-            )
-          })}
-        </div>
-      )}
-
-      {/* Chapters Loading */}
-      {loadingChapters && (
-        <div className="manga-chapters-loading">
-          <i className="ti ti-loader-2 manga-spin" />
-          <span>Загружаем список глав из {activeHit?.sourceTitle}...</span>
-        </div>
-      )}
-
-      {/* Chapters Error */}
-      {chaptersError && !loadingChapters && (
+      {!searching && !loadingChapters && chaptersError && (
         <div className="manga-reader-alert">
           <i className="ti ti-alert-circle" />
           <span>{chaptersError}</span>
@@ -402,7 +464,7 @@ export function MangaChaptersSection({
       )}
 
       {/* Chapters List */}
-      {!loadingChapters && chapters.length > 0 && (
+      {!searching && !loadingChapters && chapters.length > 0 && (
         <div className="manga-chapters-panel">
           <div className="manga-chapters-toolbar">
             {quickStartChapter && (
@@ -415,7 +477,7 @@ export function MangaChaptersSection({
                 <span>
                   {userChapters > 0
                     ? `Продолжить (гл. ${formatChapterNum(quickStartChapter.number) || '?'})`
-                    : `Читать гл. ${formatChapterNum(quickStartChapter.number) || '1'}`}
+                    : `Читать с ${formatChapterNum(quickStartChapter.number) || '1'}-й главы`}
                 </span>
               </button>
             )}
@@ -426,7 +488,7 @@ export function MangaChaptersSection({
                 className="manga-chapter-filter-input"
                 value={chapterFilter}
                 onChange={(e) => setChapterFilter(e.target.value)}
-                placeholder={`Фильтр (${chapters.length} гл.)...`}
+                placeholder={`Поиск (${chapters.length} гл.)...`}
               />
               <button
                 type="button"

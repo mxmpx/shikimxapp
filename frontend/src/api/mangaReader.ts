@@ -70,9 +70,10 @@ export async function fetchMangaSources(
 
 export async function searchMangaInSources(
   query: string,
-  options?: { source?: string; lang?: string; limit?: number }
+  options?: { alt?: string; source?: string; lang?: string; limit?: number }
 ): Promise<{ results: MangaSearchHit[]; errors?: string[] }> {
   const qs = new URLSearchParams({ q: query })
+  if (options?.alt) qs.set('alt', options.alt)
   if (options?.source) qs.set('source', options.source)
   if (options?.lang) qs.set('lang', options.lang)
   if (options?.limit) qs.set('limit', String(options.limit))
