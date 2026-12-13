@@ -1,6 +1,6 @@
 {
   "name": "shikimxapp",
-  "version": "2.7.1",
+  "version": "2.8.0",
   "private": true,
   "description": "Shiki MX App - Web client for Shikimori",
   "scripts": {

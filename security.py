@@ -30,6 +30,7 @@ class InboundRateLimiter:
             "/api/search": 40,
             "/cache/img": 60,
             "/api/rate": 60,
+            "/api/manga_reader/image": 600,
         }
         self._records: Dict[str, List[float]] = {}
         self._lock = threading.Lock()

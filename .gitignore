@@ -49,6 +49,10 @@ static/bundle.css
 static/mobile.js
 static/mobile.css
 
+# Kotatsu Manga Bridge (Gradle / JVM)
+manga-bridge/build/
+manga-bridge/.gradle/
+
 # Logs
 logs/
 *.log

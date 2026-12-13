@@ -8,6 +8,7 @@
 @import './styles/footer.css';
 @import './styles/overlays.css';
 @import './styles/settings.css';
+@import './styles/manga-reader.css';
 
 @theme {
   --color-page: var(--bg-page);

@@ -8,6 +8,9 @@ import {
 import { formatKind, formatStatus } from '../utils/formatters'
 import { useToast } from '../context/ToastContext'
 import { MangaRateForm } from './manga_modal/MangaRateForm'
+import { MangaChaptersSection } from './manga_modal/MangaChaptersSection'
+import { MangaReaderOverlay } from './manga_modal/MangaReaderOverlay'
+import { MangaChapterItem } from '../api/mangaReader'
 import { AnimeLightbox } from './anime_modal/AnimeLightbox'
 import { AnimeCharacters } from './anime_modal/AnimeCharacters'
 import { AnimeRelatedTimeline } from './anime_modal/AnimeRelatedTimeline'
@@ -51,6 +54,12 @@ export function MangaModal({ mangaId, onClose, footer }: MangaModalProps) {
   const [error, setError] = useState<string | null>(null)
   const [showFullDesc, setShowFullDesc] = useState(false)
   const [lightboxOpen, setLightboxOpen] = useState(false)
+  const [readerSession, setReaderSession] = useState<{
+    source: string
+    sourceTitle: string
+    chapters: MangaChapterItem[]
+    chapterIndex: number
+  } | null>(null)
 
   const [status, setStatus] = useState('planned')
   const [chapters, setChapters] = useState(0)
@@ -67,6 +76,7 @@ export function MangaModal({ mangaId, onClose, footer }: MangaModalProps) {
     setError(null)
     setShowFullDesc(false)
     setLightboxOpen(false)
+    setReaderSession(null)
     fetchMangaDetails(mangaId)
       .then((data) => {
         if (!mounted) return
@@ -100,6 +110,7 @@ export function MangaModal({ mangaId, onClose, footer }: MangaModalProps) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (readerSession) return
         if (lightboxOpen) {
           setLightboxOpen(false)
           return
@@ -109,7 +120,7 @@ export function MangaModal({ mangaId, onClose, footer }: MangaModalProps) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onClose, lightboxOpen])
+  }, [onClose, lightboxOpen, readerSession])
 
   const safeDescription = useMemo(
     () => sanitizeHtml(manga?.description || ''),
@@ -716,6 +727,14 @@ export function MangaModal({ mangaId, onClose, footer }: MangaModalProps) {
                     )}
                   </div>
 
+                  {/* ── Online Manga Reader (kotatsu-parsers-redo) ── */}
+                  <MangaChaptersSection
+                    mangaTitle={title}
+                    altTitle={manga.name}
+                    userChapters={chapters}
+                    onOpenReader={(session) => setReaderSession(session)}
+                  />
+
                   {/* ── Synopsis / Description ── */}
                   {plainDescription && (
                     <div
@@ -801,6 +820,41 @@ export function MangaModal({ mangaId, onClose, footer }: MangaModalProps) {
         )}
         {footer}
       </div>
+
+      {readerSession && manga && (
+        <MangaReaderOverlay
+          mangaTitle={title}
+          source={readerSession.source}
+          sourceTitle={readerSession.sourceTitle}
+          chapters={readerSession.chapters}
+          initialChapterIndex={readerSession.chapterIndex}
+          onClose={() => setReaderSession(null)}
+          onMarkChapterRead={(chapterNum) => {
+            const nextChapters = Math.max(chapters, chapterNum)
+            const nextStatus =
+              status === 'planned' ? 'watching' : status
+            setChapters(nextChapters)
+            setStatus(nextStatus)
+            void updateUserRate(
+              mangaId,
+              nextStatus,
+              0,
+              score,
+              note,
+              'Manga',
+              nextChapters,
+              volumes
+            ).then((ok) => {
+              if (ok) {
+                showToast(
+                  `Прогресс обновлён: глава ${nextChapters}`,
+                  'success'
+                )
+              }
+            })
+          }}
+        />
+      )}
 
       {lightboxOpen && manga && (
         <AnimeLightbox

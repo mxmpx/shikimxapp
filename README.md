@@ -12,10 +12,10 @@
 
 ## 🆕 Последние изменения
 
-### v2.7.1 — Новые прямые видеоисточники (Dream Cast, SameBand, AnimeVost) *(13.12.2026)*
-- В агрегатор потоков (`services/video_aggregator.py`) подключены прямые источники `Dream Cast` (1080p HLS), `SameBand` (480p–1080p HLS) и `AnimeVost` (480p–720p MP4).
-- В `services/stream_resolver.py` добавлена предрегистрация мульти-качественных прямых потоков (`register_direct_sources`), чтобы в `ShikiPlayer` сразу было доступно переключение качеств для новых источников.
-- Добавлен автоматический fallback обложек через AniList и MyAnimeList (`routes/media.py`, `SafeImage`, `AnimeCard`, `AnimeModal`): если Shikimori не отдаёт постер, обложка подгружается из резервного источника и кэшируется на диске.
+### v2.8.0 — Встроенная читалка манги (kotatsu-parsers-redo, 990+ источников) *(13.12.2026)*
+- Подключён локальный JVM-мост `manga-bridge` на базе библиотеки `Kotatsu-Redo/kotatsu-parsers-redo` (991 источник манги, включая 71 русскоязычный/мультиязычный: Реманга, MangaLib, MangaDex, ReadManga, Desu и др.) с автозапуском и проксированием изображений (`services/manga_bridge.py`, `routes/manga_reader.py`).
+- В окне манги (`MangaModal`) добавлена секция «Читать онлайн» (`MangaChaptersSection`): автопоиск и выбор любого источника с фильтром по языкам (`RU` / `EN` / `Все`), выбор совпадения, поиск и сортировка глав, отметки прочитанных глав и кнопка быстрого продолжения.
+- Добавлена полноэкранная читалка манги (`MangaReaderOverlay`): режимы вертикальной ленты (вебтун) и постраничного чтения (`←` / `→`), пресеты ширины (`720px` / `920px` / `1120px` / `100%`), переключение глав, закрытие по `Esc` без закрытия карточки манги и сохранение прочитанной главы в Shikimori.
 
 > Полная история изменений: [app_info.txt](app_info.txt) и [GitHub Releases](https://github.com/mxmpx/shikimxapp/releases).
 
@@ -27,6 +27,7 @@
 - **Python 3.12 / 3.13**
 - **Node.js 20+** и **npm**
 - **FFmpeg** (в `PATH`, нужен для сборки скачиваемых HLS-серий в MP4)
+- **Java 21 (JDK/JRE)** (опционально — для встроенной читалки манги `manga-bridge` на базе `kotatsu-parsers-redo`)
 
 ### 1. Клонирование и Python-окружение
 ```bash

@@ -27,6 +27,7 @@ from routes.news import news_bp
 from routes.forum import forum_bp
 from routes.anime import anime_bp
 from routes.manga import manga_bp
+from routes.manga_reader import manga_reader_bp
 from routes.about import about_bp
 from routes.settings import settings_bp
 
@@ -199,6 +200,7 @@ app.register_blueprint(news_bp)
 app.register_blueprint(forum_bp)
 app.register_blueprint(anime_bp)
 app.register_blueprint(manga_bp)
+app.register_blueprint(manga_reader_bp)
 app.register_blueprint(about_bp)
 app.register_blueprint(settings_bp)
 
