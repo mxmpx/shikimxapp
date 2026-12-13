@@ -12,10 +12,10 @@
 
 ## 🆕 Последние изменения
 
-### v2.6.0 — Оптимизация бандла плеера и автотесты фронтенда *(13.12.2026)*
-- Вынесен `ShikiPlayer` в отдельный lazy-чанк с `React.lazy` и выделены vendor-чанки (`vendor-hls`, `vendor-react`) в Vite — вес `AnimeModal` уменьшился в 7.5 раз (с 685 КБ до 91 КБ).
-- Подключён Vitest + React Testing Library (`npm run test`) с набором из 13 unit- и component-тестов для санитизации HTML, тем фона, настроек, форматтеров и `SettingsModal`.
-- Прогон фронтенд-тестов встроен в GitHub Actions CI (`.github/workflows/ci.yml`).
+### v2.6.1 — Модульный CSS и декомпозиция крупных компонентов *(13.12.2026)*
+- Монолитный `frontend/src/index.css` (~4100 строк) разбит на 9 модулей в `frontend/src/styles/` (`tokens`, `base`, `components`, `modals`, `layout`, `player`, `footer`, `overlays`, `settings`) с сохранением идентичного собранного CSS.
+- Разделён `frontend/src/api/client.ts` (~1200 строк) на доменные модули `http.ts`, `anime.ts`, `catalog.ts`, `community.ts` и `user.ts` с сохранением совместимых экспортов через `client.ts`.
+- Проведена декомпозиция крупных компонентов: из `AnimeModal` вынесен `AnimeLightbox`, из `ShikiPlayer` — `PlayerControlsBar`, из `MangaModal` — `MangaRateForm`.
 
 > Полная история изменений: [app_info.txt](app_info.txt) и [GitHub Releases](https://github.com/mxmpx/shikimxapp/releases).
 

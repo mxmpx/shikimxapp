@@ -1,0 +1,355 @@
+/* ════════════ EDITORIAL FOOTER (OUTWAY STYLE) ════════════ */
+.mx-footer {
+  margin-top: 72px;
+  background: #06070a;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  color: #f3f2ed;
+  overflow: hidden;
+}
+
+.mx-footer-inner {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 64px var(--page-gutter, 28px) 48px;
+}
+
+.mx-footer-grid {
+  display: grid;
+  grid-template-columns: minmax(260px, 1.8fr) repeat(3, minmax(130px, 1fr));
+  gap: 48px 40px;
+  align-items: start;
+}
+
+.mx-footer-lead {
+  display: flex;
+  flex-direction: column;
+  max-width: 380px;
+}
+
+.mx-footer-heading {
+  margin: 0 0 22px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(26px, 2.6vw, 34px);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: #f5f4ef;
+}
+
+.mx-footer-form {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.32);
+  padding-bottom: 8px;
+  gap: 8px;
+  transition: border-color 0.2s ease;
+}
+
+.mx-footer-form:focus-within {
+  border-bottom-color: #fff;
+}
+
+.mx-footer-input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #f5f4ef;
+  font-size: 14px;
+  padding: 4px 0;
+}
+
+.mx-footer-input::placeholder {
+  color: rgba(255, 255, 255, 0.42);
+}
+
+.mx-footer-submit {
+  background: transparent;
+  border: none;
+  color: #f5f4ef;
+  font-size: 18px;
+  line-height: 1;
+  padding: 2px 4px;
+  cursor: pointer;
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+.mx-footer-submit:hover:not(:disabled) {
+  transform: translateX(3px);
+}
+
+.mx-footer-submit:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.mx-footer-sub {
+  margin: 12px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.56);
+}
+
+.mx-footer-meta {
+  margin-top: 56px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.52);
+}
+
+.mx-footer-lang {
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #f5f4ef;
+}
+
+.mx-footer-meta-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 11.5px;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.mx-footer-meta-link:hover {
+  color: #fff;
+  text-decoration: underline;
+}
+
+.mx-footer-copy {
+  color: rgba(255, 255, 255, 0.42);
+}
+
+.mx-footer-col-title {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #f5f4ef;
+  margin-bottom: 20px;
+}
+
+.mx-footer-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mx-footer-list button,
+.mx-footer-list a {
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.68);
+  text-decoration: none;
+  cursor: pointer;
+  text-align: left;
+  transition: color 0.15s ease;
+}
+
+.mx-footer-list button:hover,
+.mx-footer-list a:hover {
+  color: #fff;
+}
+
+.mx-footer-wordmark-wrap {
+  width: 100%;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+  user-select: none;
+  pointer-events: none;
+  margin-top: 12px;
+  padding: 0 8px;
+}
+
+.mx-footer-wordmark {
+  display: block;
+  font-size: clamp(4.2rem, 20.5vw, 19rem);
+  font-weight: 900;
+  line-height: 0.76;
+  letter-spacing: -0.04em;
+  color: #f3f2ed;
+  transform: translateY(10%);
+  white-space: nowrap;
+}
+
+.mx-footer-letter {
+  display: inline-block;
+  padding-top: 0.08em;
+  color: transparent;
+  background-image: radial-gradient(
+    circle at 50% 50%,
+    rgba(243, 242, 237, 0.04) 0%,
+    rgba(243, 242, 237, 0.16) 13%,
+    rgba(243, 242, 237, 0.58) 25%,
+    #f3f2ed 40%
+  );
+  background-size: 280% 280%;
+  background-position: 50% 50%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  will-change: background-position;
+}
+
+.mx-footer-letter-0 {
+  animation: mx-letter-orb-a 7.3s ease-in-out -1.4s infinite alternate;
+}
+.mx-footer-letter-1 {
+  animation: mx-letter-orb-b 9.1s ease-in-out -4.8s infinite alternate;
+}
+.mx-footer-letter-2 {
+  animation: mx-letter-orb-c 6.7s ease-in-out -2.3s infinite alternate;
+}
+.mx-footer-letter-3 {
+  animation: mx-letter-orb-d 8.4s ease-in-out -6.1s infinite alternate;
+}
+.mx-footer-letter-4 {
+  animation: mx-letter-orb-b 10.2s ease-in-out -3.7s infinite alternate;
+}
+.mx-footer-letter-5 {
+  animation: mx-letter-orb-a 7.9s ease-in-out -5.2s infinite alternate;
+}
+.mx-footer-letter-6 {
+  animation: mx-letter-orb-c 8.8s ease-in-out -0.9s infinite alternate;
+}
+
+@keyframes mx-letter-orb-a {
+  0% {
+    background-position: 22% 28%;
+  }
+  25% {
+    background-position: 78% 18%;
+  }
+  50% {
+    background-position: 64% 82%;
+  }
+  75% {
+    background-position: 18% 70%;
+  }
+  100% {
+    background-position: 55% 36%;
+  }
+}
+
+@keyframes mx-letter-orb-b {
+  0% {
+    background-position: 76% 74%;
+  }
+  28% {
+    background-position: 24% 62%;
+  }
+  56% {
+    background-position: 42% 18%;
+  }
+  80% {
+    background-position: 82% 42%;
+  }
+  100% {
+    background-position: 30% 80%;
+  }
+}
+
+@keyframes mx-letter-orb-c {
+  0% {
+    background-position: 48% 16%;
+  }
+  30% {
+    background-position: 80% 66%;
+  }
+  62% {
+    background-position: 20% 78%;
+  }
+  85% {
+    background-position: 28% 24%;
+  }
+  100% {
+    background-position: 72% 48%;
+  }
+}
+
+@keyframes mx-letter-orb-d {
+  0% {
+    background-position: 26% 76%;
+  }
+  26% {
+    background-position: 68% 22%;
+  }
+  54% {
+    background-position: 82% 72%;
+  }
+  78% {
+    background-position: 34% 40%;
+  }
+  100% {
+    background-position: 58% 82%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mx-footer-letter {
+    animation: none;
+    background-image: none;
+    color: #f3f2ed;
+  }
+}
+
+html[data-reduced-motion='true'] .mx-footer-letter {
+  animation: none !important;
+  background-image: none;
+  color: #f3f2ed;
+}
+
+/* Full-bleed footer flush to the bottom & side edges inside AnimeModal */
+.modal-unified-scroll .mx-footer {
+  margin-left: -48px;
+  margin-right: -48px;
+  margin-bottom: calc(-1 * max(60px, env(safe-area-inset-bottom, 20px)));
+  width: calc(100% + 96px);
+}
+
+@media (max-width: 900px) {
+  .modal-unified-scroll .mx-footer {
+    margin-left: -16px;
+    margin-right: -16px;
+    margin-bottom: calc(-40px - env(safe-area-inset-bottom, 0px));
+    width: calc(100% + 32px);
+  }
+
+  .mx-footer-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 36px 28px;
+  }
+
+  .mx-footer-lead {
+    grid-column: 1 / -1;
+    max-width: 100%;
+  }
+
+  .mx-footer-meta {
+    margin-top: 28px;
+  }
+}
+
+@media (max-width: 768px) {
+  .mx-footer {
+    margin-bottom: var(--bottom-nav-height, 56px);
+  }
+
+  .mx-footer-inner {
+    padding: 44px 18px 28px;
+  }
+}
+

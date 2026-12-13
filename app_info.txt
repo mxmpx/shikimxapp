@@ -2,7 +2,7 @@
 # Строки, начинающиеся с "#", являются комментариями и игнорируются.
 
 APP_NAME = Shiki MX App
-VERSION = 2.6.0
+VERSION = 2.6.1
 DESCRIPTION = Быстрый и современный веб-клиент Shikimori с собственным HLS-плеером, менеджером загрузок серий, умными уведомлениями об онгоингах и синхронизацией списков.
 AUTHOR = Mxmpx
 SHIKIMORI_STATUS = Подключено
@@ -24,6 +24,11 @@ STACK = Python 3.13; Flask; React 19; TypeScript; Vite; Tailwind CSS v4; hls.js;
 
 # Чейнджлог: заголовок версии — "### версия | дата | название", изменения — строки с "-"
 [CHANGELOG]
+### 2.6.1 | 13.12.2026 | Модульный CSS и декомпозиция крупных компонентов
+- Монолитный `frontend/src/index.css` (~4100 строк) разбит на 9 модулей в `frontend/src/styles/` (`tokens`, `base`, `components`, `modals`, `layout`, `player`, `footer`, `overlays`, `settings`) с сохранением идентичного собранного CSS.
+- Разделён `frontend/src/api/client.ts` (~1200 строк) на доменные модули `http.ts`, `anime.ts`, `catalog.ts`, `community.ts` и `user.ts` с сохранением совместимых экспортов через `client.ts`.
+- Проведена декомпозиция крупных компонентов: из `AnimeModal` вынесен `AnimeLightbox`, из `ShikiPlayer` — `PlayerControlsBar`, из `MangaModal` — `MangaRateForm`.
+
 ### 2.6.0 | 13.12.2026 | Оптимизация бандла плеера и автотесты фронтенда
 - Вынесен `ShikiPlayer` в отдельный lazy-чанк с `React.lazy` и выделены vendor-чанки (`vendor-hls`, `vendor-react`) в Vite — вес `AnimeModal` уменьшился в 7.5 раз (с 685 КБ до 91 КБ).
 - Подключён Vitest + React Testing Library (`npm run test`) с набором из 13 unit- и component-тестов для санитизации HTML, тем фона, настроек, форматтеров и `SettingsModal`.

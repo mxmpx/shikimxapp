@@ -1,0 +1,583 @@
+/* ══════════════════════════════════════════════════════════════════
+   MODAL PROTOTYPE LAYOUT & RESPONSIVE RULES
+   ══════════════════════════════════════════════════════════════════ */
+
+/* Fullscreen modal shell */
+.modal-shell {
+  position: fixed !important;
+  top: var(--header-height, 56px) !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: 100% !important;
+  max-width: 100vw !important;
+  height: calc(100vh - var(--header-height, 56px)) !important;
+  height: calc(100dvh - var(--header-height, 56px)) !important;
+  z-index: 90 !important;
+  border-radius: 0 !important;
+  border: none !important;
+  box-shadow: none !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  overscroll-behavior: contain !important;
+}
+
+.modal-unified-scroll {
+  width: 100%;
+  flex: 1;
+  height: 100%;
+  max-height: calc(100vh - 56px);
+  max-height: calc(100dvh - 56px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  padding: 28px 48px 60px 48px;
+  padding-bottom: max(60px, env(safe-area-inset-bottom, 20px));
+}
+
+/* Fullscreen player overlay mode */
+body.has-fullscreen-player {
+  overflow: hidden !important;
+}
+
+body.has-fullscreen-player .modal-shell {
+  top: 0 !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  z-index: 99999 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+body.has-fullscreen-player .app-header-mx2 {
+  display: none !important;
+}
+
+/* Allow fixed-positioned mini-player inside modal without ancestor transform/will-change/animation trapping it */
+body.has-mini-player #player-section,
+body.has-mini-player .reveal-on-scroll,
+body.has-mini-player .reveal-on-scroll.is-revealed {
+  animation: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+  will-change: auto !important;
+  filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* Lightbox overlay & responsive controls */
+.lightbox-overlay {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+@media (max-width: 640px) {
+  .lightbox-nav-arrow {
+    display: none !important;
+  }
+  .modal-close-floating {
+    top: 12px !important;
+    right: 12px !important;
+    width: 44px !important;
+    height: 44px !important;
+    background: rgba(15, 10, 25, 0.85) !important;
+    backdrop-filter: blur(16px) !important;
+    -webkit-backdrop-filter: blur(16px) !important;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4) !important;
+  }
+}
+
+.modal-columns-layout {
+  display: flex;
+  align-items: flex-start;
+  gap: 36px;
+  width: 100%;
+  max-width: var(--anime-container-max-width, 1680px);
+  margin: 0 auto;
+}
+
+/* Compact 2-column modal on medium desktop (901px..1120px) */
+@media (max-width: 1120px) and (min-width: 901px) {
+  .modal-sidebar {
+    width: 270px !important;
+  }
+}
+
+/* Responsive modal rules (P0: AnimeModal & MangaModal full responsiveness without overflow) */
+@media (max-width: 900px) {
+  .modal-unified-scroll {
+    padding: 16px 16px calc(40px + env(safe-area-inset-bottom, 0)) !important;
+    overflow-x: hidden !important;
+  }
+  .modal-columns-layout {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 20px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+  .modal-sidebar,
+  .modal-main-content {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+  }
+  .sidebar-header-row {
+    display: flex !important;
+    flex-direction: row !important;
+    gap: 16px !important;
+  }
+  .sidebar-poster-box {
+    width: 140px !important;
+    flex-shrink: 0 !important;
+  }
+  .poster-score-badge {
+    padding: 5px 8px !important;
+    left: 6px !important;
+    right: 6px !important;
+    bottom: 6px !important;
+    justify-content: center !important;
+  }
+  .poster-score-source {
+    display: none !important;
+  }
+  .sidebar-actions-col {
+    flex: 1 !important;
+    min-width: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: center !important;
+  }
+  .screenshots-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+  .header-spacer {
+    padding-right: 0 !important;
+    margin-top: 40px;
+  }
+}
+
+.timeline-card,
+.timeline-card > * {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+.player-dropdowns-bar {
+  flex-wrap: wrap !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+.player-dropdowns-bar > * {
+  min-width: 0 !important;
+}
+
+@media (max-width: 600px) {
+  .player-dropdowns-bar {
+    padding: 10px 12px !important;
+    gap: 8px !important;
+  }
+  .player-dropdowns-bar > * {
+    flex: 1 1 100% !important;
+    min-width: 100% !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .sidebar-header-row {
+    flex-direction: column !important;
+  }
+  .sidebar-poster-box {
+    width: 100% !important;
+    max-width: 240px !important;
+    margin: 0 auto !important;
+  }
+  .screenshots-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .title-main {
+    font-size: 22px !important;
+  }
+}
+
+/* ── Main Title ── */
+.title-main {
+  color: var(--text-primary);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+@keyframes rgb-title-shift {
+  0%,
+  100% {
+    opacity: 1;
+  }
+}
+
+/* Information table & tags */
+.info-table-row {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.info-key {
+  color: var(--text-dim);
+  font-size: 13px;
+  font-weight: 500;
+  min-width: 155px;
+  flex-shrink: 0;
+}
+
+.info-val {
+  color: var(--text-primary);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ════════════ SMOOTH ENTRANCE & SCROLL REVEAL (FADE + SLIDE UP) ════════════ */
+@keyframes slideUpFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(32px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ════════════ SMOOTH ENTRANCE & SCROLL REVEAL (FADE + SLIDE UP) ════════════ */
+@keyframes revealPopIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes revealSlideUp {
+  0% {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes revealSlideLeftIn {
+  0% {
+    opacity: 0;
+    transform: translateX(-20px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes revealSlideRightIn {
+  0% {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.reveal-on-scroll {
+  animation: revealSlideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: opacity, transform;
+}
+
+.reveal-on-scroll.is-revealed {
+  opacity: 1 !important;
+  transform: translateY(0) !important;
+}
+
+/* Stagger delays for cascading page entrance */
+.stagger-1 {
+  animation-delay: 30ms !important;
+  transition-delay: 30ms !important;
+}
+.stagger-2 {
+  animation-delay: 60ms !important;
+  transition-delay: 60ms !important;
+}
+.stagger-3 {
+  animation-delay: 90ms !important;
+  transition-delay: 90ms !important;
+}
+.stagger-4 {
+  animation-delay: 120ms !important;
+  transition-delay: 120ms !important;
+}
+.stagger-5 {
+  animation-delay: 150ms !important;
+  transition-delay: 150ms !important;
+}
+.stagger-6 {
+  animation-delay: 180ms !important;
+  transition-delay: 180ms !important;
+}
+.stagger-7 {
+  animation-delay: 210ms !important;
+  transition-delay: 210ms !important;
+}
+
+/* Micro reveal for smaller items like badges, chips, rows */
+.reveal-item {
+  animation: revealSlideUp 0.18s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: opacity, transform;
+}
+
+.reveal-item.is-revealed {
+  opacity: 1 !important;
+  transform: translateY(0) !important;
+}
+
+/* Pop/Scale entrance variant */
+.reveal-pop {
+  animation: revealPopIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: opacity, transform;
+}
+
+.reveal-pop.is-revealed {
+  opacity: 1 !important;
+  transform: scale(1) !important;
+}
+
+/* Slide from left variant */
+.reveal-slide-left {
+  animation: revealSlideLeftIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: opacity, transform;
+}
+
+.reveal-slide-left.is-revealed {
+  opacity: 1 !important;
+  transform: translateX(0) !important;
+}
+
+/* Slide from right variant */
+.reveal-slide-right {
+  animation: revealSlideRightIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: opacity, transform;
+}
+
+.reveal-slide-right.is-revealed {
+  opacity: 1 !important;
+  transform: translateX(0) !important;
+}
+
+/* Animating statistical / distribution bars */
+.reveal-bar {
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.85s cubic-bezier(0.16, 1, 0.3, 1) 0.15s;
+  will-change: transform;
+}
+
+.is-revealed .reveal-bar,
+.reveal-bar.is-revealed {
+  transform: scaleX(1) !important;
+}
+
+/* Child Stagger Delays using modern CSS sibling-index() with fallback */
+.stagger-children > * {
+  --stagger-step: 25ms;
+  animation-delay: calc(
+    var(--sibling-index, 1) * var(--stagger-step)
+  ) !important;
+  transition-delay: calc(
+    var(--sibling-index, 1) * var(--stagger-step)
+  ) !important;
+}
+
+@supports (animation-delay: calc(sibling-index() * 1ms)) {
+  .stagger-children > * {
+    animation-delay: calc(sibling-index() * var(--stagger-step)) !important;
+    transition-delay: calc(sibling-index() * var(--stagger-step)) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stagger-children > * {
+    animation-delay: 0ms !important;
+    transition-delay: 0ms !important;
+  }
+}
+
+.btn-shimmer {
+  position: relative;
+}
+
+/* Live indicator pulsing */
+@keyframes live-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.3);
+    opacity: 0.6;
+  }
+}
+
+.live-pulse-dot {
+  animation: live-pulse 2s ease-in-out infinite;
+}
+
+/* Modal Shell Entrance */
+@keyframes modalShellEntrance {
+  0% {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.modal-shell {
+  animation: modalShellEntrance 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* App Header Entrance */
+@keyframes headerEntrance {
+  0% {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.app-header-mx2 {
+  animation: headerEntrance 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .reveal-on-scroll,
+  .reveal-item,
+  .reveal-pop,
+  .reveal-slide-left,
+  .reveal-slide-right,
+  .modal-shell,
+  .app-header-mx2 {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+    animation: none !important;
+  }
+  .reveal-bar {
+    transform: none !important;
+    transition: none !important;
+  }
+}
+
+/* ════════════ SCROLL EDGE BLUR & VIGNETTE (TOP & BOTTOM) ════════════ */
+.scroll-vignette-top,
+.scroll-vignette-bottom,
+.mx2-vignette-top,
+.mx2-vignette-bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  z-index: 35;
+  transition: opacity 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: opacity;
+}
+
+.scroll-vignette-top,
+.mx2-vignette-top {
+  top: 0;
+  height: 72px;
+  background: linear-gradient(
+    to bottom,
+    var(--modal-fade-color) 0%,
+    rgba(var(--modal-fade-rgb), 0.85) 35%,
+    rgba(var(--modal-fade-rgb), 0.35) 70%,
+    transparent 100%
+  );
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  mask-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 1) 0%,
+    rgba(0, 0, 0, 0.75) 45%,
+    rgba(0, 0, 0, 0) 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 1) 0%,
+    rgba(0, 0, 0, 0.75) 45%,
+    rgba(0, 0, 0, 0) 100%
+  );
+}
+
+.scroll-vignette-bottom,
+.mx2-vignette-bottom {
+  bottom: 0;
+  height: 90px;
+  background: linear-gradient(
+    to top,
+    var(--modal-fade-color) 0%,
+    rgba(var(--modal-fade-rgb), 0.9) 35%,
+    rgba(var(--modal-fade-rgb), 0.35) 70%,
+    transparent 100%
+  );
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  mask-image: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 1) 0%,
+    rgba(0, 0, 0, 0.75) 45%,
+    rgba(0, 0, 0, 0) 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 1) 0%,
+    rgba(0, 0, 0, 0.75) 45%,
+    rgba(0, 0, 0, 0) 100%
+  );
+}
+

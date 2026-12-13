@@ -1,0 +1,188 @@
+* {
+  box-sizing: border-box;
+}
+
+/* ── Screen Reader Only Utility ── */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+html {
+  min-height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scroll-behavior: smooth;
+}
+
+body {
+  min-height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+  font-family:
+    'Google Sans',
+    'Outfit',
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  background: var(--bg-page);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  color: var(--text-primary);
+}
+
+html.modal-open,
+body.modal-open {
+  overflow: hidden !important;
+}
+
+#root {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   GLOBAL SLEEK SCROLLBARS (UNIVERSAL MXSTYLE2 GLASS AESTHETICS)
+   ══════════════════════════════════════════════════════════════════ */
+
+/* Standard CSS (Firefox, Chrome 121+, Safari 18+) */
+html,
+body,
+*,
+*::before,
+*::after {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--accent-rgb), 0.35) transparent;
+}
+
+/* WebKit / Chromium / Edge / Safari (deep element styling) */
+*::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent !important;
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: rgba(var(--accent-rgb), 0.28);
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background-clip: padding-box;
+  transition:
+    background-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--accent);
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent !important;
+}
+
+/* Micro-scroll containers (News, Dropdowns, Widgets, Code) */
+.mx2-scroll,
+.custom-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--accent-rgb), 0.35) rgba(255, 255, 255, 0.02);
+}
+
+.mx2-scroll::-webkit-scrollbar,
+.custom-scroll::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+.mx2-scroll::-webkit-scrollbar-track,
+.custom-scroll::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.02) !important;
+  border-radius: 999px;
+}
+
+.mx2-scroll::-webkit-scrollbar-thumb,
+.custom-scroll::-webkit-scrollbar-thumb {
+  background: rgba(var(--accent-rgb), 0.35);
+  border-radius: 999px;
+}
+
+.mx2-scroll::-webkit-scrollbar-thumb:hover,
+.custom-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--accent);
+}
+
+select option {
+  background: var(--option-bg);
+  color: var(--text-primary);
+}
+
+textarea {
+  resize: vertical;
+  min-height: 64px;
+  max-height: 350px;
+}
+
+textarea::placeholder {
+  color: var(--text-dim);
+}
+textarea:focus,
+select:focus,
+input:focus {
+  outline: none;
+}
+
+/* ════════════ ACCESSIBILITY & FOCUS INDICATORS (WCAG 2.1 AA) ════════════ */
+:focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 2px !important;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[role='button']:focus-visible,
+[role='combobox']:focus-visible,
+[tabindex='0']:focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 2px !important;
+  box-shadow:
+    0 0 0 2px var(--bg-page),
+    0 0 12px rgba(var(--accent-rgb), 0.45) !important;
+}
+
+/* Tabler Icons Overrides & Compatibility */
+.ti-star-filled:before,
+.ti-star:before {
+  content: '\eb2e' !important;
+}
+.ti-player-play-filled:before,
+.ti-player-play:before {
+  content: '\ed46' !important;
+}
+

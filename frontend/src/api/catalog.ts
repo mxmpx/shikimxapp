@@ -1,0 +1,270 @@
+import {
+  CatalogItem,
+  MangaItem,
+  CalendarEntry,
+  ExploreFeed,
+} from '../types/anime'
+import { fetchJsonOrThrow } from './http'
+
+export async function searchAnime(
+  query: string,
+  signal?: AbortSignal
+): Promise<CatalogItem[]> {
+  if (!query.trim()) return []
+  const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`, {
+    signal,
+  })
+  if (!res.ok) return []
+  const data = await res.json()
+  return Array.isArray(data) ? data : data.animes || []
+}
+
+export interface FetchCatalogParams {
+  page?: number
+  genre?: string
+  season?: string
+  kind?: string
+  status?: string
+  score?: string
+  order?: string
+  search?: string
+}
+
+const KNOWN_ORDER_VALUES = new Set([
+  'popularity',
+  'ranked',
+  'aired_on',
+  'name',
+  'id',
+  'random',
+  'status',
+  'episodes',
+])
+
+export async function fetchCatalog(
+  pageOrParams: number | FetchCatalogParams = 1,
+  genre = '',
+  season = '',
+  kind = '',
+  status = '',
+  score = '',
+  order = 'popularity'
+): Promise<CatalogItem[]> {
+  const p: FetchCatalogParams =
+    typeof pageOrParams === 'object' && pageOrParams !== null
+      ? pageOrParams
+      : {
+          page: pageOrParams,
+          genre,
+          season,
+          kind,
+          status,
+          score,
+          order,
+        }
+
+  const page = p.page || 1
+  let finalOrder = p.order || 'popularity'
+  let finalSeason = p.season || ''
+
+  // If order was accidentally passed in the season position (e.g. fetchCatalog(page, genre, 'popularity'))
+  if (finalSeason && KNOWN_ORDER_VALUES.has(finalSeason)) {
+    finalOrder = finalSeason
+    finalSeason = ''
+  }
+
+  const params = new URLSearchParams({
+    page: String(page),
+    limit: '24',
+    order: finalOrder,
+  })
+  if (p.genre) params.set('genre', p.genre)
+  if (finalSeason) params.set('season', finalSeason)
+  if (p.kind) params.set('kind', p.kind)
+  if (p.status) params.set('status', p.status)
+  if (p.score) params.set('score', p.score)
+  if (p.search) params.set('search', p.search)
+
+  const res = await fetch(`/api/catalog?${params.toString()}`)
+  if (!res.ok) {
+    throw new Error(`Ошибка загрузки каталога (${res.status})`)
+  }
+  const data = await res.json()
+  return Array.isArray(data) ? data : data.animes || []
+}
+
+let _cachedExplore: { data: ExploreFeed; exp: number } | null = null
+let _pendingExplore: Promise<ExploreFeed> | null = null
+
+export async function fetchExplore(forceRefresh = false): Promise<ExploreFeed> {
+  const now = Date.now()
+  if (!forceRefresh && _cachedExplore && now < _cachedExplore.exp) {
+    return _cachedExplore.data
+  }
+  if (!forceRefresh && _pendingExplore) {
+    return _pendingExplore
+  }
+
+  const promise = (async () => {
+    try {
+      const data = await fetchJsonOrThrow<Record<string, unknown>>(
+        '/api/tab/explore',
+        'Ошибка загрузки главной ленты'
+      )
+      if (data && typeof data === 'object') {
+        const feed: ExploreFeed = {
+          on_screens: Array.isArray(data.on_screens) ? data.on_screens : [],
+          anime_updates: Array.isArray(data.anime_updates)
+            ? data.anime_updates
+            : [],
+          content: Array.isArray(data.content) ? data.content : [],
+          hot: Array.isArray(data.hot) ? data.hot : [],
+          latest: Array.isArray(data.latest) ? data.latest : [],
+          other: Array.isArray(data.other) ? data.other : [],
+        }
+        _cachedExplore = { data: feed, exp: Date.now() + 5 * 60 * 1000 }
+        return feed
+      }
+      throw new Error('Некорректный ответ ленты')
+    } finally {
+      _pendingExplore = null
+    }
+  })()
+
+  _pendingExplore = promise
+  return promise
+}
+
+export async function fetchRandomAnime(): Promise<CatalogItem | null> {
+  try {
+    const res = await fetch('/api/random')
+    if (res.ok) return res.json()
+  } catch (e) {
+    console.error('Ошибка случайного аниме:', e)
+  }
+  return null
+}
+
+// ─── DATABASE TABS (Top 100, Manga, Ranobe) ───
+
+export type Top100Type = 'anime' | 'movie' | 'ongoing' | 'manga'
+
+export async function fetchTop100(
+  type: Top100Type = 'anime',
+  limit = 100
+): Promise<CatalogItem[]> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 15000)
+  try {
+    const params = new URLSearchParams({ type, limit: String(limit) })
+    const data = await fetchJsonOrThrow<CatalogItem[]>(
+      `/api/top100?${params.toString()}`,
+      'Ошибка загрузки Топ-100',
+      { signal: controller.signal }
+    )
+    return Array.isArray(data) ? data : []
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+export async function fetchMangaCatalog(
+  page = 1,
+  status = '',
+  order = 'ranked',
+  query = ''
+): Promise<MangaItem[]> {
+  const params = new URLSearchParams({
+    page: String(page),
+    limit: '24',
+    order,
+  })
+  if (status) params.set('status', status)
+  if (query) params.set('search', query)
+  const data = await fetchJsonOrThrow<MangaItem[]>(
+    `/api/manga/catalog?${params.toString()}`,
+    'Ошибка загрузки каталога манги'
+  )
+  return Array.isArray(data) ? data : []
+}
+
+export async function fetchRanobeCatalog(
+  page = 1,
+  status = '',
+  order = 'ranked',
+  query = ''
+): Promise<MangaItem[]> {
+  const params = new URLSearchParams({
+    page: String(page),
+    limit: '24',
+    order,
+  })
+  if (status) params.set('status', status)
+  if (query) params.set('search', query)
+  const data = await fetchJsonOrThrow<MangaItem[]>(
+    `/api/ranobe/catalog?${params.toString()}`,
+    'Ошибка загрузки каталога ранобэ'
+  )
+  return Array.isArray(data) ? data : []
+}
+
+// ─── COMMUNITY TABS (Forum, Clubs, Collections, Critiques, Articles, Users) ───
+
+
+let _cachedCalendar: { data: CalendarEntry[]; exp: number } | null = null
+let _pendingCalendar: Promise<CalendarEntry[]> | null = null
+
+export async function fetchCalendar(
+  forceRefresh = false
+): Promise<CalendarEntry[]> {
+  const now = Date.now()
+  if (!forceRefresh && _cachedCalendar && now < _cachedCalendar.exp) {
+    return _cachedCalendar.data
+  }
+  if (!forceRefresh && _pendingCalendar) {
+    return _pendingCalendar
+  }
+
+  const promise = (async () => {
+    try {
+      const res = await fetch('/api/calendar')
+      if (res.ok) {
+        const data = await res.json()
+        let items: CalendarEntry[] = []
+        if (Array.isArray(data)) items = data
+        else if (data && Array.isArray(data.items)) items = data.items
+        else if (data && Array.isArray(data.days)) {
+          items = data.days.flatMap((d: any) => d.items || [])
+        }
+        _cachedCalendar = { data: items, exp: Date.now() + 5 * 60 * 1000 }
+        return items
+      }
+      throw new Error(`Ошибка загрузки календаря (${res.status})`)
+    } catch (e: any) {
+      console.error('Ошибка календаря:', e)
+      throw e
+    } finally {
+      _pendingCalendar = null
+    }
+  })()
+
+  _pendingCalendar = promise
+  return promise
+}
+
+export async function fetchRecommendations(
+  page = 1,
+  limit = 36
+): Promise<CatalogItem[]> {
+  const params = new URLSearchParams()
+  if (page > 1) params.set('page', String(page))
+  if (limit) params.set('limit', String(limit))
+  const qs = params.toString() ? `?${params.toString()}` : ''
+  const data = await fetchJsonOrThrow<CatalogItem[]>(
+    `/api/recommendations${qs}`,
+    'Ошибка загрузки рекомендаций'
+  )
+  return Array.isArray(data) ? data : []
+}
+
+

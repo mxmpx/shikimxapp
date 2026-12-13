@@ -1,0 +1,470 @@
+import {
+  AnimeDetail,
+  AnimeCommunityData,
+  AnicliStreamData,
+  MangaItem,
+} from '../types/anime'
+import { fetchJsonOrThrow } from './http'
+
+// ─── ANIME & STREAMS ───
+
+const ANIME_CACHE_TTL_MS = 5 * 60 * 1000 // 5 minutes client-side memory cache
+const _animeDetailsCache = new Map<number, { data: AnimeDetail; exp: number }>()
+const _pendingAnimeFetches = new Map<
+  number,
+  { promise: Promise<AnimeDetail>; controller: AbortController; gen: number }
+>()
+const _animeFetchGen = new Map<number, number>()
+
+export function prefetchAnimeDetails(id: number): void {
+  if (!id || typeof id !== 'number') return
+  const cached = _animeDetailsCache.get(id)
+  if (cached && Date.now() < cached.exp) return
+  if (_pendingAnimeFetches.has(id)) return
+
+  fetchAnimeDetails(id).catch(() => {})
+}
+
+export async function fetchAnimeDetails(
+  id: number,
+  forceRefresh = false
+): Promise<AnimeDetail> {
+  const now = Date.now()
+  if (!forceRefresh) {
+    const cached = _animeDetailsCache.get(id)
+    if (cached && now < cached.exp) {
+      return cached.data
+    }
+    const pending = _pendingAnimeFetches.get(id)
+    if (pending) {
+      return pending.promise
+    }
+  } else {
+    const existingPending = _pendingAnimeFetches.get(id)
+    if (existingPending) {
+      existingPending.controller.abort()
+      _pendingAnimeFetches.delete(id)
+    }
+  }
+
+  const nextGen = (_animeFetchGen.get(id) ?? 0) + 1
+  _animeFetchGen.set(id, nextGen)
+  const controller = new AbortController()
+
+  const fetchPromise = (async () => {
+    try {
+      const res = await fetch(`/api/anime/${id}`, { signal: controller.signal })
+      if (!res.ok) {
+        throw new Error(`Ошибка загрузки аниме #${id}: ${res.statusText}`)
+      }
+      const data = await res.json()
+
+      // Normalize screenshots
+      if (Array.isArray(data.screenshots)) {
+        data.screenshots = data.screenshots
+          .map((shot: unknown) => {
+            if (typeof shot === 'string') return shot
+            if (shot && typeof shot === 'object') {
+              const obj = shot as Record<string, unknown>
+              return (
+                obj.original_url ||
+                obj.originalUrl ||
+                obj.preview ||
+                obj.x332Url ||
+                ''
+              )
+            }
+            return ''
+          })
+          .filter((url: string) => Boolean(url))
+      } else {
+        data.screenshots = []
+      }
+
+      const detail = data as AnimeDetail
+      if ((_animeFetchGen.get(id) ?? 0) === nextGen) {
+        _animeDetailsCache.set(id, {
+          data: detail,
+          exp: Date.now() + ANIME_CACHE_TTL_MS,
+        })
+      }
+      return detail
+    } finally {
+      const currentPending = _pendingAnimeFetches.get(id)
+      if (currentPending?.gen === nextGen) {
+        _pendingAnimeFetches.delete(id)
+      }
+    }
+  })()
+
+  _pendingAnimeFetches.set(id, {
+    promise: fetchPromise,
+    controller,
+    gen: nextGen,
+  })
+  return fetchPromise
+}
+
+export interface HlsSkipRange {
+  start: number | null
+  stop: number | null
+}
+
+export interface HlsQualitySource {
+  label: string
+  url: string
+  type?: string
+}
+
+export interface DirectResolveResult {
+  resolved: boolean
+  sources: HlsQualitySource[]
+}
+
+const directResolveCache = new Map<string, DirectResolveResult>()
+
+export async function resolveDirectStream(
+  embedUrl: string
+): Promise<DirectResolveResult> {
+  const key = embedUrl.trim()
+  if (!key) return { resolved: false, sources: [] }
+  const cached = directResolveCache.get(key)
+  if (cached) return cached
+  const res = await fetch(`/api/video/resolve?url=${encodeURIComponent(key)}`)
+  if (!res.ok) {
+    return { resolved: false, sources: [] }
+  }
+  const data: DirectResolveResult = await res.json()
+  if (data.resolved) {
+    directResolveCache.set(key, data)
+  }
+  return data
+}
+
+export interface HlsEpisode {
+  id: string | number
+  ordinal: number
+  title?: string | null
+  duration?: number | null
+  opening?: HlsSkipRange | null
+  ending?: HlsSkipRange | null
+  sources: HlsQualitySource[]
+}
+
+export function buildEpisodeDownloadUrl(
+  source: HlsQualitySource,
+  animeTitle: string,
+  episode: HlsEpisode
+): string {
+  const safeTitle = (animeTitle || 'Аниме').trim()
+  const epNum = episode.ordinal ?? 1
+  const quality = (source.label || 'HD').trim()
+  const filename = `${safeTitle} - Серия ${epNum} [${quality}]`
+  const params = new URLSearchParams({
+    url: source.url,
+    filename,
+  })
+  return `/api/video/download?${params.toString()}`
+}
+
+export type DownloadJobStage =
+  | 'preparing'
+  | 'downloading'
+  | 'remuxing'
+  | 'ready'
+  | 'error'
+  | 'cancelled'
+
+export interface DownloadJobStatus {
+  id: string
+  filename: string
+  stage: DownloadJobStage
+  progress: number
+  done_segments: number
+  total_segments: number
+  bytes_downloaded: number
+  total_bytes: number
+  file_size: number
+  error: string | null
+  ready: boolean
+}
+
+export async function startEpisodeDownloadJob(
+  source: HlsQualitySource,
+  animeTitle: string,
+  episode: HlsEpisode
+): Promise<DownloadJobStatus> {
+  const safeTitle = (animeTitle || 'Аниме').trim()
+  const epNum = episode.ordinal ?? 1
+  const quality = (source.label || 'HD').trim()
+  const filename = `${safeTitle} - Серия ${epNum} [${quality}]`
+
+  return fetchJsonOrThrow<DownloadJobStatus>(
+    '/api/video/download/start',
+    'Не удалось запустить скачивание',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+      },
+      body: JSON.stringify({
+        url: source.url,
+        filename,
+      }),
+    }
+  )
+}
+
+export async function fetchDownloadJobStatus(
+  jobId: string
+): Promise<DownloadJobStatus> {
+  return fetchJsonOrThrow<DownloadJobStatus>(
+    `/api/video/download/status/${encodeURIComponent(jobId)}`,
+    'Ошибка статуса загрузки'
+  )
+}
+
+export async function cancelDownloadJob(jobId: string): Promise<void> {
+  await fetch(`/api/video/download/cancel/${encodeURIComponent(jobId)}`, {
+    method: 'POST',
+    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+  }).catch(() => {})
+}
+
+export function getDownloadJobFileUrl(jobId: string): string {
+  return `/api/video/download/file/${encodeURIComponent(jobId)}`
+}
+
+export interface HlsStreamsData {
+  found: boolean
+  release_id?: number
+  title?: string
+  episodes: HlsEpisode[]
+}
+
+const hlsStreamsCache = new Map<number, HlsStreamsData>()
+
+export async function fetchAnimeHlsStreams(
+  id: number,
+  title = '',
+  english = '',
+  year?: string | number,
+  kind?: string,
+  episodes?: number
+): Promise<HlsStreamsData> {
+  const cached = hlsStreamsCache.get(id)
+  if (cached) return cached
+  const params = new URLSearchParams()
+  if (title) params.set('title', title)
+  if (english) params.set('english', english)
+  if (year) params.set('year', String(year))
+  if (kind) params.set('kind', kind)
+  if (episodes && episodes > 0) params.set('episodes', String(episodes))
+  const qs = params.toString() ? `?${params.toString()}` : ''
+  const res = await fetch(`/api/anime/${id}/hls${qs}`)
+  if (!res.ok) {
+    return { found: false, episodes: [] }
+  }
+  const data: HlsStreamsData = await res.json()
+  hlsStreamsCache.set(id, data)
+  return data
+}
+
+export interface ExternalScoresData {
+  mal: number | null
+  kp: number | null
+  wa: number | null
+  imdb: number | null
+  external_links?: { kind: string; url: string }[]
+}
+
+const externalScoresCache = new Map<number, ExternalScoresData>()
+
+export async function fetchExternalScores(
+  id: number
+): Promise<ExternalScoresData> {
+  const cached = externalScoresCache.get(id)
+  if (cached) return cached
+  const res = await fetch(`/api/anime/${id}/external_scores`)
+  if (!res.ok) {
+    return { mal: null, kp: null, wa: null, imdb: null }
+  }
+  const data: ExternalScoresData = await res.json()
+  externalScoresCache.set(id, data)
+  return data
+}
+
+export async function fetchAnimeCommunity(
+  id: number
+): Promise<AnimeCommunityData> {
+  const res = await fetch(`/api/anime/${id}/members`)
+  if (!res.ok) {
+    return {
+      is_authorized: false,
+      friends: [],
+      community_watchers: [],
+      favorites: [],
+      total_favorites: 0,
+    }
+  }
+  return res.json()
+}
+
+export async function fetchAnimeStreams(
+  id: number,
+  title = ''
+): Promise<AnicliStreamData> {
+  const query = title ? `?title=${encodeURIComponent(title)}` : ''
+  const res = await fetch(`/api/anime/${id}/anicli${query}`)
+  if (!res.ok) {
+    throw new Error(`Не удалось найти видеопотоки: ${res.statusText}`)
+  }
+  return res.json()
+}
+
+
+// ─── DETAILS & MODALS (Manga, Club, Character, User, About, Settings) ───
+
+const MANGA_CACHE_TTL_MS = 5 * 60 * 1000 // 5 minutes client cache
+const _mangaDetailsCache = new Map<number, { data: MangaItem; exp: number }>()
+const _pendingMangaFetches = new Map<
+  number,
+  { promise: Promise<MangaItem>; controller: AbortController; gen: number }
+>()
+const _mangaFetchGen = new Map<number, number>()
+
+export function prefetchMangaDetails(id: number): void {
+  if (!id || typeof id !== 'number') return
+  const cached = _mangaDetailsCache.get(id)
+  if (cached && Date.now() < cached.exp) return
+  if (_pendingMangaFetches.has(id)) return
+
+  fetchMangaDetails(id).catch(() => {})
+}
+
+export async function fetchMangaDetails(
+  id: number,
+  forceRefresh = false
+): Promise<MangaItem> {
+  const now = Date.now()
+  if (!forceRefresh) {
+    const cached = _mangaDetailsCache.get(id)
+    if (cached && now < cached.exp) {
+      return cached.data
+    }
+    const pending = _pendingMangaFetches.get(id)
+    if (pending) {
+      return pending.promise
+    }
+  } else {
+    const existingPending = _pendingMangaFetches.get(id)
+    if (existingPending) {
+      existingPending.controller.abort()
+      _pendingMangaFetches.delete(id)
+    }
+  }
+
+  const nextGen = (_mangaFetchGen.get(id) ?? 0) + 1
+  _mangaFetchGen.set(id, nextGen)
+  const controller = new AbortController()
+
+  const promise = (async () => {
+    try {
+      const res = await fetch(`/api/manga/${id}`, { signal: controller.signal })
+      if (!res.ok) throw new Error(`Ошибка загрузки манги #${id}`)
+      const data = await res.json()
+      if ((_mangaFetchGen.get(id) ?? 0) === nextGen) {
+        _mangaDetailsCache.set(id, {
+          data,
+          exp: Date.now() + MANGA_CACHE_TTL_MS,
+        })
+      }
+      return data
+    } finally {
+      const currentPending = _pendingMangaFetches.get(id)
+      if (currentPending?.gen === nextGen) {
+        _pendingMangaFetches.delete(id)
+      }
+    }
+  })()
+
+  _pendingMangaFetches.set(id, { promise, controller, gen: nextGen })
+  return promise
+}
+
+const _characterCache = new Map<number, { data: any; exp: number }>()
+const _pendingCharFetches = new Map<
+  number,
+  { promise: Promise<any>; controller: AbortController; gen: number }
+>()
+const _charFetchGen = new Map<number, number>()
+
+export async function fetchCharacterDetails(
+  id: number,
+  forceRefresh = false
+): Promise<any> {
+  const now = Date.now()
+  if (!forceRefresh) {
+    const cached = _characterCache.get(id)
+    if (cached && now < cached.exp) return cached.data
+    const pending = _pendingCharFetches.get(id)
+    if (pending) return pending.promise
+  } else {
+    const existingPending = _pendingCharFetches.get(id)
+    if (existingPending) {
+      existingPending.controller.abort()
+      _pendingCharFetches.delete(id)
+    }
+  }
+
+  const nextGen = (_charFetchGen.get(id) ?? 0) + 1
+  _charFetchGen.set(id, nextGen)
+  const controller = new AbortController()
+
+  const promise = (async () => {
+    try {
+      const res = await fetch(`/api/character/${id}`, {
+        signal: controller.signal,
+      })
+      if (!res.ok) throw new Error(`Ошибка загрузки персонажа #${id}`)
+      const data = await res.json()
+      if ((_charFetchGen.get(id) ?? 0) === nextGen) {
+        _characterCache.set(id, { data, exp: Date.now() + 10 * 60 * 1000 })
+      }
+      return data
+    } finally {
+      const currentPending = _pendingCharFetches.get(id)
+      if (currentPending?.gen === nextGen) {
+        _pendingCharFetches.delete(id)
+      }
+    }
+  })()
+
+  _pendingCharFetches.set(id, { promise, controller, gen: nextGen })
+  return promise
+}
+
+export function invalidateDetailsCache(
+  targetId: number,
+  targetType: 'Anime' | 'Manga' = 'Anime'
+): void {
+  if (targetType === 'Anime') {
+    _animeFetchGen.set(targetId, (_animeFetchGen.get(targetId) ?? 0) + 1)
+    const pending = _pendingAnimeFetches.get(targetId)
+    if (pending) {
+      pending.controller.abort()
+      _pendingAnimeFetches.delete(targetId)
+    }
+    _animeDetailsCache.delete(targetId)
+  } else {
+    _mangaFetchGen.set(targetId, (_mangaFetchGen.get(targetId) ?? 0) + 1)
+    const pending = _pendingMangaFetches.get(targetId)
+    if (pending) {
+      pending.controller.abort()
+      _pendingMangaFetches.delete(targetId)
+    }
+    _mangaDetailsCache.delete(targetId)
+  }
+}
+
