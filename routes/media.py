@@ -116,8 +116,11 @@ def _fetch_and_cache_allowed_image(fetch_url: str, cache_dir: str, filename: str
     """Safely download an allowlisted image URL, validate it, atomically cache it, and return Flask response."""
     if not is_allowed_image_url(fetch_url):
         return None
-    filepath = os.path.realpath(os.path.join(cache_dir, filename))
-    if os.path.commonpath([cache_dir, filepath]) != cache_dir:
+    if not filename or not re.fullmatch(r"[A-Za-z0-9_.-]{1,128}", filename) or ".." in filename:
+        return None
+    safe_cache_dir = os.path.normpath(os.path.realpath(cache_dir))
+    filepath = os.path.normpath(os.path.join(safe_cache_dir, filename))
+    if not filepath.startswith(safe_cache_dir + os.sep):
         return None
 
     parsed_cur = urlparse(fetch_url)
@@ -152,8 +155,8 @@ def _fetch_and_cache_allowed_image(fetch_url: str, cache_dir: str, filename: str
                 return None
 
             tmp_name = f"{filename}.{uuid.uuid4().hex}.tmp"
-            tmp_path = os.path.realpath(os.path.join(cache_dir, tmp_name))
-            if os.path.commonpath([cache_dir, tmp_path]) != cache_dir:
+            tmp_path = os.path.normpath(os.path.join(safe_cache_dir, tmp_name))
+            if not tmp_path.startswith(safe_cache_dir + os.sep):
                 return None
             try:
                 with open(tmp_path, "wb") as f:
@@ -165,7 +168,7 @@ def _fetch_and_cache_allowed_image(fetch_url: str, cache_dir: str, filename: str
                         os.remove(tmp_path)
                     except OSError:
                         pass
-            response = send_from_directory(cache_dir, filename)
+            response = send_from_directory(safe_cache_dir, filename)
             response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
             return response
     except Exception as exc:
@@ -687,16 +690,26 @@ def cache_img():
 @media_bp.route("/api/poster_fallback/<media_type>/<int:mal_id>")
 def poster_fallback(media_type, mal_id):
     """Fetch and cache a fallback anime/manga cover from AniList or MyAnimeList when Shikimori has no poster."""
-    if media_type not in ("anime", "manga") or mal_id <= 0:
+    if media_type == "anime":
+        safe_kind = "anime"
+    elif media_type == "manga":
+        safe_kind = "manga"
+    else:
         return jsonify({"error": "Invalid media target"}), 400
 
-    cache_dir = os.path.realpath(
-        os.getenv("IMG_CACHE_DIR") or os.path.join(current_app.root_path, "static", "img_cache")
+    safe_id = int(mal_id)
+    if safe_id <= 0:
+        return jsonify({"error": "Invalid media target"}), 400
+
+    cache_dir = os.path.normpath(
+        os.path.realpath(
+            os.getenv("IMG_CACHE_DIR") or os.path.join(current_app.root_path, "static", "img_cache")
+        )
     )
     os.makedirs(cache_dir, exist_ok=True)
-    filename = f"fallback_{media_type}_{mal_id}.jpg"
-    filepath = os.path.realpath(os.path.join(cache_dir, filename))
-    if os.path.commonpath([cache_dir, filepath]) != cache_dir:
+    filename = f"fallback_{safe_kind}_{safe_id}.jpg"
+    filepath = os.path.normpath(os.path.join(cache_dir, filename))
+    if not filepath.startswith(cache_dir + os.sep):
         return jsonify({"error": "Invalid cache path"}), 400
 
     if os.path.exists(filepath):
@@ -704,7 +717,7 @@ def poster_fallback(media_type, mal_id):
         response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
         return response
 
-    fb_url = _resolve_fallback_poster_url(media_type.upper(), mal_id)
+    fb_url = _resolve_fallback_poster_url(safe_kind.upper(), safe_id)
     if not fb_url:
         return jsonify({"error": "Poster not found"}), 404
 

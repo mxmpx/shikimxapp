@@ -26,7 +26,8 @@ def api_manga_reader_sources():
         sources = manga_bridge.list_sources(lang=lang, include_nsfw=include_nsfw)
         return jsonify({"sources": sources, "total": len(sources)})
     except RuntimeError as exc:
-        return jsonify({"error": str(exc), "sources": [], "total": 0}), 503
+        logger.warning("Manga bridge unavailable while listing sources: %s", exc)
+        return jsonify({"error": "Сервис источников манги временно недоступен", "sources": [], "total": 0}), 503
     except Exception as exc:
         logger.warning("Failed to list manga sources: %s", exc)
         return jsonify({"error": "Не удалось загрузить список источников", "sources": [], "total": 0}), 502
@@ -52,9 +53,11 @@ def api_manga_reader_search():
         )
         return jsonify(data)
     except ValueError as exc:
-        return jsonify({"error": str(exc), "results": []}), 400
+        logger.debug("Invalid manga search params: %s", exc)
+        return jsonify({"error": "Некорректные параметры поиска", "results": []}), 400
     except RuntimeError as exc:
-        return jsonify({"error": str(exc), "results": []}), 503
+        logger.warning("Manga bridge unavailable during search: %s", exc)
+        return jsonify({"error": "Сервис источников манги временно недоступен", "results": []}), 503
     except Exception as exc:
         logger.warning("Manga search failed (q=%r, source=%r): %s", q, source, exc)
         return jsonify({"error": "Ошибка поиска манги в источнике", "results": []}), 502
@@ -73,9 +76,11 @@ def api_manga_reader_chapters():
         data = manga_bridge.get_chapters(source=source, url=url, title=title)
         return jsonify(data)
     except ValueError as exc:
-        return jsonify({"error": str(exc), "chapters": []}), 400
+        logger.debug("Invalid manga chapters params: %s", exc)
+        return jsonify({"error": "Некорректные параметры запроса глав", "chapters": []}), 400
     except RuntimeError as exc:
-        return jsonify({"error": str(exc), "chapters": []}), 503
+        logger.warning("Manga bridge unavailable while loading chapters: %s", exc)
+        return jsonify({"error": "Сервис источников манги временно недоступен", "chapters": []}), 503
     except Exception as exc:
         logger.warning("Manga chapters failed (source=%r): %s", source, exc)
         return jsonify({"error": "Не удалось загрузить список глав", "chapters": []}), 502
@@ -93,9 +98,11 @@ def api_manga_reader_pages():
         data = manga_bridge.get_pages(source=source, url=url)
         return jsonify(data)
     except ValueError as exc:
-        return jsonify({"error": str(exc), "pages": []}), 400
+        logger.debug("Invalid manga pages params: %s", exc)
+        return jsonify({"error": "Некорректные параметры запроса страниц", "pages": []}), 400
     except RuntimeError as exc:
-        return jsonify({"error": str(exc), "pages": []}), 503
+        logger.warning("Manga bridge unavailable while loading pages: %s", exc)
+        return jsonify({"error": "Сервис источников манги временно недоступен", "pages": []}), 503
     except Exception as exc:
         logger.warning("Manga pages failed (source=%r): %s", source, exc)
         return jsonify({"error": "Не удалось загрузить страницы главы", "pages": []}), 502
