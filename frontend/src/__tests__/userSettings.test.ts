@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import {
   clearEpisodeProgress,
   clearPreferredDubs,
+  getAutoFullscreenEnabled,
   getAutoMarkWatchedEnabled,
   getAutoNextEnabled,
   getAutoSkipEndingEnabled,
@@ -10,9 +11,11 @@ import {
   getDefaultVolume,
   getEpisodeProgress,
   getEpisodeProgressCount,
+  getFillScreenEnabled,
   getPreferredDub,
   getPreferredDubCount,
   getPreferredQuality,
+  getTvModeEnabled,
   saveEpisodeProgress,
   savePreferredDub,
 } from '../utils/playerPreferences'
@@ -77,8 +80,11 @@ describe('userSettings & playerPreferences', () => {
         auto_skip_opening: true,
         auto_skip_ending: true,
         preferred_quality: '720p',
-        default_speed: 1.5,
+        default_speed: 1.75,
         default_volume: 0.5,
+        tv_mode: true,
+        fill_screen: true,
+        auto_fullscreen: true,
       },
       interface: {
         start_tab: 'calendar',
@@ -92,8 +98,11 @@ describe('userSettings & playerPreferences', () => {
     expect(getAutoSkipOpeningEnabled()).toBe(true)
     expect(getAutoSkipEndingEnabled()).toBe(true)
     expect(getPreferredQuality()).toBe('720p')
-    expect(getDefaultPlaybackSpeed()).toBe(1.5)
+    expect(getDefaultPlaybackSpeed()).toBe(1.75)
     expect(getDefaultVolume()).toBe(0.5)
+    expect(getTvModeEnabled()).toBe(true)
+    expect(getFillScreenEnabled()).toBe(true)
+    expect(getAutoFullscreenEnabled()).toBe(true)
 
     savePlayerSettings({
       autoNext: true,
@@ -103,10 +112,14 @@ describe('userSettings & playerPreferences', () => {
       preferredQuality: '',
       defaultSpeed: 1,
       defaultVolume: 0.9,
+      tvMode: false,
+      fillScreen: false,
+      autoFullscreen: false,
     })
     const reset = resetAllUserSettings()
     expect(reset.appearance.accent).toBe('indigo')
     expect(reset.interface.startTab).toBe('profile')
     expect(reset.player.autoNext).toBe(true)
+    expect(reset.player.tvMode).toBe(false)
   })
 })

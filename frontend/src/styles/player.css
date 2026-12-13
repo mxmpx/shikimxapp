@@ -18,6 +18,53 @@
   cursor: pointer;
 }
 
+.sp-video.sp-video-fill {
+  object-fit: cover;
+}
+
+.sp-root.sp-theater {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 100000 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  border-radius: 0 !important;
+}
+
+body.sp-theater-active {
+  overflow: hidden !important;
+}
+
+body.sp-theater-active .app-header-mx2 {
+  display: none !important;
+}
+
+body.sp-theater-active .modal-shell {
+  top: 0 !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  z-index: 99999 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  transform: none !important;
+}
+
+body.sp-theater-active #player-section {
+  z-index: 100000 !important;
+}
+
+body.sp-theater-active #player-section,
+body.sp-theater-active .reveal-on-scroll,
+body.sp-theater-active .reveal-on-scroll.is-revealed {
+  animation: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+  will-change: auto !important;
+  filter: none !important;
+  backdrop-filter: none !important;
+}
+
 .sp-top-bar,
 .sp-bottom-bar {
   position: absolute;
@@ -70,6 +117,23 @@
   white-space: nowrap;
 }
 
+.sp-top-badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.sp-tv-badge {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #090a10;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: var(--sp-accent);
+}
+
 .sp-quality-tag {
   font-size: 12px;
   font-weight: 700;
@@ -79,6 +143,24 @@
   background: rgba(255, 255, 255, 0.14);
   backdrop-filter: blur(8px);
   flex-shrink: 0;
+}
+
+.sp-theater-exit-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(12, 14, 22, 0.72);
+  color: #fff;
+  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.sp-theater-exit-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
 }
 
 .sp-center-play {
@@ -168,10 +250,17 @@
   text-align: center;
 }
 
-.sp-skip-btn {
+.sp-skip-group {
   position: absolute;
   right: 18px;
   bottom: 78px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 10;
+}
+
+.sp-skip-btn {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -184,9 +273,9 @@
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
-  z-index: 10;
   transition:
-    background 0.15s ease,
+    background-color 0.15s ease,
+    color 0.15s ease,
     transform 0.15s ease;
 }
 
@@ -194,6 +283,26 @@
   background: var(--sp-accent);
   color: #090a10;
   transform: translateY(-1px);
+}
+
+.sp-skip-dismiss {
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(12, 14, 22, 0.72);
+  backdrop-filter: blur(12px);
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.sp-skip-dismiss:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
 }
 
 .sp-bottom-bar {
@@ -459,6 +568,450 @@
   background: rgba(255, 255, 255, 0.14);
   color: var(--sp-accent);
   font-weight: 700;
+}
+
+.sp-icon-btn.sp-icon-active {
+  background: rgba(var(--accent-rgb), 0.24);
+  color: var(--sp-accent);
+}
+
+.sp-seek-step-btn {
+  position: relative;
+}
+
+.sp-seek-step-num {
+  position: absolute;
+  bottom: 4px;
+  font-size: 8.5px;
+  font-weight: 800;
+  line-height: 1;
+  pointer-events: none;
+}
+
+/* ── Unified Settings Popover ── */
+.sp-settings-popover {
+  min-width: 248px;
+  max-width: 280px;
+  padding: 6px;
+}
+
+.sp-settings-popover .sp-popover-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sp-set-scroll {
+  max-height: 260px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sp-set-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: #f3f4f6;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sp-set-row:hover {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.sp-set-row-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sp-set-row-label {
+  font-weight: 600;
+  color: #f9fafb;
+}
+
+.sp-set-row-desc {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.sp-set-row-val {
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 12px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.sp-set-back {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 8px 8px;
+  margin-bottom: 4px;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  background: transparent;
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+}
+
+.sp-set-back:hover {
+  color: var(--sp-accent);
+}
+
+.sp-set-group-label {
+  padding: 8px 10px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.sp-toggle {
+  width: 34px;
+  height: 19px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  padding: 2px;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  transition: background-color 0.16s ease;
+}
+
+.sp-toggle.on {
+  background: var(--sp-accent);
+}
+
+.sp-toggle-knob {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #fff;
+  transform: translateX(0);
+  transition: transform 0.16s ease;
+}
+
+.sp-toggle.on .sp-toggle-knob {
+  transform: translateX(15px);
+}
+
+.sp-hotkeys-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px 6px;
+}
+
+.sp-hotkey-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: #e5e7eb;
+}
+
+.sp-hotkey-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sp-kbd {
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-size: 11px;
+  font-family: ui-monospace, SFMono-Regular, monospace;
+}
+
+/* ── Episodes Drawer (Left) ── */
+.sp-ep-drawer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: min(300px, 84%);
+  background: rgba(11, 13, 20, 0.95);
+  backdrop-filter: blur(18px);
+  border-right: 1px solid rgba(255, 255, 255, 0.12);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+}
+
+.sp-ep-drawer-head,
+.sp-tv-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.sp-ep-drawer-title,
+.sp-tv-drawer-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sp-ep-drawer-count {
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.sp-tv-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: none;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.sp-tv-close:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.sp-ep-drawer-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sp-ep-drawer-item {
+  width: 100%;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.04);
+  color: #e5e7eb;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+
+.sp-ep-thumb-wrap {
+  position: relative;
+  width: 96px;
+  aspect-ratio: 16 / 9;
+  border-radius: 7px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.06);
+  flex-shrink: 0;
+}
+
+.sp-ep-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.sp-ep-thumb-dur {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(4, 5, 9, 0.84);
+  color: #f9fafb;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.sp-ep-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.sp-ep-drawer-item:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.sp-ep-drawer-item.active {
+  background: rgba(var(--accent-rgb), 0.22);
+  border-color: rgba(var(--accent-rgb), 0.65);
+  color: #fff;
+}
+
+.sp-ep-drawer-num {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.sp-ep-drawer-name {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.72);
+  line-height: 1.3;
+}
+
+.sp-ep-drawer-dur {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+/* ── TV Mode (D-pad / Remote Control UI) ── */
+.sp-tv-mode .sp-icon-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+}
+
+.sp-tv-mode .sp-time {
+  font-size: 14px;
+}
+
+.sp-tv-mode .sp-track {
+  height: 7px;
+}
+
+.sp-tv-mode button:focus-visible,
+.sp-tv-mode button:focus {
+  outline: 2.5px solid #fff;
+  outline-offset: 2px;
+}
+
+.sp-tv-drawer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(360px, 88%);
+  background: rgba(11, 13, 20, 0.96);
+  backdrop-filter: blur(20px);
+  border-left: 1px solid rgba(255, 255, 255, 0.14);
+  z-index: 32;
+  display: flex;
+  flex-direction: column;
+}
+
+.sp-tv-drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sp-tv-group-label {
+  padding: 10px 4px 2px;
+  font-size: 12px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.sp-tv-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+  color: #fff;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sp-tv-item:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.sp-tv-item.active {
+  background: rgba(var(--accent-rgb), 0.22);
+  border-color: rgba(var(--accent-rgb), 0.65);
+}
+
+.sp-tv-item .sp-toggle {
+  width: 42px;
+  height: 24px;
+  padding: 3px;
+}
+
+.sp-tv-item .sp-toggle-knob {
+  width: 18px;
+  height: 18px;
+}
+
+.sp-tv-item .sp-toggle.on .sp-toggle-knob {
+  transform: translateX(18px);
+}
+
+.sp-tv-back {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 12px;
+  margin-bottom: 4px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sp-check-mark {
+  color: var(--sp-accent);
+  font-weight: 800;
+}
+
+.sp-ep-drawer-tv {
+  width: min(360px, 88%);
+}
+
+.sp-ep-drawer-tv .sp-ep-drawer-item {
+  padding: 13px 14px;
+}
+
+.sp-ep-drawer-tv .sp-ep-drawer-num {
+  font-size: 14.5px;
 }
 
 @media (max-width: 640px) {

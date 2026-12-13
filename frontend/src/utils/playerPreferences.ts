@@ -7,9 +7,13 @@ const AUTO_SKIP_OP_KEY = 'shikimx_auto_skip_op_v1'
 const AUTO_SKIP_ED_KEY = 'shikimx_auto_skip_ed_v1'
 const DEFAULT_SPEED_KEY = 'shikimx_default_speed_v1'
 const DEFAULT_VOLUME_KEY = 'shikimx_default_volume_v1'
+const TV_MODE_KEY = 'shikimx_player_tv_mode_v1'
+const FILL_SCREEN_KEY = 'shikimx_player_fill_screen_v1'
+const AUTO_FULLSCREEN_KEY = 'shikimx_player_auto_fs_v1'
 const MAX_PROGRESS_ENTRIES = 200
 
-const ALLOWED_SPEEDS = new Set([0.5, 0.75, 1, 1.25, 1.5, 2])
+export const PLAYBACK_SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5] as const
+const ALLOWED_SPEEDS = new Set<number>(PLAYBACK_SPEEDS)
 
 interface ProgressEntry {
   time: number
@@ -254,6 +258,54 @@ export function setDefaultVolume(volume: number): void {
   const clamped = Math.max(0, Math.min(1, Math.round(volume * 100) / 100))
   try {
     localStorage.setItem(DEFAULT_VOLUME_KEY, String(clamped))
+  } catch {
+    // ignore
+  }
+}
+
+export function getTvModeEnabled(): boolean {
+  try {
+    return localStorage.getItem(TV_MODE_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function setTvModeEnabled(enabled: boolean): void {
+  try {
+    localStorage.setItem(TV_MODE_KEY, enabled ? '1' : '0')
+  } catch {
+    // ignore
+  }
+}
+
+export function getFillScreenEnabled(): boolean {
+  try {
+    return localStorage.getItem(FILL_SCREEN_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function setFillScreenEnabled(enabled: boolean): void {
+  try {
+    localStorage.setItem(FILL_SCREEN_KEY, enabled ? '1' : '0')
+  } catch {
+    // ignore
+  }
+}
+
+export function getAutoFullscreenEnabled(): boolean {
+  try {
+    return localStorage.getItem(AUTO_FULLSCREEN_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function setAutoFullscreenEnabled(enabled: boolean): void {
+  try {
+    localStorage.setItem(AUTO_FULLSCREEN_KEY, enabled ? '1' : '0')
   } catch {
     // ignore
   }

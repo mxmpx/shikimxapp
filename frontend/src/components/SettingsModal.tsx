@@ -94,7 +94,7 @@ const QUALITY_OPTIONS = [
   { value: '360p', label: '360p' },
 ]
 
-const SPEED_OPTIONS = [0.5, 0.75, 1, 1.25, 1.5, 2]
+const SPEED_OPTIONS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5]
 
 const START_TAB_OPTIONS: { value: StartTabId; label: string }[] = [
   { value: 'profile', label: 'Обзор (главная)' },
@@ -796,6 +796,33 @@ export function SettingsModal({
                   description="Автоматически пропускает финальные титры при наличии меток эндинга"
                   checked={settings.player.autoSkipEnding}
                   onChange={(v) => updatePlayer({ autoSkipEnding: v })}
+                />
+
+                <div className="mx-set-divider" />
+
+                <SwitchRow
+                  title="Режим TV"
+                  description="Крупный интерфейс плеера для пульта и дивана: боковая панель настроек и навигация стрелками"
+                  checked={settings.player.tvMode}
+                  onChange={(v) => updatePlayer({ tvMode: v })}
+                />
+
+                <div className="mx-set-divider" />
+
+                <SwitchRow
+                  title="Заполнить экран"
+                  description="Масштабирует видео на весь кадр без чёрных полос по краям"
+                  checked={settings.player.fillScreen}
+                  onChange={(v) => updatePlayer({ fillScreen: v })}
+                />
+
+                <div className="mx-set-divider" />
+
+                <SwitchRow
+                  title="Сразу на весь экран"
+                  description="Автоматически разворачивает плеер на весь экран при запуске серии"
+                  checked={settings.player.autoFullscreen}
+                  onChange={(v) => updatePlayer({ autoFullscreen: v })}
                 />
               </div>
 

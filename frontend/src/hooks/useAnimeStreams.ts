@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AnimeDetail, AnicliStreamData } from '../types/anime'
 import {
+  AniLibertyTorrent,
   fetchAnimeHlsStreams,
   fetchAnimeStreams,
   HlsEpisode,
@@ -91,6 +92,7 @@ export function useAnimeStreams(
 ) {
   const [playerOpen, setPlayerOpen] = useState(true)
   const [hlsEpisodes, setHlsEpisodes] = useState<HlsEpisode[]>([])
+  const [hlsTorrents, setHlsTorrents] = useState<AniLibertyTorrent[]>([])
   const [streamData, setStreamData] = useState<AnicliStreamData | null>(null)
   const [loadingStream, setLoadingStream] = useState(false)
   const [selectedEpisode, setSelectedEpisode] = useState(1)
@@ -111,6 +113,7 @@ export function useAnimeStreams(
     setSelectedSource('')
     setLoadingStream(true)
     setHlsEpisodes([])
+    setHlsTorrents([])
     setStreamData(null)
 
     let pending = 2
@@ -131,6 +134,7 @@ export function useAnimeStreams(
         if (!isMounted) return
         const eps = hlsData.episodes || []
         setHlsEpisodes(eps)
+        setHlsTorrents(hlsData.torrents || [])
         if (eps.length > 0) {
           setLoadingStream(false)
           const hasUserEp = eps.some((e) => e.ordinal === initialEp)
@@ -372,6 +376,7 @@ export function useAnimeStreams(
     playerOpen,
     setPlayerOpen,
     hlsEpisodes,
+    hlsTorrents,
     loadingStream,
     selectedEpisode,
     setSelectedEpisode,

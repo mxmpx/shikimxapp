@@ -12,11 +12,59 @@ from services.cache_utils import BoundedDict
 
 logger = logging.getLogger("shikimxapp.anilibria")
 
-ANILIBRIA_API_BASE = "https://anilibria.top/api/v1"
+ANILIBRIA_API_BASES = (
+    "https://aniliberty.top/api/v1",
+    "https://anilibria.top/api/v1",
+)
+ANILIBRIA_API_BASE = ANILIBRIA_API_BASES[0]
 _HEADERS = {
     "User-Agent": "ShikiMXApp/1.0",
     "Accept": "application/json",
 }
+
+
+def _api_get(path: str, params: dict | None = None, timeout: int = 6):
+    """GET against AniLiberty/AniLibria v1 mirrors with automatic fallback."""
+    last_exc = None
+    for base in ANILIBRIA_API_BASES:
+        url = f"{base}{path}"
+        origin = base.split("/api/", 1)[0]
+        try:
+            r = requests.get(url, params=params, headers=_HEADERS, timeout=timeout)
+            if r.status_code == 200:
+                return r, origin
+            if r.status_code >= 500 or r.status_code in (403, 429):
+                logger.debug("AniLiberty mirror %s returned %s, trying fallback", base, r.status_code)
+                continue
+            return r, origin
+        except Exception as exc:
+            last_exc = exc
+            logger.debug("AniLiberty mirror %s failed: %s", base, exc)
+    if last_exc:
+        raise last_exc
+    return None, ANILIBRIA_API_BASES[0].split("/api/", 1)[0]
+
+
+def _extract_preview_url(ep: dict, origin: str) -> str | None:
+    prev = ep.get("preview")
+    if not isinstance(prev, dict):
+        return None
+    opt = prev.get("optimized") if isinstance(prev.get("optimized"), dict) else {}
+    raw = (
+        opt.get("thumbnail")
+        or opt.get("preview")
+        or prev.get("thumbnail")
+        or prev.get("preview")
+        or prev.get("src")
+    )
+    if not raw or not isinstance(raw, str):
+        return None
+    raw = raw.strip()
+    if raw.startswith("http://") or raw.startswith("https://"):
+        return raw
+    if raw.startswith("/"):
+        return f"{origin}{raw}"
+    return None
 
 _RAM_CACHE = BoundedDict(maxsize=400)
 _RAM_LOCK = threading.Lock()
@@ -40,7 +88,17 @@ def _score_candidate(
     target_year: int | None,
     target_kind: str | None = None,
     expected_episodes: int | None = None,
+    target_anime_id: int | None = None,
 ) -> float:
+    # Exact match by official Shikimori ID if AniLiberty provides it
+    shiki_obj = cand.get("shikimori")
+    if target_anime_id and isinstance(shiki_obj, dict) and shiki_obj.get("id"):
+        try:
+            if int(shiki_obj["id"]) == int(target_anime_id):
+                return 2.0
+        except (ValueError, TypeError):
+            pass
+
     # Hard reject obvious format mismatches (e.g. Netflix 2017 Death Note MOVIE for 2006 TV series)
     cand_type_obj = cand.get("type")
     cand_type = (
@@ -153,8 +211,8 @@ def fetch_anilibria_streams(
     kind: str | None = None,
     expected_episodes: int | None = None,
 ) -> dict:
-    """Search AniLibria API v1 for an anime and return direct HLS episodes + skip ranges."""
-    cache_key = f"anilibria_hls_v2:{anime_id}"
+    """Search AniLiberty/AniLibria API v1 for an anime and return direct HLS episodes + skip ranges + previews + torrents."""
+    cache_key = f"anilibria_hls_v4:{anime_id}"
     cached = _read_cache(cache_key)
     if cached is not None:
         return cached
@@ -166,13 +224,8 @@ def fetch_anilibria_streams(
     candidates: dict[int, dict] = {}
     for query in clean_titles[:2]:
         try:
-            r = requests.get(
-                f"{ANILIBRIA_API_BASE}/app/search/releases",
-                params={"query": query},
-                headers=_HEADERS,
-                timeout=6,
-            )
-            if r.status_code == 200:
+            r, _ = _api_get("/app/search/releases", params={"query": query}, timeout=6)
+            if r is not None and r.status_code == 200:
                 items = r.json()
                 if isinstance(items, list):
                     for item in items:
@@ -180,14 +233,21 @@ def fetch_anilibria_streams(
                         if rid is not None and rid not in candidates:
                             candidates[rid] = item
         except Exception as exc:
-            logger.debug("AniLibria search failed for %r: %s", query, exc)
+            logger.debug("AniLiberty search failed for %r: %s", query, exc)
         if candidates:
             break
 
     best_cand = None
     best_score = 0.0
     for cand in candidates.values():
-        sc = _score_candidate(cand, clean_titles, year, target_kind=kind, expected_episodes=expected_episodes)
+        sc = _score_candidate(
+            cand,
+            clean_titles,
+            year,
+            target_kind=kind,
+            expected_episodes=expected_episodes,
+            target_anime_id=anime_id,
+        )
         if sc > best_score:
             best_score = sc
             best_cand = cand
@@ -199,18 +259,14 @@ def fetch_anilibria_streams(
 
     release_id = best_cand["id"]
     try:
-        r = requests.get(
-            f"{ANILIBRIA_API_BASE}/anime/releases/{release_id}",
-            headers=_HEADERS,
-            timeout=7,
-        )
-        if r.status_code != 200:
+        r, used_origin = _api_get(f"/anime/releases/{release_id}", timeout=7)
+        if r is None or r.status_code != 200:
             miss = {"found": False, "episodes": []}
             _write_cache(cache_key, miss, _TTL_MISS)
             return miss
         rel = r.json()
     except Exception as exc:
-        logger.debug("AniLibria release fetch failed for %s: %s", release_id, exc)
+        logger.debug("AniLiberty release fetch failed for %s: %s", release_id, exc)
         return {"found": False, "episodes": []}
 
     episodes = []
@@ -229,6 +285,7 @@ def fetch_anilibria_streams(
             "ordinal": int(ep.get("ordinal") or idx),
             "title": ep.get("name") or None,
             "duration": ep.get("duration") or None,
+            "preview": _extract_preview_url(ep, used_origin),
             "opening": ep.get("opening") or None,
             "ending": ep.get("ending") or None,
             "sources": sources,
@@ -246,11 +303,47 @@ def fetch_anilibria_streams(
         _write_cache(cache_key, miss, _TTL_MISS)
         return miss
 
+    torrents = []
+    if len(episodes) > 0:
+        try:
+            tr_resp, tr_origin = _api_get(f"/anime/torrents/release/{release_id}", timeout=5)
+            if tr_resp is not None and tr_resp.status_code == 200:
+                raw_torrents = tr_resp.json()
+                if isinstance(raw_torrents, list):
+                    for t in raw_torrents:
+                        if not isinstance(t, dict):
+                            continue
+                        t_hash = str(t.get("hash") or "").strip()
+                        magnet = str(t.get("magnet") or "").strip()
+                        if not t_hash and not magnet:
+                            continue
+                        q_obj = t.get("quality") if isinstance(t.get("quality"), dict) else {}
+                        type_obj = t.get("type") if isinstance(t.get("type"), dict) else {}
+                        codec_obj = t.get("codec") if isinstance(t.get("codec"), dict) else {}
+                        torrents.append({
+                            "id": t.get("id"),
+                            "hash": t_hash,
+                            "label": str(t.get("label") or "").strip(),
+                            "episodes": str(t.get("description") or "").strip(),
+                            "quality": str(q_obj.get("description") or q_obj.get("value") or "").strip(),
+                            "type": str(type_obj.get("description") or type_obj.get("value") or "").strip(),
+                            "codec": str(codec_obj.get("label") or codec_obj.get("value") or "").strip(),
+                            "is_hardsub": bool(t.get("is_hardsub")),
+                            "size": int(t.get("size") or 0),
+                            "seeders": int(t.get("seeders") or 0),
+                            "leechers": int(t.get("leechers") or 0),
+                            "magnet": magnet,
+                            "torrent_url": f"{tr_origin}/api/v1/anime/torrents/{t_hash}/file" if t_hash else "",
+                        })
+        except Exception as exc:
+            logger.debug("AniLiberty torrents fetch failed for %s: %s", release_id, exc)
+
     result = {
         "found": len(episodes) > 0,
         "release_id": release_id,
         "title": (rel.get("name") or {}).get("main") or clean_titles[0],
         "episodes": episodes,
+        "torrents": torrents,
     }
     _write_cache(cache_key, result, _TTL_FOUND if result["found"] else _TTL_MISS)
     return result

@@ -8,6 +8,7 @@ import React, {
 } from 'react'
 import { MxSelect, MxSelectOption, MxSelectGroup } from '../MxSelect'
 import {
+  AniLibertyTorrent,
   HlsEpisode,
   HlsQualitySource,
   resolveDirectStream,
@@ -33,6 +34,7 @@ interface AnimePlayerProps {
   sourceOptions: MxSelectOption[]
   activeHlsEpisode: HlsEpisode | null
   hlsEpisodes: HlsEpisode[]
+  hlsTorrents?: AniLibertyTorrent[]
   iframeSrc: string
   loadingStream: boolean
   isPlaying: boolean
@@ -58,6 +60,7 @@ export function AnimePlayer({
   sourceOptions,
   activeHlsEpisode,
   hlsEpisodes,
+  hlsTorrents = [],
   iframeSrc,
   loadingStream,
   isPlaying,
@@ -74,6 +77,7 @@ export function AnimePlayer({
   >(null)
   const [resolving, setResolving] = useState(false)
   const [batchOpen, setBatchOpen] = useState(false)
+  const [torrentsOpen, setTorrentsOpen] = useState(false)
   const [batchFrom, setBatchFrom] = useState(1)
   const [batchTo, setBatchTo] = useState(1)
   const failedSourcesRef = useRef<Set<string>>(new Set())
@@ -341,7 +345,10 @@ export function AnimePlayer({
             {hlsEpisodes.length > 1 && (
               <button
                 type="button"
-                onClick={() => setBatchOpen((v) => !v)}
+                onClick={() => {
+                  setBatchOpen((v) => !v)
+                  setTorrentsOpen(false)
+                }}
                 title="Пакетное скачивание нескольких серий (AniLibria)"
                 aria-label="Скачать несколько серий"
                 style={{
@@ -366,7 +373,223 @@ export function AnimePlayer({
                 <span>Сезон</span>
               </button>
             )}
+
+            {hlsTorrents.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setTorrentsOpen((v) => !v)
+                  setBatchOpen(false)
+                }}
+                title="Торрент-раздачи сезона (AniLiberty)"
+                aria-label="Торренты AniLiberty"
+                aria-expanded={torrentsOpen}
+                style={{
+                  height: 40,
+                  padding: '0 12px',
+                  borderRadius: 10,
+                  border: `1px solid ${torrentsOpen ? 'rgba(var(--accent-rgb), 0.5)' : 'var(--card-border)'}`,
+                  background: torrentsOpen
+                    ? 'rgba(var(--accent-rgb), 0.14)'
+                    : 'rgba(255, 255, 255, 0.04)',
+                  color: torrentsOpen ? 'var(--accent)' : 'var(--text-primary)',
+                  fontSize: 12.5,
+                  fontWeight: 700,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  cursor: 'pointer',
+                  flexShrink: 0,
+                }}
+              >
+                <i className="ti ti-magnet" style={{ fontSize: 15 }} />
+                <span>Торренты ({hlsTorrents.length})</span>
+              </button>
+            )}
           </div>
+
+          {torrentsOpen && hlsTorrents.length > 0 && (
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 8,
+                padding: '12px 14px',
+                borderRadius: 12,
+                background: 'rgba(var(--accent-rgb), 0.05)',
+                border: '1px solid rgba(var(--accent-rgb), 0.22)',
+                fontSize: 12.5,
+                color: 'var(--text-primary)',
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                }}
+              >
+                <span style={{ fontWeight: 700 }}>
+                  Торрент-раздачи AniLiberty
+                </span>
+                <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                  Исходное качество без перекодирования
+                </span>
+              </div>
+              {hlsTorrents.map((t, idx) => {
+                const sizeGb =
+                  t.size >= 1024 * 1024 * 1024
+                    ? `${(t.size / (1024 * 1024 * 1024)).toFixed(2)} ГБ`
+                    : t.size > 0
+                      ? `${Math.round(t.size / (1024 * 1024))} МБ`
+                      : ''
+                return (
+                  <div
+                    key={t.hash || t.id || idx}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      flexWrap: 'wrap',
+                      gap: 8,
+                      padding: '8px 10px',
+                      borderRadius: 10,
+                      background: 'rgba(255, 255, 255, 0.03)',
+                      border: '1px solid var(--card-border)',
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: 6,
+                        minWidth: 0,
+                      }}
+                    >
+                      {t.quality && (
+                        <span
+                          style={{
+                            padding: '2px 7px',
+                            borderRadius: 6,
+                            background: 'rgba(var(--accent-rgb), 0.16)',
+                            color: 'var(--accent)',
+                            fontWeight: 700,
+                            fontSize: 11.5,
+                          }}
+                        >
+                          {t.quality}
+                        </span>
+                      )}
+                      {t.type && (
+                        <span
+                          style={{
+                            padding: '2px 7px',
+                            borderRadius: 6,
+                            background: 'rgba(255, 255, 255, 0.07)',
+                            fontSize: 11.5,
+                            fontWeight: 600,
+                          }}
+                        >
+                          {t.type}
+                        </span>
+                      )}
+                      {t.codec && (
+                        <span
+                          style={{
+                            padding: '2px 7px',
+                            borderRadius: 6,
+                            background: 'rgba(255, 255, 255, 0.07)',
+                            fontSize: 11.5,
+                            fontWeight: 600,
+                          }}
+                        >
+                          {t.codec}
+                        </span>
+                      )}
+                      {t.is_hardsub && (
+                        <span
+                          style={{
+                            padding: '2px 7px',
+                            borderRadius: 6,
+                            background: 'rgba(245, 158, 11, 0.16)',
+                            color: '#fbbf24',
+                            fontSize: 11.5,
+                            fontWeight: 600,
+                          }}
+                        >
+                          Хардсаб
+                        </span>
+                      )}
+                      {t.episodes && (
+                        <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>
+                          Серии {t.episodes}
+                        </span>
+                      )}
+                      {sizeGb && (
+                        <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>
+                          · {sizeGb}
+                        </span>
+                      )}
+                      {t.seeders > 0 && (
+                        <span style={{ color: '#4ade80', fontSize: 11.5, fontWeight: 600 }}>
+                          ↑ {t.seeders}
+                        </span>
+                      )}
+                    </div>
+
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                      {t.torrent_url && (
+                        <a
+                          href={t.torrent_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          style={{
+                            padding: '5px 10px',
+                            borderRadius: 8,
+                            background: 'var(--accent)',
+                            color: '#090a10',
+                            fontSize: 12,
+                            fontWeight: 700,
+                            textDecoration: 'none',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 5,
+                          }}
+                        >
+                          <i className="ti ti-file-download" style={{ fontSize: 14 }} />
+                          <span>.torrent</span>
+                        </a>
+                      )}
+                      {t.magnet && (
+                        <a
+                          href={t.magnet}
+                          title="Открыть magnet-ссылку в торрент-клиенте"
+                          style={{
+                            padding: '5px 10px',
+                            borderRadius: 8,
+                            border: '1px solid var(--card-border)',
+                            background: 'rgba(255, 255, 255, 0.05)',
+                            color: 'var(--text-primary)',
+                            fontSize: 12,
+                            fontWeight: 600,
+                            textDecoration: 'none',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 5,
+                          }}
+                        >
+                          <i className="ti ti-magnet" style={{ fontSize: 14 }} />
+                          <span>Magnet</span>
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
 
           {batchOpen && hlsEpisodes.length > 1 && (
             <div
@@ -514,6 +737,27 @@ export function AnimePlayer({
                   animeId={animeId}
                   title={animeTitle}
                   episode={effectiveEpisode}
+                  episodes={
+                    hlsEpisodes.length > 0
+                      ? hlsEpisodes.map((ep) => ({
+                          ordinal: ep.ordinal,
+                          title: ep.title,
+                          duration: ep.duration,
+                          preview: ep.preview || null,
+                        }))
+                      : episodeOptions.map((opt) => ({
+                          ordinal: Number(opt.value),
+                          title: null,
+                          duration: null,
+                          preview: null,
+                        }))
+                  }
+                  onSelectEpisode={(ord) => onEpisodeChange(ord)}
+                  nextEpisodeTitle={
+                    hlsIdx >= 0 && hlsIdx < hlsEpisodes.length - 1
+                      ? hlsEpisodes[hlsIdx + 1]?.title || null
+                      : null
+                  }
                   hasPrev={
                     hlsIdx > 0 || (hlsIdx === -1 && selectedEpisode > 1)
                   }

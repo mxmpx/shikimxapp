@@ -1,0 +1,446 @@
+import React, { useEffect, useRef, useState } from 'react'
+import { HlsQualitySource } from '../../api/client'
+import { PLAYBACK_SPEEDS } from '../../utils/playerPreferences'
+
+type SubPage = 'main' | 'quality' | 'speed' | 'extra' | 'hotkeys'
+
+const PLAYER_HOTKEYS: Array<{ label: string; keys: string[] }> = [
+  { label: 'Пауза / старт', keys: ['Пробел', 'K'] },
+  { label: 'Перемотка ±10 сек', keys: ['←', '→'] },
+  { label: 'Громкость', keys: ['↑', '↓'] },
+  { label: 'Звук вкл/выкл', keys: ['M'] },
+  { label: 'На весь экран', keys: ['F'] },
+  { label: 'Режим кинотеатра', keys: ['T'] },
+  { label: 'Мини-плеер (PiP)', keys: ['P'] },
+  { label: 'Скорость', keys: ['<', '>'] },
+]
+
+export interface PlayerSettingsPanelProps {
+  tvMode: boolean
+  sources: HlsQualitySource[]
+  qualityIdx: number
+  onSelectQuality: (idx: number) => void
+  speed: number
+  onSelectSpeed: (s: number) => void
+  fillScreen: boolean
+  onToggleFillScreen: () => void
+  autoSkipOpening: boolean
+  onToggleAutoSkipOpening: () => void
+  autoSkipEnding: boolean
+  onToggleAutoSkipEnding: () => void
+  autoNext: boolean
+  onToggleAutoNext: () => void
+  autoFullscreen: boolean
+  onToggleAutoFullscreen: () => void
+  onToggleTvMode: () => void
+  onClose: () => void
+}
+
+export const PlayerSettingsPanel: React.FC<PlayerSettingsPanelProps> = ({
+  tvMode,
+  sources,
+  qualityIdx,
+  onSelectQuality,
+  speed,
+  onSelectSpeed,
+  fillScreen,
+  onToggleFillScreen,
+  autoSkipOpening,
+  onToggleAutoSkipOpening,
+  autoSkipEnding,
+  onToggleAutoSkipEnding,
+  autoNext,
+  onToggleAutoNext,
+  autoFullscreen,
+  onToggleAutoFullscreen,
+  onToggleTvMode,
+  onClose,
+}) => {
+  const [page, setPage] = useState<SubPage>('main')
+  const panelRef = useRef<HTMLDivElement>(null)
+
+  const activeQualityLabel = sources[qualityIdx]?.label || 'Авто'
+  const speedLabel = speed === 1 ? 'Обычная' : `${speed}×`
+
+  // Focus first interactive item when panel or subpage opens (essential for TV D-pad)
+  useEffect(() => {
+    const root = panelRef.current
+    if (!root) return
+    const first = root.querySelector<HTMLElement>(
+      'button:not([disabled])'
+    )
+    if (first && tvMode) {
+      first.focus()
+    }
+  }, [tvMode, page])
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const root = panelRef.current
+    if (!root) return
+
+    if (e.key === 'Escape' || (tvMode && e.key === 'ArrowLeft')) {
+      e.preventDefault()
+      e.stopPropagation()
+      if (page !== 'main') {
+        setPage('main')
+      } else {
+        onClose()
+      }
+      return
+    }
+
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      const items = Array.from(
+        root.querySelectorAll<HTMLElement>('button:not([disabled])')
+      )
+      if (items.length === 0) return
+      e.preventDefault()
+      e.stopPropagation()
+      const currentIdx = items.indexOf(document.activeElement as HTMLElement)
+      const delta = e.key === 'ArrowDown' ? 1 : -1
+      const nextIdx =
+        currentIdx === -1
+          ? 0
+          : (currentIdx + delta + items.length) % items.length
+      items[nextIdx]?.focus()
+      items[nextIdx]?.scrollIntoView({ block: 'nearest' })
+    }
+  }
+
+  const renderToggleRow = (
+    label: string,
+    checked: boolean,
+    onToggle: () => void,
+    desc?: string
+  ) => (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      className={tvMode ? 'sp-tv-item' : 'sp-set-row'}
+      onClick={onToggle}
+    >
+      <span className="sp-set-row-text">
+        <span className="sp-set-row-label">{label}</span>
+        {desc && <span className="sp-set-row-desc">{desc}</span>}
+      </span>
+      <span
+        className={`sp-toggle ${checked ? 'on' : ''}`}
+        aria-hidden="true"
+      >
+        <span className="sp-toggle-knob" />
+      </span>
+    </button>
+  )
+
+  const renderSubHeader = (title: string) => (
+    <button
+      type="button"
+      className={tvMode ? 'sp-tv-back' : 'sp-set-back'}
+      onClick={() => setPage('main')}
+    >
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+        <path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z" />
+      </svg>
+      <span>{title}</span>
+    </button>
+  )
+
+  /* ── TV DRAWER MODE ── */
+  if (tvMode) {
+    return (
+      <div
+        ref={panelRef}
+        className="sp-tv-drawer"
+        role="dialog"
+        aria-label="Настройки плеера (Режим TV)"
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={handleKeyDown}
+      >
+        <div className="sp-tv-drawer-head">
+          <span className="sp-tv-drawer-title">Настройки плеера</span>
+          <button
+            type="button"
+            className="sp-tv-close"
+            onClick={onClose}
+            aria-label="Закрыть настройки"
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+              <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" />
+            </svg>
+          </button>
+        </div>
+
+        <div className="sp-tv-drawer-body custom-scroll">
+          {page === 'quality' ? (
+            <>
+              {renderSubHeader('Качество')}
+              {sources.map((src, i) => (
+                <button
+                  key={src.label}
+                  type="button"
+                  className={`sp-tv-item ${i === qualityIdx ? 'active' : ''}`}
+                  onClick={() => {
+                    onSelectQuality(i)
+                    setPage('main')
+                  }}
+                >
+                  <span className="sp-set-row-label">{src.label}</span>
+                  {i === qualityIdx && (
+                    <span className="sp-check-mark" aria-hidden="true">
+                      ✓
+                    </span>
+                  )}
+                </button>
+              ))}
+            </>
+          ) : page === 'speed' ? (
+            <>
+              {renderSubHeader('Скорость')}
+              {PLAYBACK_SPEEDS.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  className={`sp-tv-item ${s === speed ? 'active' : ''}`}
+                  onClick={() => {
+                    onSelectSpeed(s)
+                    setPage('main')
+                  }}
+                >
+                  <span className="sp-set-row-label">
+                    {s === 1 ? 'Обычная (1×)' : `${s}×`}
+                  </span>
+                  {s === speed && (
+                    <span className="sp-check-mark" aria-hidden="true">
+                      ✓
+                    </span>
+                  )}
+                </button>
+              ))}
+            </>
+          ) : (
+            <>
+              {sources.length > 0 && (
+                <button
+                  type="button"
+                  className="sp-tv-item"
+                  onClick={() => setPage('quality')}
+                >
+                  <span className="sp-set-row-label">Качество</span>
+                  <span className="sp-set-row-val">
+                    {activeQualityLabel} ›
+                  </span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                className="sp-tv-item"
+                onClick={() => setPage('speed')}
+              >
+                <span className="sp-set-row-label">Скорость</span>
+                <span className="sp-set-row-val">{speedLabel} ›</span>
+              </button>
+
+              <div className="sp-tv-group-label">Картинка</div>
+              {renderToggleRow(
+                'Заполнить экран',
+                fillScreen,
+                onToggleFillScreen
+              )}
+
+              <div className="sp-tv-group-label">Опенинг и эндинг</div>
+              {renderToggleRow(
+                'Пропускать опенинг',
+                autoSkipOpening,
+                onToggleAutoSkipOpening
+              )}
+              {renderToggleRow(
+                'Пропускать эндинг',
+                autoSkipEnding,
+                onToggleAutoSkipEnding
+              )}
+
+              <div className="sp-tv-group-label">Воспроизведение</div>
+              {renderToggleRow(
+                'Следующий эпизод сам',
+                autoNext,
+                onToggleAutoNext
+              )}
+              {renderToggleRow(
+                'Сразу на весь экран',
+                autoFullscreen,
+                onToggleAutoFullscreen
+              )}
+
+              <div className="sp-tv-group-label">Управление</div>
+              {renderToggleRow(
+                'Режим TV',
+                tvMode,
+                onToggleTvMode,
+                'Крупный интерфейс для пульта'
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    )
+  }
+
+  /* ── POINTER POPOVER MODE ── */
+  return (
+    <div
+      ref={panelRef}
+      className="sp-popover sp-settings-popover"
+      role="dialog"
+      aria-label="Настройки плеера"
+      onClick={(e) => e.stopPropagation()}
+      onKeyDown={handleKeyDown}
+    >
+      {page === 'main' && (
+        <>
+          {sources.length > 0 && (
+            <button
+              type="button"
+              className="sp-set-row"
+              onClick={() => setPage('quality')}
+            >
+              <span className="sp-set-row-label">Качество</span>
+              <span className="sp-set-row-val">{activeQualityLabel} ›</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            className="sp-set-row"
+            onClick={() => setPage('speed')}
+          >
+            <span className="sp-set-row-label">Скорость</span>
+            <span className="sp-set-row-val">{speedLabel} ›</span>
+          </button>
+
+          <button
+            type="button"
+            className="sp-set-row"
+            onClick={() => setPage('extra')}
+          >
+            <span className="sp-set-row-label">Дополнительно</span>
+            <span className="sp-set-row-val">›</span>
+          </button>
+
+          <button
+            type="button"
+            className="sp-set-row"
+            onClick={() => setPage('hotkeys')}
+          >
+            <span className="sp-set-row-label">Горячие клавиши</span>
+            <span className="sp-set-row-val">›</span>
+          </button>
+        </>
+      )}
+
+      {page === 'quality' && (
+        <>
+          {renderSubHeader('Качество')}
+          {sources.map((src, i) => (
+            <button
+              key={src.label}
+              type="button"
+              className={`sp-popover-item ${i === qualityIdx ? 'active' : ''}`}
+              onClick={() => {
+                onSelectQuality(i)
+                onClose()
+              }}
+            >
+              <span>{src.label}</span>
+              {i === qualityIdx && <span aria-hidden="true">✓</span>}
+            </button>
+          ))}
+        </>
+      )}
+
+      {page === 'speed' && (
+        <>
+          {renderSubHeader('Скорость')}
+          <div className="sp-set-scroll custom-scroll">
+            {PLAYBACK_SPEEDS.map((s) => (
+              <button
+                key={s}
+                type="button"
+                className={`sp-popover-item ${s === speed ? 'active' : ''}`}
+                onClick={() => {
+                  onSelectSpeed(s)
+                  onClose()
+                }}
+              >
+                <span>{s === 1 ? 'Обычная (1×)' : `${s}×`}</span>
+                {s === speed && <span aria-hidden="true">✓</span>}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+
+      {page === 'extra' && (
+        <>
+          {renderSubHeader('Дополнительно')}
+          <div className="sp-set-scroll custom-scroll">
+            <div className="sp-set-group-label">Картинка</div>
+            {renderToggleRow(
+              'Заполнить экран',
+              fillScreen,
+              onToggleFillScreen
+            )}
+
+            <div className="sp-set-group-label">Опенинг и эндинг</div>
+            {renderToggleRow(
+              'Пропускать опенинг',
+              autoSkipOpening,
+              onToggleAutoSkipOpening
+            )}
+            {renderToggleRow(
+              'Пропускать эндинг',
+              autoSkipEnding,
+              onToggleAutoSkipEnding
+            )}
+
+            <div className="sp-set-group-label">Воспроизведение</div>
+            {renderToggleRow(
+              'Следующий эпизод сам',
+              autoNext,
+              onToggleAutoNext
+            )}
+            {renderToggleRow(
+              'Сразу на весь экран',
+              autoFullscreen,
+              onToggleAutoFullscreen
+            )}
+
+            <div className="sp-set-group-label">Управление</div>
+            {renderToggleRow('Режим TV', tvMode, onToggleTvMode)}
+          </div>
+        </>
+      )}
+
+      {page === 'hotkeys' && (
+        <>
+          {renderSubHeader('Горячие клавиши')}
+          <div className="sp-hotkeys-list">
+            {PLAYER_HOTKEYS.map((item) => (
+              <div key={item.label} className="sp-hotkey-row">
+                <span className="sp-hotkey-label">{item.label}</span>
+                <span className="sp-hotkey-keys">
+                  {item.keys.map((k) => (
+                    <kbd key={k} className="sp-kbd">
+                      {k}
+                    </kbd>
+                  ))}
+                </span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  )
+}

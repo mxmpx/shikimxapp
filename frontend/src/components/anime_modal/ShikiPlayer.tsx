@@ -3,24 +3,41 @@ import Hls from 'hls.js'
 import { HlsEpisode, HlsQualitySource } from '../../api/client'
 import { useDownloadManager } from '../../context/DownloadManagerContext'
 import {
+  PLAYBACK_SPEEDS,
+  getAutoFullscreenEnabled,
   getAutoNextEnabled,
   getAutoSkipEndingEnabled,
   getAutoSkipOpeningEnabled,
   getDefaultPlaybackSpeed,
   getDefaultVolume,
   getEpisodeProgress,
+  getFillScreenEnabled,
   getPreferredQuality,
+  getTvModeEnabled,
   saveEpisodeProgress,
   savePreferredQuality,
+  setAutoFullscreenEnabled,
   setAutoNextEnabled,
+  setAutoSkipEndingEnabled,
+  setAutoSkipOpeningEnabled,
+  setFillScreenEnabled,
+  setTvModeEnabled,
 } from '../../utils/playerPreferences'
 import { subscribeSettingsChanges } from '../../utils/userSettings'
 import { PlayerControlsBar, PlayerOpenMenu } from './PlayerControlsBar'
+import { PlayerSettingsPanel } from './PlayerSettingsPanel'
+import {
+  PlayerEpisodeItem,
+  PlayerEpisodesDrawer,
+} from './PlayerEpisodesDrawer'
 
 interface ShikiPlayerProps {
   animeId?: number
   title: string
   episode: HlsEpisode | null
+  episodes?: PlayerEpisodeItem[]
+  onSelectEpisode?: (ordinal: number) => void
+  nextEpisodeTitle?: string | null
   hasPrev: boolean
   hasNext: boolean
   onPrev: () => void
@@ -35,6 +52,9 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
   animeId,
   title,
   episode,
+  episodes,
+  onSelectEpisode,
+  nextEpisodeTitle,
   hasPrev,
   hasNext,
   onPrev,
@@ -65,7 +85,24 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
   const [openMenu, setOpenMenu] = useState<PlayerOpenMenu>(null)
   const [isDownloading, setIsDownloading] = useState(false)
   const [autoNext, setAutoNext] = useState<boolean>(() => getAutoNextEnabled())
+  const [autoSkipOpening, setAutoSkipOpening] = useState<boolean>(() =>
+    getAutoSkipOpeningEnabled()
+  )
+  const [autoSkipEnding, setAutoSkipEnding] = useState<boolean>(() =>
+    getAutoSkipEndingEnabled()
+  )
+  const [tvMode, setTvMode] = useState<boolean>(() => getTvModeEnabled())
+  const [fillScreen, setFillScreen] = useState<boolean>(() =>
+    getFillScreenEnabled()
+  )
+  const [autoFullscreen, setAutoFullscreen] = useState<boolean>(() =>
+    getAutoFullscreenEnabled()
+  )
+  const [theaterMode, setTheaterMode] = useState(false)
+  const [dismissedOp, setDismissedOp] = useState(false)
+  const [dismissedEd, setDismissedEd] = useState(false)
   const [nextCountdown, setNextCountdown] = useState<number | null>(null)
+  const autoFsTriggeredRef = useRef(false)
   const { startDownload } = useDownloadManager()
   const [hoverTime, setHoverTime] = useState<{ x: number; time: number } | null>(
     null
@@ -95,8 +132,19 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
   useEffect(() => {
     return subscribeSettingsChanges(() => {
       setAutoNext(getAutoNextEnabled())
+      setAutoSkipOpening(getAutoSkipOpeningEnabled())
+      setAutoSkipEnding(getAutoSkipEndingEnabled())
+      setTvMode(getTvModeEnabled())
+      setFillScreen(getFillScreenEnabled())
+      setAutoFullscreen(getAutoFullscreenEnabled())
     })
   }, [])
+
+  useEffect(() => {
+    setDismissedOp(false)
+    setDismissedEd(false)
+    autoFsTriggeredRef.current = false
+  }, [episode?.id])
 
   useEffect(() => {
     const prefQ = getPreferredQuality()
@@ -402,32 +450,178 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
     }
   }, [])
 
+  const toggleTheaterMode = useCallback(() => {
+    setTheaterMode((prev) => !prev)
+  }, [])
+
+  useEffect(() => {
+    const active = theaterMode && !isFullscreen
+    document.body.classList.toggle('sp-theater-active', active)
+    return () => {
+      document.body.classList.remove('sp-theater-active')
+    }
+  }, [theaterMode, isFullscreen])
+
+  const stepSpeed = useCallback(
+    (delta: number) => {
+      setSpeed((curr) => {
+        const idx = PLAYBACK_SPEEDS.indexOf(
+          curr as (typeof PLAYBACK_SPEEDS)[number]
+        )
+        const base = idx === -1 ? PLAYBACK_SPEEDS.indexOf(1) : idx
+        const nextIdx = Math.max(
+          0,
+          Math.min(PLAYBACK_SPEEDS.length - 1, base + delta)
+        )
+        const nextVal = PLAYBACK_SPEEDS[nextIdx]
+        flashSeekBadge(`${nextVal}×`)
+        return nextVal
+      })
+    },
+    [flashSeekBadge]
+  )
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
-      if (e.code === 'Space' || e.key === 'k' || e.key === 'K') {
+
+      const activeEl = document.activeElement as HTMLElement | null
+      const inControls = Boolean(activeEl?.closest('.sp-controls-row'))
+
+      if (e.key === 'Escape') {
+        if (openMenu) {
+          e.preventDefault()
+          e.stopPropagation()
+          e.stopImmediatePropagation()
+          setOpenMenu(null)
+          return
+        }
+        if (tvMode && inControls) {
+          e.preventDefault()
+          e.stopPropagation()
+          e.stopImmediatePropagation()
+          activeEl?.blur()
+          return
+        }
+        if (theaterMode && !document.fullscreenElement) {
+          e.preventDefault()
+          e.stopPropagation()
+          e.stopImmediatePropagation()
+          setTheaterMode(false)
+          return
+        }
+      }
+
+      // When settings or episodes menu is open, let its own keyboard handler manage arrows/Enter
+      if (openMenu) return
+
+      /* ── Isolated TV / D-pad keyboard mode ── */
+      if (tvMode) {
+        const focusPlayBtn = () => {
+          setControlsVisible(true)
+          const btn =
+            containerRef.current?.querySelector<HTMLElement>(
+              '.sp-controls-row .sp-play-btn'
+            ) ||
+            containerRef.current?.querySelector<HTMLElement>(
+              '.sp-controls-row button:not([disabled])'
+            )
+          btn?.focus()
+        }
+
+        if (e.key === 'ArrowDown') {
+          e.preventDefault()
+          if (!inControls) focusPlayBtn()
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault()
+          if (inControls) {
+            activeEl?.blur()
+          } else {
+            focusPlayBtn()
+          }
+        } else if (e.key === 'ArrowRight') {
+          if (!inControls) {
+            e.preventDefault()
+            seekBy(10)
+          }
+        } else if (e.key === 'ArrowLeft') {
+          if (!inControls) {
+            e.preventDefault()
+            seekBy(-10)
+          }
+        } else if (e.code === 'Space' || e.key === 'Enter') {
+          if (!inControls) {
+            e.preventDefault()
+            togglePlay()
+          }
+        }
+        return
+      }
+
+      /* ── Standard desktop pointer keyboard mode ── */
+      if (e.code === 'Space') {
+        e.preventDefault()
+        e.stopPropagation()
+        togglePlay()
+      } else if (e.key === 'k' || e.key === 'K') {
         e.preventDefault()
         togglePlay()
       } else if (e.key === 'ArrowRight') {
         e.preventDefault()
-        seekBy(5)
+        seekBy(10)
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault()
-        seekBy(-5)
+        seekBy(-10)
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault()
+        setVolume((v) => {
+          const next = Math.min(1, Math.round((v + 0.05) * 100) / 100)
+          flashSeekBadge(`Громкость ${Math.round(next * 100)}%`)
+          return next
+        })
+        setMuted(false)
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault()
+        setVolume((v) => {
+          const next = Math.max(0, Math.round((v - 0.05) * 100) / 100)
+          flashSeekBadge(`Громкость ${Math.round(next * 100)}%`)
+          return next
+        })
       } else if (e.key === 'l' || e.key === 'L') {
         seekBy(10)
       } else if (e.key === 'j' || e.key === 'J') {
         seekBy(-10)
       } else if (e.key === 'f' || e.key === 'F') {
         toggleFullscreen()
+      } else if (e.key === 't' || e.key === 'T') {
+        if (!document.fullscreenElement) toggleTheaterMode()
+      } else if (e.key === 'p' || e.key === 'P') {
+        void togglePiP()
       } else if (e.key === 'm' || e.key === 'M') {
         setMuted((m) => !m)
+      } else if (e.key === '<' || (e.shiftKey && e.code === 'Comma')) {
+        e.preventDefault()
+        stepSpeed(-1)
+      } else if (e.key === '>' || (e.shiftKey && e.code === 'Period')) {
+        e.preventDefault()
+        stepSpeed(1)
       }
     }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [togglePlay, seekBy, toggleFullscreen])
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => window.removeEventListener('keydown', onKeyDown, true)
+  }, [
+    togglePlay,
+    seekBy,
+    toggleFullscreen,
+    toggleTheaterMode,
+    togglePiP,
+    stepSpeed,
+    flashSeekBadge,
+    openMenu,
+    theaterMode,
+    tvMode,
+  ])
 
   const triggerDownload = useCallback(
     (source: HlsQualitySource) => {
@@ -541,10 +735,70 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
   const progressPct = duration > 0 ? (currentTime / duration) * 100 : 0
   const bufferedPct = duration > 0 ? (bufferedEnd / duration) * 100 : 0
 
+  const showSkipOpening = inOpening && !dismissedOp
+  const showSkipEnding = !showSkipOpening && inEnding && !dismissedEd
+
+  const settingsPanelProps = {
+    sources,
+    qualityIdx,
+    onSelectQuality: handleQualitySwitch,
+    speed,
+    onSelectSpeed: setSpeed,
+    fillScreen,
+    onToggleFillScreen: () => {
+      setFillScreen((prev) => {
+        const next = !prev
+        setFillScreenEnabled(next)
+        return next
+      })
+    },
+    autoSkipOpening,
+    onToggleAutoSkipOpening: () => {
+      setAutoSkipOpening((prev) => {
+        const next = !prev
+        setAutoSkipOpeningEnabled(next)
+        return next
+      })
+    },
+    autoSkipEnding,
+    onToggleAutoSkipEnding: () => {
+      setAutoSkipEnding((prev) => {
+        const next = !prev
+        setAutoSkipEndingEnabled(next)
+        return next
+      })
+    },
+    autoNext,
+    onToggleAutoNext: () => {
+      setAutoNext((prev) => {
+        const next = !prev
+        setAutoNextEnabled(next)
+        if (!next) setNextCountdown(null)
+        return next
+      })
+    },
+    autoFullscreen,
+    onToggleAutoFullscreen: () => {
+      setAutoFullscreen((prev) => {
+        const next = !prev
+        setAutoFullscreenEnabled(next)
+        return next
+      })
+    },
+    onToggleTvMode: () => {
+      setTvMode((prev) => {
+        const next = !prev
+        setTvModeEnabled(next)
+        return next
+      })
+    },
+  }
+
   return (
     <div
       ref={containerRef}
-      className={`sp-root ${controlsVisible || !isPlaying ? 'sp-controls-visible' : ''}`}
+      data-input={tvMode ? 'tv' : 'pointer'}
+      className={`sp-root ${controlsVisible || !isPlaying || openMenu ? 'sp-controls-visible' : ''} ${tvMode ? 'sp-tv-mode' : ''} ${theaterMode && !isFullscreen ? 'sp-theater' : ''}`}
       onMouseMove={showControlsTemporarily}
       onMouseLeave={() => {
         if (isPlaying && !openMenu) setControlsVisible(false)
@@ -552,14 +806,28 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
     >
       <video
         ref={videoRef}
-        className="sp-video"
+        className={`sp-video ${fillScreen ? 'sp-video-fill' : ''}`}
         playsInline
-        onClick={togglePlay}
+        onClick={() => {
+          if (openMenu) {
+            setOpenMenu(null)
+            return
+          }
+          togglePlay()
+        }}
         onDoubleClick={toggleFullscreen}
         onPlay={() => {
           setIsPlaying(true)
           onPlayingChange?.(true)
           showControlsTemporarily()
+          if (
+            autoFullscreen &&
+            !autoFsTriggeredRef.current &&
+            !document.fullscreenElement
+          ) {
+            autoFsTriggeredRef.current = true
+            containerRef.current?.requestFullscreen?.().catch(() => {})
+          }
         }}
         onPause={() => {
           setIsPlaying(false)
@@ -636,9 +904,26 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
             {episode?.title ? ` — ${episode.title}` : ''}
           </span>
         </div>
-        {activeSource && (
-          <span className="sp-quality-tag">{activeSource.label}</span>
-        )}
+        <div className="sp-top-badges">
+          {tvMode && <span className="sp-tv-badge">TV</span>}
+          {activeSource && (
+            <span className="sp-quality-tag">{activeSource.label}</span>
+          )}
+          {theaterMode && !isFullscreen && (
+            <button
+              type="button"
+              className="sp-theater-exit-btn"
+              onClick={(e) => {
+                e.stopPropagation()
+                setTheaterMode(false)
+              }}
+              title="Выйти из режима кинотеатра (Esc)"
+              aria-label="Выйти из режима кинотеатра"
+            >
+              ✕
+            </button>
+          )}
+        </div>
       </div>
 
       {isBuffering && !streamError && (
@@ -698,30 +983,69 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
         </div>
       )}
 
-      {(inOpening || inEnding) && (
-        <button
-          type="button"
-          className="sp-skip-btn"
-          onClick={() => {
-            const v = videoRef.current
-            if (!v) return
-            const target = inOpening ? op?.stop : ed?.stop
-            if (target != null) {
-              v.currentTime = Math.min(target, duration || target)
-            }
-          }}
+      {(showSkipOpening || showSkipEnding) && (
+        <div
+          className="sp-skip-group"
+          onClick={(e) => e.stopPropagation()}
         >
-          <span>{inOpening ? 'Пропустить опенинг' : 'Пропустить эндинг'}</span>
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
-            <path d="M5 5l9 7-9 7V5zm10 0h2v14h-2V5z" />
-          </svg>
-        </button>
+          <button
+            type="button"
+            className="sp-skip-btn"
+            onClick={() => {
+              const v = videoRef.current
+              if (!v) return
+              const target = showSkipOpening ? op?.stop : ed?.stop
+              if (target != null) {
+                v.currentTime = Math.min(target, duration || target)
+              }
+            }}
+          >
+            <span>
+              {showSkipOpening ? 'Пропустить опенинг' : 'Пропустить эндинг'}
+            </span>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+              <path d="M5 5l9 7-9 7V5zm10 0h2v14h-2V5z" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            className="sp-skip-dismiss"
+            onClick={() => {
+              if (showSkipOpening) setDismissedOp(true)
+              else setDismissedEd(true)
+            }}
+            title="Не пропускать"
+            aria-label="Не пропускать"
+          >
+            Не пропускать
+          </button>
+        </div>
+      )}
+
+      {openMenu === 'episodes' &&
+        episodes &&
+        episodes.length > 0 &&
+        onSelectEpisode && (
+          <PlayerEpisodesDrawer
+            episodes={episodes}
+            currentOrdinal={episode?.ordinal || 1}
+            tvMode={tvMode}
+            onSelectEpisode={onSelectEpisode}
+            onClose={() => setOpenMenu(null)}
+          />
+        )}
+
+      {openMenu === 'settings' && tvMode && (
+        <PlayerSettingsPanel
+          {...settingsPanelProps}
+          tvMode={true}
+          onClose={() => setOpenMenu(null)}
+        />
       )}
 
       <PlayerControlsBar
         episode={episode}
         sources={sources}
-        activeSource={activeSource}
         qualityIdx={qualityIdx}
         isPlaying={isPlaying}
         currentTime={currentTime}
@@ -735,10 +1059,13 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
         handleProgressSeek={handleProgressSeek}
         handleProgressHover={handleProgressHover}
         togglePlay={togglePlay}
+        seekBy={seekBy}
         hasPrev={hasPrev}
         hasNext={hasNext}
+        nextEpisodeTitle={nextEpisodeTitle}
         onPrev={onPrev}
         onNext={onNext}
+        hasEpisodesList={Boolean(episodes && episodes.length > 1 && onSelectEpisode)}
         volume={volume}
         muted={muted}
         onToggleMute={() => setMuted((m) => !m)}
@@ -746,23 +1073,17 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
           setVolume(val)
           if (val > 0 && muted) setMuted(false)
         }}
-        autoNext={autoNext}
-        onToggleAutoNext={() => {
-          const next = !autoNext
-          setAutoNext(next)
-          setAutoNextEnabled(next)
-          if (!next) setNextCountdown(null)
-        }}
-        speed={speed}
-        onSelectSpeed={setSpeed}
         openMenu={openMenu}
         setOpenMenu={setOpenMenu}
-        handleQualitySwitch={handleQualitySwitch}
         isDownloading={isDownloading}
         triggerDownload={triggerDownload}
         togglePiP={togglePiP}
+        theaterMode={theaterMode}
+        toggleTheaterMode={toggleTheaterMode}
         toggleFullscreen={toggleFullscreen}
         isFullscreen={isFullscreen}
+        tvMode={tvMode}
+        settingsPanelProps={settingsPanelProps}
       />
     </div>
   )

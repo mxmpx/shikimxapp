@@ -9,20 +9,26 @@ import {
   sanitizeBgImageDim,
 } from './backgroundTheme'
 import {
+  getAutoFullscreenEnabled,
   getAutoMarkWatchedEnabled,
   getAutoNextEnabled,
   getAutoSkipEndingEnabled,
   getAutoSkipOpeningEnabled,
   getDefaultPlaybackSpeed,
   getDefaultVolume,
+  getFillScreenEnabled,
   getPreferredQuality,
+  getTvModeEnabled,
   savePreferredQuality,
+  setAutoFullscreenEnabled,
   setAutoMarkWatchedEnabled,
   setAutoNextEnabled,
   setAutoSkipEndingEnabled,
   setAutoSkipOpeningEnabled,
   setDefaultPlaybackSpeed,
   setDefaultVolume,
+  setFillScreenEnabled,
+  setTvModeEnabled,
 } from './playerPreferences'
 
 export type AccentId = 'indigo' | 'violet' | 'sky' | 'emerald' | 'amber' | 'rose'
@@ -122,6 +128,9 @@ export interface PlayerSettings {
   preferredQuality: string
   defaultSpeed: number
   defaultVolume: number
+  tvMode: boolean
+  fillScreen: boolean
+  autoFullscreen: boolean
 }
 
 export interface InterfaceSettings {
@@ -167,6 +176,9 @@ export const DEFAULT_PLAYER: PlayerSettings = {
   preferredQuality: '',
   defaultSpeed: 1,
   defaultVolume: 0.9,
+  tvMode: false,
+  fillScreen: false,
+  autoFullscreen: false,
 }
 
 export const DEFAULT_INTERFACE: InterfaceSettings = {
@@ -293,6 +305,9 @@ export function loadPlayerSettings(): PlayerSettings {
     preferredQuality: getPreferredQuality() || '',
     defaultSpeed: getDefaultPlaybackSpeed(),
     defaultVolume: getDefaultVolume(),
+    tvMode: getTvModeEnabled(),
+    fillScreen: getFillScreenEnabled(),
+    autoFullscreen: getAutoFullscreenEnabled(),
   }
 }
 
@@ -304,6 +319,9 @@ export function savePlayerSettings(settings: PlayerSettings): void {
   savePreferredQuality(settings.preferredQuality)
   setDefaultPlaybackSpeed(settings.defaultSpeed)
   setDefaultVolume(settings.defaultVolume)
+  setTvModeEnabled(settings.tvMode)
+  setFillScreenEnabled(settings.fillScreen)
+  setAutoFullscreenEnabled(settings.autoFullscreen)
   notifySettingsChanged()
 }
 
@@ -346,6 +364,9 @@ export function serializeSettingsForServer(
       preferred_quality: all.player.preferredQuality,
       default_speed: all.player.defaultSpeed,
       default_volume: all.player.defaultVolume,
+      tv_mode: all.player.tvMode,
+      fill_screen: all.player.fillScreen,
+      auto_fullscreen: all.player.autoFullscreen,
     },
     interface: {
       start_tab: all.interface.startTab,
@@ -422,6 +443,16 @@ export function hydrateSettingsFromServer(
         typeof p.default_volume === 'number'
           ? p.default_volume
           : current.player.defaultVolume,
+      tvMode:
+        p.tv_mode !== undefined ? Boolean(p.tv_mode) : current.player.tvMode,
+      fillScreen:
+        p.fill_screen !== undefined
+          ? Boolean(p.fill_screen)
+          : current.player.fillScreen,
+      autoFullscreen:
+        p.auto_fullscreen !== undefined
+          ? Boolean(p.auto_fullscreen)
+          : current.player.autoFullscreen,
     }
     current.player = nextPlayer
     setAutoNextEnabled(nextPlayer.autoNext)
@@ -431,6 +462,9 @@ export function hydrateSettingsFromServer(
     savePreferredQuality(nextPlayer.preferredQuality)
     setDefaultPlaybackSpeed(nextPlayer.defaultSpeed)
     setDefaultVolume(nextPlayer.defaultVolume)
+    setTvModeEnabled(nextPlayer.tvMode)
+    setFillScreenEnabled(nextPlayer.fillScreen)
+    setAutoFullscreenEnabled(nextPlayer.autoFullscreen)
     changed = true
   }
 

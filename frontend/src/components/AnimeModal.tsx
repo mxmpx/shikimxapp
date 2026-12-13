@@ -54,6 +54,7 @@ export function AnimeModal({ animeId, onClose, footer }: AnimeModalProps) {
     playerOpen,
     setPlayerOpen,
     hlsEpisodes,
+    hlsTorrents,
     loadingStream,
     selectedEpisode,
     setSelectedEpisode,
@@ -1204,6 +1205,7 @@ export function AnimeModal({ animeId, onClose, footer }: AnimeModalProps) {
               sourceOptions={sourceOptions}
               activeHlsEpisode={activeHlsEpisode}
               hlsEpisodes={hlsEpisodes}
+              hlsTorrents={hlsTorrents}
               iframeSrc={iframeSrc}
               loadingStream={loadingStream}
               isPlaying={isPlaying}

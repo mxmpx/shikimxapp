@@ -146,6 +146,7 @@ export interface HlsEpisode {
   ordinal: number
   title?: string | null
   duration?: number | null
+  preview?: string | null
   opening?: HlsSkipRange | null
   ending?: HlsSkipRange | null
   sources: HlsQualitySource[]
@@ -236,11 +237,28 @@ export function getDownloadJobFileUrl(jobId: string): string {
   return `/api/video/download/file/${encodeURIComponent(jobId)}`
 }
 
+export interface AniLibertyTorrent {
+  id?: number
+  hash: string
+  label: string
+  episodes: string
+  quality: string
+  type: string
+  codec: string
+  is_hardsub: boolean
+  size: number
+  seeders: number
+  leechers: number
+  magnet: string
+  torrent_url: string
+}
+
 export interface HlsStreamsData {
   found: boolean
   release_id?: number
   title?: string
   episodes: HlsEpisode[]
+  torrents?: AniLibertyTorrent[]
 }
 
 const hlsStreamsCache = new Map<number, HlsStreamsData>()
