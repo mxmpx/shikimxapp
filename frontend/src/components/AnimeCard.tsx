@@ -66,6 +66,9 @@ export function AnimeCard({
       >
         <SafeImage
           src={anime.image}
+          fallbackSrc={
+            anime.id ? `/api/poster_fallback/anime/${anime.id}` : undefined
+          }
           alt={title}
           fallbackIcon="ti-movie"
           fallbackIconSize={28}

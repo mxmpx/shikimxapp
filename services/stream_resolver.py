@@ -263,6 +263,53 @@ def _run_with_timeout(fn, *args, timeout_sec: float = 8.0):
         ex.shutdown(wait=False, cancel_futures=True)
 
 
+def register_direct_sources(primary_url: str, raw_videos: list) -> None:
+    """Pre-populate resolve cache with multi-quality direct .m3u8/.mp4 streams (e.g. SameBand, AnimeVost, DreamCast)."""
+    clean_primary = (primary_url or "").strip()
+    if clean_primary.startswith("//"):
+        clean_primary = f"https:{clean_primary}"
+    if not clean_primary or not is_safe_public_url(clean_primary):
+        return
+
+    def _q_key(v):
+        try:
+            return int(getattr(v, "quality", 0) or 0)
+        except (ValueError, TypeError):
+            return 0
+
+    seen_labels = set()
+    sources = []
+    for v in sorted(raw_videos or [], key=_q_key, reverse=True):
+        v_url = str(getattr(v, "url", "") or "").strip()
+        if v_url.startswith("//"):
+            v_url = f"https:{v_url}"
+        if not v_url or not is_safe_public_url(v_url):
+            continue
+        v_type = str(getattr(v, "type", "") or "").lower()
+        if v_type == "mpd" or re.search(r"\.mpd(\?|$)", v_url, re.IGNORECASE):
+            continue
+        q_num = _q_key(v)
+        label = f"{q_num}p" if q_num > 0 else ("HLS" if v_type == "m3u8" or ".m3u8" in v_url.lower() else "HD")
+        if label in seen_labels:
+            continue
+        seen_labels.add(label)
+        v_headers = getattr(v, "headers", None) or {}
+        referer = v_headers.get("Referer") or v_headers.get("referer") or ""
+        resolved_type = v_type or ("m3u8" if ".m3u8" in v_url.lower() else "mp4")
+        sources.append({
+            "label": label,
+            "url": _proxy_url(v_url, referer),
+            "type": resolved_type,
+        })
+
+    if sources:
+        with _RESOLVE_LOCK:
+            _RESOLVE_CACHE[clean_primary] = {
+                "data": {"resolved": True, "sources": sources},
+                "expires_at": time.time() + _RESOLVE_TTL,
+            }
+
+
 def resolve_embed_to_direct(embed_url: str) -> dict:
     """Resolve an embed player URL (Kodik, Sibnet, Aksor, CdnVideoHub, Aniboom)
     into direct proxied HLS/MP4 quality sources for ShikiPlayer."""
@@ -279,10 +326,14 @@ def resolve_embed_to_direct(embed_url: str) -> dict:
             return cached["data"]
 
     # If the URL is already a direct .m3u8 or .mp4 stream
-    if re.search(r"\.(m3u8|mp4)(\?|$)", clean_url, re.IGNORECASE):
+    direct_m = re.search(r"\.(m3u8|mp4)(\?|$)", clean_url, re.IGNORECASE)
+    if direct_m:
+        q_m = re.search(r"(?:_|/|\[)(2160|1440|1080|720|480|360)p?(?:_|/|\]|\.|$)", clean_url, re.IGNORECASE)
+        label = f"{q_m.group(1)}p" if q_m else "HD"
+        stream_type = direct_m.group(1).lower()
         data = {
             "resolved": True,
-            "sources": [{"label": "HD", "url": _proxy_url(clean_url)}],
+            "sources": [{"label": label, "url": _proxy_url(clean_url), "type": stream_type}],
         }
         with _RESOLVE_LOCK:
             _RESOLVE_CACHE[clean_url] = {"data": data, "expires_at": now + _RESOLVE_TTL}

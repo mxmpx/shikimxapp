@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 
 interface SafeImageProps {
   src?: string | null
+  fallbackSrc?: string | null
   alt: string
   style?: React.CSSProperties
   className?: string
@@ -10,13 +11,17 @@ interface SafeImageProps {
   loading?: 'lazy' | 'eager'
 }
 
+const isMissingPlaceholder = (u: string) =>
+  !u || /missing_(?:original|preview)/i.test(u)
+
 /**
  * Renders an <img> only when src is a non-empty string, avoiding React's
  * `An empty string ("") was passed to the src attribute` warning, and falls
- * back to a clean placeholder on empty URL or network load error.
+ * back to an optional alternate URL (e.g. AniList/MAL poster) or a clean placeholder.
  */
 export const SafeImage: React.FC<SafeImageProps> = ({
   src,
+  fallbackSrc,
   alt,
   style,
   className,
@@ -25,13 +30,33 @@ export const SafeImage: React.FC<SafeImageProps> = ({
   loading = 'lazy',
 }) => {
   const cleanSrc = typeof src === 'string' ? src.trim() : ''
-  const [failed, setFailed] = useState(false)
+  const cleanFallback = typeof fallbackSrc === 'string' ? fallbackSrc.trim() : ''
+  const [stage, setStage] = useState<'primary' | 'fallback' | 'failed'>(() =>
+    isMissingPlaceholder(cleanSrc)
+      ? cleanFallback
+        ? 'fallback'
+        : 'failed'
+      : 'primary'
+  )
 
   useEffect(() => {
-    setFailed(false)
-  }, [cleanSrc])
+    setStage(
+      isMissingPlaceholder(cleanSrc)
+        ? cleanFallback
+          ? 'fallback'
+          : 'failed'
+        : 'primary'
+    )
+  }, [cleanSrc, cleanFallback])
 
-  if (!cleanSrc || failed) {
+  const activeSrc =
+    stage === 'primary'
+      ? cleanSrc
+      : stage === 'fallback'
+        ? cleanFallback
+        : ''
+
+  if (!activeSrc || stage === 'failed') {
     return (
       <div
         role="img"
@@ -58,13 +83,19 @@ export const SafeImage: React.FC<SafeImageProps> = ({
 
   return (
     <img
-      src={cleanSrc}
+      src={activeSrc}
       alt={alt}
       loading={loading}
       decoding="async"
       className={className}
       style={style}
-      onError={() => setFailed(true)}
+      onError={() => {
+        if (stage === 'primary' && cleanFallback && cleanFallback !== cleanSrc) {
+          setStage('fallback')
+        } else {
+          setStage('failed')
+        }
+      }}
     />
   )
 }

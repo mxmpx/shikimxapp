@@ -75,7 +75,7 @@ export async function fetchCatalog(
 
   const params = new URLSearchParams({
     page: String(page),
-    limit: '24',
+    limit: '48',
     order: finalOrder,
   })
   if (p.genre) params.set('genre', p.genre)
@@ -176,7 +176,7 @@ export async function fetchMangaCatalog(
 ): Promise<MangaItem[]> {
   const params = new URLSearchParams({
     page: String(page),
-    limit: '24',
+    limit: '48',
     order,
   })
   if (status) params.set('status', status)
@@ -196,7 +196,7 @@ export async function fetchRanobeCatalog(
 ): Promise<MangaItem[]> {
   const params = new URLSearchParams({
     page: String(page),
-    limit: '24',
+    limit: '48',
     order,
   })
   if (status) params.set('status', status)

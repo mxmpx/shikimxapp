@@ -724,6 +724,21 @@ export default function App() {
               mangaId={modalMangaId}
               onClose={handleCloseManga}
               onOpenAnime={handleOpenAnime}
+              footer={
+                <AppFooter
+                  setActiveTab={(tab) => {
+                    handleCloseManga()
+                    handleTabChange(tab)
+                  }}
+                  onOpenAnime={(id) => {
+                    handleCloseManga()
+                    handleOpenAnime(id)
+                  }}
+                  onOpenAbout={() => setShowAboutModal(true)}
+                  onOpenSettings={() => setShowSettingsModal(true)}
+                  onOpenStats={() => setShowStatsModal(true)}
+                />
+              }
             />
           </ErrorBoundary>
         )}

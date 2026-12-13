@@ -11,6 +11,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from importlib import import_module
 from dotenv import load_dotenv
 
+from services.stream_resolver import register_direct_sources
+
 load_dotenv()
 logger = logging.getLogger("shikimxapp.video")
 
@@ -46,8 +48,17 @@ def _cleanup_stream_cache(force=False):
 AVAILABLE_ANICLI_MODULES = [
     'animego',
     'yummy_anime',
-    'anilibria'
+    'anilibria',
+    'dreamcast',
+    'sameband',
+    'animevost',
 ]
+
+DIRECT_VIDEO_ANICLI_MODULES = {
+    'dreamcast': ('Dream Cast', 'Dream Cast'),
+    'sameband': ('SameBand', 'SameBand'),
+    'animevost': ('AnimeVost', 'AnimeVost'),
+}
 
 _ROMAN_MAP = {'i': 1, 'v': 5, 'x': 10, 'l': 50}
 
@@ -493,13 +504,25 @@ class VideoAggregator:
         if len(indexed_episodes) > 36:
             indexed_episodes = indexed_episodes[:24] + indexed_episodes[-12:]
 
+        is_direct_mod = mod_name in DIRECT_VIDEO_ANICLI_MODULES
+
         def fetch_ep_sources(item):
             ep_idx, ep = item
             num_val = getattr(ep, 'num', None)
             ep_num = str(num_val).strip() if num_val else str(ep_idx)
             for attempt in range(2):
                 try:
-                    return ep_num, ep.get_sources()
+                    srcs = ep.get_sources()
+                    if is_direct_mod:
+                        enriched = []
+                        for s in srcs:
+                            try:
+                                vids = s.get_videos() or []
+                            except Exception:
+                                vids = []
+                            enriched.append((s, vids))
+                        return ep_num, enriched
+                    return ep_num, srcs
                 except Exception:
                     if attempt == 0:
                         time.sleep(0.2)
@@ -527,6 +550,43 @@ class VideoAggregator:
 
         episodes_map = {}
         for ep_key, sources in raw_ep_results:
+            if is_direct_mod:
+                default_dub, default_player = DIRECT_VIDEO_ANICLI_MODULES[mod_name]
+                for src, vids in sources:
+                    # Pick best HLS/MP4 stream (skip DASH .mpd)
+                    playable = [
+                        v for v in vids
+                        if getattr(v, 'url', None)
+                        and str(getattr(v, 'type', '') or '').lower() != 'mpd'
+                        and not re.search(r'\.mpd(\?|$)', str(getattr(v, 'url', '')), re.IGNORECASE)
+                    ]
+                    if not playable:
+                        continue
+                    playable.sort(key=lambda v: int(getattr(v, 'quality', 0) or 0), reverse=True)
+                    best_vid = playable[0]
+                    best_url = str(best_vid.url).strip()
+                    if best_url.startswith("//"):
+                        best_url = f"https:{best_url}"
+                    best_q = int(getattr(best_vid, 'quality', 0) or 0)
+                    quality_str = f"{best_q}p" if best_q > 0 else "HD"
+
+                    # Pre-register all qualities for ShikiPlayer quality switcher
+                    register_direct_sources(best_url, playable)
+
+                    trans_title = default_dub
+                    if ep_key not in episodes_map:
+                        episodes_map[ep_key] = {}
+                    if trans_title not in episodes_map[ep_key]:
+                        episodes_map[ep_key][trans_title] = []
+                    if not any(item["url"] == best_url for item in episodes_map[ep_key][trans_title]):
+                        episodes_map[ep_key][trans_title].append({
+                            "player": default_player,
+                            "url": best_url,
+                            "source": mod_name,
+                            "quality": quality_str,
+                        })
+                continue
+
             for src in sources:
                 url = getattr(src, 'url', None) or getattr(src, 'player', None)
                 url_str = str(url).strip() if url else ""
@@ -718,7 +778,7 @@ class VideoAggregator:
 
     def get_aggregated_streams(self, anime_id: int, titles: list, expected_episodes: int = None) -> dict:
         now = time.time()
-        cache_key = f"stream_v2:{anime_id}"
+        cache_key = f"stream_v3:{anime_id}"
         _cleanup_stream_cache()
 
         # 1. Быстрая проверка в RAM кэше
@@ -757,7 +817,7 @@ class VideoAggregator:
         # Пул параллельных задач с адаптивным fast-path отсечением.
         # Shut down without waiting so a hung extractor cannot hold the request
         # open after the fast-path cutoff already produced a usable payload.
-        executor = ThreadPoolExecutor(max_workers=5)
+        executor = ThreadPoolExecutor(max_workers=7)
         tasks = []
         try:
             if self.kodik_token or os.getenv("KODIK_API_KEY"):
@@ -821,13 +881,13 @@ class VideoAggregator:
 
                         kodik_complete = "Kodik API" in sources_found and (has_all_expected or is_movie_or_special)
 
-                        # 2. Если уже ответили >= 2 провайдера и есть все ожидаемые серии
-                        multi_source_complete = len(sources_found) >= 2 and (has_all_expected or is_movie_or_special)
+                        # 2. Если уже ответили >= 4 провайдера и есть все ожидаемые серии
+                        multi_source_complete = len(sources_found) >= 4 and (has_all_expected or is_movie_or_special)
 
-                        # 3. Grace-period: если после первого успешного ответа прошло более 2.0 секунд, не ждём зависшие парсеры
+                        # 3. Grace-period: если после первого успешного ответа прошло более 3.0 секунд, не ждём зависшие парсеры
                         grace_period_expired = (
                             first_success_time is not None
-                            and (time.monotonic() - first_success_time >= 2.0)
+                            and (time.monotonic() - first_success_time >= 3.0)
                             and len(merged_episodes) > 0
                         )
 

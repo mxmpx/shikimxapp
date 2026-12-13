@@ -5,9 +5,13 @@ import { formatCharacterRole } from '../../utils/formatters'
 
 interface AnimeCharactersProps {
   characters?: CharacterItem[]
+  title?: string
 }
 
-export function AnimeCharacters({ characters }: AnimeCharactersProps) {
+export function AnimeCharacters({
+  characters,
+  title = 'ПЕРСОНАЖИ И СЭЙЮ',
+}: AnimeCharactersProps) {
   const [hoveredCard, setHoveredCard] = useState<number | null>(null)
   const stripRef = useRef<HTMLDivElement>(null)
 
@@ -95,7 +99,7 @@ export function AnimeCharacters({ characters }: AnimeCharactersProps) {
         }}
       >
         <SectionLabel icon="ti ti-users" style={{ marginBottom: 0 }}>
-          ПЕРСОНАЖИ И СЭЙЮ
+          {title}
         </SectionLabel>
         <div
           style={{

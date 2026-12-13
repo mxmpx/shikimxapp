@@ -18,7 +18,7 @@ catalog_bp = Blueprint('catalog', __name__)
 def get_catalog():
     """Advanced catalog search with filtering via GraphQL."""
     page = max(1, request.args.get("page", 1, type=int) or 1)
-    limit = max(1, min(request.args.get("limit", 24, type=int) or 24, 50))
+    limit = max(1, min(request.args.get("limit", 48, type=int) or 48, 50))
     order = request.args.get("order", "ranked")
     kind = request.args.get("kind", "")
     status = request.args.get("status", "")
@@ -453,7 +453,7 @@ def get_top100():
 def get_manga_catalog():
     """Get Manga catalog with filters."""
     page = max(1, request.args.get("page", 1, type=int) or 1)
-    limit = max(1, min(request.args.get("limit", 24, type=int) or 24, 48))
+    limit = max(1, min(request.args.get("limit", 48, type=int) or 48, 48))
     kind = request.args.get("kind")
     status = request.args.get("status")
     order = request.args.get("order", "ranked")
@@ -542,7 +542,7 @@ def get_manga_catalog():
 def get_ranobe_catalog():
     """Get Ranobe / Light novel catalog."""
     page = max(1, request.args.get("page", 1, type=int) or 1)
-    limit = max(1, min(request.args.get("limit", 24, type=int) or 24, 48))
+    limit = max(1, min(request.args.get("limit", 48, type=int) or 48, 48))
     status = request.args.get("status")
     order = request.args.get("order", "ranked")
     search_q = request.args.get("search")

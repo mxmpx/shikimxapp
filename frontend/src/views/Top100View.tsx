@@ -11,7 +11,7 @@ interface Top100ViewProps {
 const TOP_TABS: { id: Top100Type; label: string; icon: string }[] = [
   { id: 'anime', label: 'Аниме', icon: 'ti-movie' },
   { id: 'ongoing', label: 'Онгоинги', icon: 'ti-player-play' },
-  { id: 'movie', label: 'Фильмы', icon: 'ti-clapperboard' },
+  { id: 'movie', label: 'Фильмы', icon: 'ti-ticket' },
   { id: 'manga', label: 'Манга', icon: 'ti-book-2' },
 ]
 

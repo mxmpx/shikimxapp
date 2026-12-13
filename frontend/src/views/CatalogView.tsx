@@ -248,48 +248,63 @@ export function CatalogView({ onOpenAnime }: CatalogViewProps) {
         }}
       >
         <button
+          type="button"
           disabled={page <= 1}
           onClick={() => setPage(page - 1)}
+          aria-label="Предыдущая страница"
+          title="Предыдущая страница"
           style={{
-            padding: '8px 16px',
-            borderRadius: 8,
+            width: 38,
+            height: 38,
+            borderRadius: 10,
             border: '1px solid var(--border-subtle)',
             background: 'var(--sub-bg)',
             color: page <= 1 ? 'var(--text-dim)' : 'var(--text-primary)',
             cursor: page <= 1 ? 'not-allowed' : 'pointer',
-            fontSize: 13,
-            fontWeight: 500,
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: 18,
             transition: 'background-color 0.15s ease',
           }}
         >
-          ← Назад
+          <i className="ti ti-chevron-left" aria-hidden="true" />
         </button>
         <span
+          aria-label={`Страница ${page}`}
           style={{
-            fontSize: 13,
-            color: 'var(--text-muted)',
-            fontWeight: 500,
+            minWidth: 32,
+            textAlign: 'center',
+            fontSize: 14,
+            color: 'var(--text-primary)',
+            fontWeight: 600,
             fontFamily: 'ui-monospace, SFMono-Regular, monospace',
             fontVariantNumeric: 'tabular-nums',
           }}
         >
-          Страница {page}
+          {page}
         </span>
         <button
+          type="button"
           onClick={() => setPage(page + 1)}
+          aria-label="Следующая страница"
+          title="Следующая страница"
           style={{
-            padding: '8px 16px',
-            borderRadius: 8,
+            width: 38,
+            height: 38,
+            borderRadius: 10,
             border: '1px solid var(--border-subtle)',
             background: 'var(--sub-bg)',
             color: 'var(--text-primary)',
             cursor: 'pointer',
-            fontSize: 13,
-            fontWeight: 500,
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: 18,
             transition: 'background-color 0.15s ease',
           }}
         >
-          Вперед →
+          <i className="ti ti-chevron-right" aria-hidden="true" />
         </button>
       </div>
     </div>

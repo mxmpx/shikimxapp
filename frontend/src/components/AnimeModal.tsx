@@ -712,11 +712,23 @@ export function AnimeModal({ animeId, onClose, footer }: AnimeModalProps) {
               >
                 <img
                   className="sidebar-poster-img"
-                  src={anime.image}
+                  src={
+                    !anime.image ||
+                    /missing_(?:original|preview)/i.test(anime.image)
+                      ? `/api/poster_fallback/anime/${anime.id}`
+                      : anime.image
+                  }
                   alt={title}
                   loading="eager"
                   decoding="async"
                   fetchPriority="high"
+                  onError={(e) => {
+                    const fb = `/api/poster_fallback/anime/${anime.id}`
+                    if (!e.currentTarget.dataset.fbTried) {
+                      e.currentTarget.dataset.fbTried = '1'
+                      e.currentTarget.src = fb
+                    }
+                  }}
                   style={{
                     width: '100%',
                     height: '100%',

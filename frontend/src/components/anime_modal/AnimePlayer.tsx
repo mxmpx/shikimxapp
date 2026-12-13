@@ -14,6 +14,7 @@ import {
   resolveDirectStream,
 } from '../../api/client'
 import { useDownloadManager } from '../../context/DownloadManagerContext'
+import { useToast } from '../../context/ToastContext'
 
 const ShikiPlayer = lazy(() =>
   import('./ShikiPlayer').then((m) => ({ default: m.ShikiPlayer }))
@@ -82,6 +83,7 @@ export function AnimePlayer({
   const [batchTo, setBatchTo] = useState(1)
   const failedSourcesRef = useRef<Set<string>>(new Set())
   const { enqueueBatchDownload } = useDownloadManager()
+  const { showToast } = useToast()
 
   useEffect(() => {
     if (hlsEpisodes.length > 0) {
@@ -103,12 +105,17 @@ export function AnimePlayer({
         return val !== failedSource && !failedSourcesRef.current.has(val)
       })
       if (nextOpt) {
-        setSelectedSource(String(nextOpt.value))
+        const nextVal = String(nextOpt.value)
+        setSelectedSource(nextVal)
+        showToast(
+          `Источник «${failedSource}» недоступен — переключено на «${nextVal}»`,
+          'info'
+        )
         return true
       }
       return false
     },
-    [sourceOptions, setSelectedSource]
+    [sourceOptions, setSelectedSource, showToast]
   )
 
   const tryNextWorkingSourceRef = useRef(tryNextWorkingSource)
@@ -132,14 +139,13 @@ export function AnimePlayer({
         if (res.resolved && res.sources.length > 0) {
           setResolvedSources(res.sources)
         } else {
+          // Keep user's chosen source and fall back to its native iframe embed
           setResolvedSources([])
-          tryNextWorkingSourceRef.current(selectedSourceRef.current)
         }
       })
       .catch(() => {
         if (!cancelled) {
           setResolvedSources([])
-          tryNextWorkingSourceRef.current(selectedSourceRef.current)
         }
       })
       .finally(() => {
