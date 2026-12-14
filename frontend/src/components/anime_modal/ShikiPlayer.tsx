@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react'
 import Hls from 'hls.js'
-import { HlsEpisode, HlsQualitySource } from '../../api/client'
+import { AnimeThemeSong, HlsEpisode, HlsQualitySource } from '../../api/client'
+import { getThemeYoutubeUrl } from '../../utils/themeMatch'
 import { useDownloadManager } from '../../context/DownloadManagerContext'
 import { useToast } from '../../context/ToastContext'
 import {
@@ -36,7 +37,10 @@ import { PlayerEpisodeItem, PlayerEpisodesDrawer } from './PlayerEpisodesDrawer'
 interface ShikiPlayerProps {
   animeId?: number
   title: string
+  animeOriginalName?: string
   episode: HlsEpisode | null
+  openingTheme?: AnimeThemeSong | null
+  endingTheme?: AnimeThemeSong | null
   episodes?: PlayerEpisodeItem[]
   onSelectEpisode?: (ordinal: number) => void
   nextEpisodeTitle?: string | null
@@ -53,7 +57,10 @@ interface ShikiPlayerProps {
 export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
   animeId,
   title,
+  animeOriginalName = '',
   episode,
+  openingTheme = null,
+  endingTheme = null,
   episodes,
   onSelectEpisode,
   nextEpisodeTitle,
@@ -495,6 +502,14 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+
+      // Yield keyboard shortcuts to MiniShikiPlayer (OP/ED or Sakuga) while it is open
+      if (
+        document.querySelector('.sp-root.sp-mini') &&
+        document.fullscreenElement !== containerRef.current
+      ) {
+        return
+      }
 
       const activeEl = document.activeElement as HTMLElement | null
       const inControls = Boolean(activeEl?.closest('.sp-controls-row'))
@@ -1045,41 +1060,94 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
         </div>
       )}
 
-      {(showSkipOpening || showSkipEnding) && (
-        <div className="sp-skip-group" onClick={(e) => e.stopPropagation()}>
-          <button
-            type="button"
-            className="sp-skip-btn"
-            onClick={() => {
-              const v = videoRef.current
-              if (!v) return
-              const target = showSkipOpening ? op?.stop : ed?.stop
-              if (target != null) {
-                v.currentTime = Math.min(target, duration || target)
-              }
-            }}
-          >
-            <span>
-              {showSkipOpening ? 'Пропустить опенинг' : 'Пропустить эндинг'}
-            </span>
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
-              <path d="M5 5l9 7-9 7V5zm10 0h2v14h-2V5z" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className="sp-skip-dismiss"
-            onClick={() => {
-              if (showSkipOpening) setDismissedOp(true)
-              else setDismissedEd(true)
-            }}
-            title="Не пропускать"
-            aria-label="Не пропускать"
-          >
-            Не пропускать
-          </button>
-        </div>
-      )}
+      {(inOpening || inEnding) &&
+        (() => {
+          const currentTheme = inOpening ? openingTheme : endingTheme
+          const showSkipButtons = showSkipOpening || showSkipEnding
+          if (!showSkipButtons && !currentTheme) return null
+          return (
+            <div className="sp-skip-stack" onClick={(e) => e.stopPropagation()}>
+              {currentTheme && (
+                <a
+                  href={getThemeYoutubeUrl(
+                    currentTheme,
+                    animeOriginalName || title
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="sp-skip-theme-card"
+                  title={`${currentTheme.title}${currentTheme.artist ? ` — ${currentTheme.artist}` : ''} (открыть на YouTube)`}
+                >
+                  <span
+                    className={`sp-skip-theme-tag ${currentTheme.type === 'opening' ? 'op' : 'ed'}`}
+                  >
+                    <i className="ti ti-music" />
+                    <span>
+                      {currentTheme.type === 'opening' ? 'OP' : 'ED'}{' '}
+                      {currentTheme.number}
+                    </span>
+                  </span>
+                  <span className="sp-skip-theme-meta">
+                    <span className="sp-skip-theme-title">
+                      {currentTheme.title}
+                    </span>
+                    {currentTheme.artist && (
+                      <span className="sp-skip-theme-artist">
+                        {currentTheme.artist}
+                      </span>
+                    )}
+                  </span>
+                  <i
+                    className="ti ti-brand-youtube sp-skip-theme-yt"
+                    aria-hidden="true"
+                  />
+                </a>
+              )}
+              {showSkipButtons && (
+                <div className="sp-skip-group">
+                  <button
+                    type="button"
+                    className="sp-skip-btn"
+                    onClick={() => {
+                      const v = videoRef.current
+                      if (!v) return
+                      const target = showSkipOpening ? op?.stop : ed?.stop
+                      if (target != null) {
+                        v.currentTime = Math.min(target, duration || target)
+                      }
+                    }}
+                  >
+                    <span>
+                      {showSkipOpening
+                        ? 'Пропустить опенинг'
+                        : 'Пропустить эндинг'}
+                    </span>
+                    <svg
+                      viewBox="0 0 24 24"
+                      width="16"
+                      height="16"
+                      fill="currentColor"
+                    >
+                      <path d="M5 5l9 7-9 7V5zm10 0h2v14h-2V5z" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    className="sp-skip-dismiss"
+                    onClick={() => {
+                      if (showSkipOpening) setDismissedOp(true)
+                      else setDismissedEd(true)
+                    }}
+                    title="Не пропускать"
+                    aria-label="Не пропускать"
+                  >
+                    Не пропускать
+                  </button>
+                </div>
+              )}
+            </div>
+          )
+        })()}
 
       {openMenu === 'episodes' &&
         episodes &&

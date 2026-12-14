@@ -71,18 +71,21 @@ export function MxSelect({
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
+        e.stopImmediatePropagation()
         setIsOpen(false)
       }
     }
 
     document.addEventListener('mousedown', handleClickOutside)
     document.addEventListener('touchstart', handleClickOutside)
-    document.addEventListener('keydown', handleKeyDown)
+    document.addEventListener('keydown', handleKeyDown, true)
 
     return () => {
       document.removeEventListener('mousedown', handleClickOutside)
       document.removeEventListener('touchstart', handleClickOutside)
-      document.removeEventListener('keydown', handleKeyDown)
+      document.removeEventListener('keydown', handleKeyDown, true)
     }
   }, [isOpen])
 
@@ -100,7 +103,9 @@ export function MxSelect({
     if (!q) return true
     return (
       o.label.toLowerCase().includes(q) ||
-      (o.sublabel && o.sublabel.toLowerCase().includes(q))
+      Boolean(o.sublabel && o.sublabel.toLowerCase().includes(q)) ||
+      Boolean(o.badge && o.badge.toLowerCase().includes(q)) ||
+      Boolean(o.secondaryBadge && o.secondaryBadge.toLowerCase().includes(q))
     )
   }
 

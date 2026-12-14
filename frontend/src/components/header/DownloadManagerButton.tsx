@@ -347,7 +347,8 @@ export const DownloadManagerButton: React.FC = () => {
                               marginTop: 2,
                             }}
                           >
-                            Серия {d.episodeOrdinal} • {d.qualityLabel}
+                            {d.subtitle ||
+                              `Серия ${d.episodeOrdinal} • ${d.qualityLabel}`}
                           </div>
                         </div>
 

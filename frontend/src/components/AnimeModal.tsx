@@ -2,13 +2,16 @@ import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { AnimeLightbox } from './anime_modal/AnimeLightbox'
 import { AnimeDetail, AnimeCommunityData } from '../types/anime'
 import {
+  AnimeEnrichResponse,
   fetchAnimeDetails,
   fetchAnimeCommunity,
+  fetchAnimeEnrich,
   fetchExternalScores,
   ExternalScoresData,
   updateUserRate,
   deleteUserRate,
 } from '../api/client'
+import { useEntityModal } from '../context/ModalStackContext'
 import { useAnimeStreams } from '../hooks/useAnimeStreams'
 import { getAutoMarkWatchedEnabled } from '../utils/playerPreferences'
 import { useToast } from '../context/ToastContext'
@@ -23,6 +26,8 @@ import { AnimeListTracker } from './anime_modal/AnimeListTracker'
 import { AnimePlayer } from './anime_modal/AnimePlayer'
 import { AnimeInfoDetails } from './anime_modal/AnimeInfoDetails'
 import { AnimeCharacters } from './anime_modal/AnimeCharacters'
+import { AnimeEnrichBlocks } from './anime_modal/AnimeEnrichBlocks'
+import { AnimeThemesSection } from './anime_modal/AnimeThemesSection'
 import { AnimeScreenshotsGallery } from './anime_modal/AnimeScreenshotsGallery'
 import { AnimeRelatedTimeline } from './anime_modal/AnimeRelatedTimeline'
 
@@ -37,6 +42,8 @@ export function AnimeModal({ animeId, onClose, footer }: AnimeModalProps) {
   const [community, setCommunity] = useState<AnimeCommunityData | null>(null)
   const [externalScores, setExternalScores] =
     useState<ExternalScoresData | null>(null)
+  const [enrich, setEnrich] = useState<AnimeEnrichResponse | null>(null)
+  const { openAnime, openManga } = useEntityModal()
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -168,6 +175,21 @@ export function AnimeModal({ animeId, onClose, footer }: AnimeModalProps) {
       isMounted = false
     }
   }, [animeId])
+
+  // Fetch enriched metadata (Fribb/Ani.zip/AniList/MangaUpdates/VNDB/WatchOrder/AnimeSchedule)
+  useEffect(() => {
+    if (!anime || Number(anime.id) !== Number(animeId)) return
+    let active = true
+    setEnrich(null)
+    fetchAnimeEnrich(animeId, anime.name || '', anime.source || '')
+      .then((res) => {
+        if (active) setEnrich(res)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [anime, animeId])
 
   // Scroll reveal observer
   useEffect(() => {
@@ -673,6 +695,27 @@ export function AnimeModal({ animeId, onClose, footer }: AnimeModalProps) {
           overflowX: 'hidden',
         }}
       >
+        {(enrich?.backdrop_image || enrich?.banner_image) && (
+          <div className="mx-anime-hero-backdrop" aria-hidden="true">
+            <img
+              src={enrich.backdrop_image || enrich.banner_image}
+              alt=""
+              className="mx-anime-hero-backdrop-img"
+              loading="eager"
+              referrerPolicy="no-referrer"
+            />
+            <div className="mx-anime-hero-backdrop-fade" />
+            {enrich.clearlogo && (
+              <img
+                src={enrich.clearlogo}
+                alt={title}
+                className="mx-anime-hero-clearlogo"
+                loading="lazy"
+                referrerPolicy="no-referrer"
+              />
+            )}
+          </div>
+        )}
         <div className="modal-columns-layout">
           {/* ════════════ LEFT COLUMN (330px SIDEBAR) ════════════ */}
           <div
@@ -1231,12 +1274,41 @@ export function AnimeModal({ animeId, onClose, footer }: AnimeModalProps) {
               isPlaying={isPlaying}
               setIsPlaying={setIsPlaying}
               animeTitle={title}
+              animeOriginalName={
+                Number(anime.id) === Number(animeId) ? anime.name || '' : ''
+              }
               shikiUrl={shikiUrl}
               onEpisodeWatched={handleEpisodeWatched}
             />
 
             {/* ── Specifications & Description Subcomponent ── */}
             <AnimeInfoDetails anime={anime} />
+
+            {/* ── Music: Openings & Endings ── */}
+            <div className="cv-auto-section">
+              <AnimeThemesSection
+                animeId={animeId}
+                animeName={
+                  Number(anime.id) === Number(animeId) ? anime.name || '' : ''
+                }
+                onOpenAnime={openAnime}
+              />
+            </div>
+
+            {/* ── Enriched Metadata (MangaUpdates, VNDB, AniList Tags, Watch Order, Sakugabooru) ── */}
+            <div className="cv-auto-section">
+              <AnimeEnrichBlocks
+                animeId={animeId}
+                animeName={
+                  Number(anime.id) === Number(animeId) ? anime.name || '' : ''
+                }
+                animeKind={anime.kind || ''}
+                enrich={enrich}
+                related={anime.related}
+                onOpenAnime={openAnime}
+                onOpenManga={openManga}
+              />
+            </div>
 
             {/* ── Characters & Seiyuu Subcomponent ── */}
             <div className="cv-auto-section">

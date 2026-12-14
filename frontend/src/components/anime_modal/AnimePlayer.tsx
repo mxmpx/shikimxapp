@@ -9,11 +9,18 @@ import React, {
 import { MxSelect, MxSelectOption, MxSelectGroup } from '../MxSelect'
 import {
   AniLibertyTorrent,
+  AniSkipResponse,
+  AniZipEpisode,
   AnimeEpisodeMeta,
+  AnimeThemeSong,
+  fetchAnimeEpisodesRich,
+  fetchAnimeSkipTimes,
+  fetchAnimeThemes,
   HlsEpisode,
   HlsQualitySource,
   resolveDirectStream,
 } from '../../api/client'
+import { matchThemeForEpisode } from '../../utils/themeMatch'
 import { useDownloadManager } from '../../context/DownloadManagerContext'
 import { useToast } from '../../context/ToastContext'
 
@@ -46,6 +53,7 @@ interface AnimePlayerProps {
   episodesAired?: number
   nextEpisodeAt?: string | null
   animeTitle: string
+  animeOriginalName?: string
   shikiUrl: string
   onEpisodeWatched?: (episodeOrdinal: number) => void
 }
@@ -75,6 +83,7 @@ export function AnimePlayer({
   episodesAired,
   nextEpisodeAt,
   animeTitle,
+  animeOriginalName = '',
   shikiUrl,
   onEpisodeWatched,
 }: AnimePlayerProps) {
@@ -88,7 +97,64 @@ export function AnimePlayer({
   const [torrentsOpen, setTorrentsOpen] = useState(false)
   const [batchFrom, setBatchFrom] = useState(1)
   const [batchTo, setBatchTo] = useState(1)
+  const [openings, setOpenings] = useState<AnimeThemeSong[]>([])
+  const [endings, setEndings] = useState<AnimeThemeSong[]>([])
+  const [richEpisodes, setRichEpisodes] = useState<
+    Record<string, AniZipEpisode>
+  >({})
+  const [aniSkip, setAniSkip] = useState<AniSkipResponse | null>(null)
   const failedSourcesRef = useRef<Set<string>>(new Set())
+
+  useEffect(() => {
+    if (!animeId) return
+    let active = true
+    setOpenings([])
+    setEndings([])
+    setRichEpisodes({})
+    if (animeOriginalName) {
+      fetchAnimeThemes(animeId, animeOriginalName)
+        .then((res) => {
+          if (!active) return
+          setOpenings(res.openings || [])
+          setEndings(res.endings || [])
+        })
+        .catch(() => {})
+    }
+    fetchAnimeEpisodesRich(animeId)
+      .then((eps) => {
+        if (active) setRichEpisodes(eps)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [animeId, animeOriginalName])
+
+  // Universal AniSkip OP/ED timestamps fallback when AniLibria doesn't supply them
+  useEffect(() => {
+    if (!animeId || !selectedEpisode) return
+    if (activeHlsEpisode?.opening && activeHlsEpisode?.ending) {
+      setAniSkip(null)
+      return
+    }
+    let active = true
+    fetchAnimeSkipTimes(animeId, selectedEpisode)
+      .then((res) => {
+        if (active) setAniSkip(res)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [
+    animeId,
+    selectedEpisode,
+    activeHlsEpisode?.opening,
+    activeHlsEpisode?.ending,
+  ])
+
+  const activeOpeningTheme = matchThemeForEpisode(openings, selectedEpisode)
+  const activeEndingTheme = matchThemeForEpisode(endings, selectedEpisode)
   const { enqueueBatchDownload } = useDownloadManager()
   const { showToast } = useToast()
 
@@ -182,11 +248,16 @@ export function AnimePlayer({
       })()
     : ''
 
+  const mergedOpening = activeHlsEpisode?.opening || aniSkip?.opening || null
+  const mergedEnding = activeHlsEpisode?.ending || aniSkip?.ending || null
+
   const effectiveEpisode: HlsEpisode | null = isAniLibriaCdn
     ? activeHlsEpisode
       ? {
           ...activeHlsEpisode,
           title: currentEpisodeTitle || null,
+          opening: mergedOpening,
+          ending: mergedEnding,
         }
       : null
     : resolvedSources && resolvedSources.length > 0
@@ -194,9 +265,13 @@ export function AnimePlayer({
           id: `resolved-${selectedEpisode}-${selectedDub}-${selectedSource}`,
           ordinal: selectedEpisode,
           title: currentEpisodeTitle || null,
-          duration: activeHlsEpisode?.duration || null,
-          opening: activeHlsEpisode?.opening || null,
-          ending: activeHlsEpisode?.ending || null,
+          duration:
+            activeHlsEpisode?.duration ||
+            (richEpisodes[String(selectedEpisode)]?.runtime
+              ? richEpisodes[String(selectedEpisode)].runtime * 60
+              : null),
+          opening: mergedOpening,
+          ending: mergedEnding,
           sources: resolvedSources,
         }
       : null
@@ -921,21 +996,33 @@ export function AnimePlayer({
                 <ShikiPlayer
                   animeId={animeId}
                   title={animeTitle}
+                  animeOriginalName={animeOriginalName}
                   episode={effectiveEpisode}
+                  openingTheme={activeOpeningTheme}
+                  endingTheme={activeEndingTheme}
                   episodes={
                     hlsEpisodes.length > 0
-                      ? hlsEpisodes.map((ep) => ({
-                          ordinal: ep.ordinal,
-                          title: ep.title,
-                          duration: ep.duration,
-                          preview: ep.preview || null,
-                        }))
-                      : episodeOptions.map((opt) => ({
-                          ordinal: Number(opt.value),
-                          title: null,
-                          duration: null,
-                          preview: null,
-                        }))
+                      ? hlsEpisodes.map((ep) => {
+                          const rich = richEpisodes[String(ep.ordinal)]
+                          return {
+                            ordinal: ep.ordinal,
+                            title: ep.title || rich?.title || null,
+                            duration:
+                              ep.duration ||
+                              (rich?.runtime ? rich.runtime * 60 : null),
+                            preview: ep.preview || rich?.image || null,
+                          }
+                        })
+                      : episodeOptions.map((opt) => {
+                          const ord = Number(opt.value)
+                          const rich = richEpisodes[String(ord)]
+                          return {
+                            ordinal: ord,
+                            title: rich?.title || null,
+                            duration: rich?.runtime ? rich.runtime * 60 : null,
+                            preview: rich?.image || null,
+                          }
+                        })
                   }
                   onSelectEpisode={(ord) => onEpisodeChange(ord)}
                   nextEpisodeTitle={

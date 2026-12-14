@@ -25,6 +25,7 @@ export interface ManagedDownload {
   animeTitle: string
   episodeOrdinal: number
   qualityLabel: string
+  subtitle?: string
   filename: string
   stage: ManagedDownloadStage
   progress: number
@@ -41,6 +42,14 @@ export interface ManagedDownload {
   _queuedSource?: HlsQualitySource
   _queuedEpisode?: HlsEpisode
   _startedAt?: number
+  _blobUrl?: string
+}
+
+export interface ClipDownloadRequest {
+  title: string
+  subtitle: string
+  proxyUrl: string
+  filename: string
 }
 
 interface DownloadManagerContextValue {
@@ -53,6 +62,7 @@ interface DownloadManagerContextValue {
     animeTitle: string,
     episode: HlsEpisode
   ) => Promise<void>
+  startClipDownload: (req: ClipDownloadRequest) => Promise<void>
   enqueueBatchDownload: (
     items: { source: HlsQualitySource; episode: HlsEpisode }[],
     animeTitle: string
@@ -68,10 +78,10 @@ const MAX_CONCURRENT_DOWNLOADS = 2
 const DownloadManagerContext =
   createContext<DownloadManagerContextValue | null>(null)
 
-function triggerBrowserSave(url: string): void {
+function triggerBrowserSave(url: string, filename = ''): void {
   const link = document.createElement('a')
   link.href = url
-  link.download = ''
+  link.download = filename
   link.rel = 'noopener'
   link.style.display = 'none'
   document.body.appendChild(link)
@@ -132,6 +142,7 @@ export const DownloadManagerProvider: React.FC<{
   const [isOpen, setIsOpen] = useState(false)
   const autoSavedIdsRef = useRef<Set<string>>(new Set())
   const launchingIdsRef = useRef<Set<string>>(new Set())
+  const clipControllersRef = useRef<Map<string, AbortController>>(new Map())
   const { showToast } = useToast()
 
   const toggleOpen = useCallback(() => {
@@ -139,6 +150,11 @@ export const DownloadManagerProvider: React.FC<{
   }, [])
 
   const saveDownloadFile = useCallback((id: string) => {
+    const item = downloadsRef.current.find((d) => d.id === id)
+    if (item?._blobUrl) {
+      triggerBrowserSave(item._blobUrl, item.filename)
+      return
+    }
     triggerBrowserSave(getDownloadJobFileUrl(id))
   }, [])
 
@@ -245,6 +261,145 @@ export const DownloadManagerProvider: React.FC<{
     [enqueueBatchDownload]
   )
 
+  const startClipDownload = useCallback(
+    async (req: ClipDownloadRequest) => {
+      const id = `clip-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+      const startedAt = Date.now()
+      const controller = new AbortController()
+      clipControllersRef.current.set(id, controller)
+
+      const initial: ManagedDownload = {
+        id,
+        animeTitle: req.title.trim() || 'Клип',
+        episodeOrdinal: 0,
+        qualityLabel: 'Клип',
+        subtitle: req.subtitle,
+        filename: req.filename,
+        stage: 'downloading',
+        progress: 0,
+        doneSegments: 0,
+        totalSegments: 0,
+        bytesDownloaded: 0,
+        totalBytes: 0,
+        fileSize: 0,
+        speedBps: 0,
+        etaSec: null,
+        error: null,
+        ready: false,
+        autoSaved: false,
+        _startedAt: startedAt,
+      }
+      setDownloads((prev) => [initial, ...prev])
+      setIsOpen(true)
+
+      try {
+        const res = await fetch(req.proxyUrl, { signal: controller.signal })
+        if (!res.ok) {
+          throw new Error(`Ошибка загрузки (${res.status})`)
+        }
+        const totalBytes = Number(res.headers.get('Content-Length') || 0)
+        const contentType =
+          res.headers.get('Content-Type') || 'application/octet-stream'
+
+        const chunks: BlobPart[] = []
+        let received = 0
+        let lastUiUpdate = 0
+
+        if (res.body && typeof res.body.getReader === 'function') {
+          const reader = res.body.getReader()
+          while (true) {
+            const { done, value } = await reader.read()
+            if (done) break
+            if (value) {
+              chunks.push(value)
+              received += value.byteLength
+              const now = Date.now()
+              if (now - lastUiUpdate >= 140) {
+                lastUiUpdate = now
+                const elapsed = Math.max(0.3, (now - startedAt) / 1000)
+                const speedBps = received / elapsed
+                const progress =
+                  totalBytes > 0
+                    ? Math.min(99, Math.round((received / totalBytes) * 100))
+                    : 50
+                const etaSec =
+                  totalBytes > 0 && speedBps > 0
+                    ? Math.max(
+                        1,
+                        Math.round((totalBytes - received) / speedBps)
+                      )
+                    : null
+                setDownloads((prev) =>
+                  prev.map((d) =>
+                    d.id === id
+                      ? {
+                          ...d,
+                          bytesDownloaded: received,
+                          totalBytes,
+                          progress,
+                          speedBps,
+                          etaSec,
+                        }
+                      : d
+                  )
+                )
+              }
+            }
+          }
+        } else {
+          const buf = await res.arrayBuffer()
+          chunks.push(buf)
+          received = buf.byteLength
+        }
+
+        const blob = new Blob(chunks, { type: contentType })
+        const blobUrl = URL.createObjectURL(blob)
+        triggerBrowserSave(blobUrl, req.filename)
+
+        setDownloads((prev) =>
+          prev.map((d) =>
+            d.id === id
+              ? {
+                  ...d,
+                  stage: 'ready',
+                  progress: 100,
+                  bytesDownloaded: received,
+                  totalBytes: totalBytes || received,
+                  fileSize: received,
+                  speedBps: 0,
+                  etaSec: null,
+                  ready: true,
+                  autoSaved: true,
+                  _blobUrl: blobUrl,
+                }
+              : d
+          )
+        )
+        showToast(`Готово: ${req.title} — ${req.subtitle}`, 'success')
+      } catch (err) {
+        if (controller.signal.aborted) return
+        const msg =
+          err instanceof Error ? err.message : 'Не удалось скачать файл'
+        setDownloads((prev) =>
+          prev.map((d) =>
+            d.id === id
+              ? {
+                  ...d,
+                  stage: 'error',
+                  speedBps: 0,
+                  etaSec: null,
+                  error: msg,
+                }
+              : d
+          )
+        )
+      } finally {
+        clipControllersRef.current.delete(id)
+      }
+    },
+    [showToast]
+  )
+
   // Queue dispatcher: keep up to MAX_CONCURRENT_DOWNLOADS running
   useEffect(() => {
     const runningCount = downloads.filter(
@@ -269,6 +424,11 @@ export const DownloadManagerProvider: React.FC<{
   }, [downloads, launchQueuedItem])
 
   const cancelDownload = useCallback((id: string) => {
+    const clipCtrl = clipControllersRef.current.get(id)
+    if (clipCtrl) {
+      clipCtrl.abort()
+      clipControllersRef.current.delete(id)
+    }
     setDownloads((prev) =>
       prev.map((item) =>
         item.id === id
@@ -284,14 +444,23 @@ export const DownloadManagerProvider: React.FC<{
           : item
       )
     )
-    if (!id.startsWith('queued-')) {
+    if (!id.startsWith('queued-') && !id.startsWith('clip-')) {
       void cancelDownloadJob(id)
     }
   }, [])
 
   const removeDownload = useCallback((id: string) => {
+    const clipCtrl = clipControllersRef.current.get(id)
+    if (clipCtrl) {
+      clipCtrl.abort()
+      clipControllersRef.current.delete(id)
+    }
+    const existing = downloadsRef.current.find((d) => d.id === id)
+    if (existing?._blobUrl) {
+      URL.revokeObjectURL(existing._blobUrl)
+    }
     setDownloads((prev) => prev.filter((item) => item.id !== id))
-    if (!id.startsWith('queued-')) {
+    if (!id.startsWith('queued-') && !id.startsWith('clip-')) {
       void cancelDownloadJob(id)
     }
   }, [])
@@ -303,7 +472,10 @@ export const DownloadManagerProvider: React.FC<{
           d.stage === 'ready' || d.stage === 'error' || d.stage === 'cancelled'
       )
       for (const item of toRemove) {
-        if (!item.id.startsWith('queued-')) {
+        if (item._blobUrl) {
+          URL.revokeObjectURL(item._blobUrl)
+        }
+        if (!item.id.startsWith('queued-') && !item.id.startsWith('clip-')) {
           void cancelDownloadJob(item.id)
         }
       }
@@ -321,6 +493,7 @@ export const DownloadManagerProvider: React.FC<{
   const hasActive = downloads.some(
     (d) =>
       !d.id.startsWith('queued-') &&
+      !d.id.startsWith('clip-') &&
       (d.stage === 'preparing' ||
         d.stage === 'downloading' ||
         d.stage === 'remuxing')
@@ -337,6 +510,7 @@ export const DownloadManagerProvider: React.FC<{
       const activeJobs = downloadsRef.current.filter(
         (d) =>
           !d.id.startsWith('queued-') &&
+          !d.id.startsWith('clip-') &&
           (d.stage === 'preparing' ||
             d.stage === 'downloading' ||
             d.stage === 'remuxing')
@@ -411,6 +585,7 @@ export const DownloadManagerProvider: React.FC<{
         setIsOpen,
         toggleOpen,
         startDownload,
+        startClipDownload,
         enqueueBatchDownload,
         cancelDownload,
         removeDownload,

@@ -242,3 +242,155 @@ def test_anime_episodes_meta_endpoint(client):
         assert data["episodes"]["57"]["aired"] == "2008-05-08"
 
 
+def test_anime_themes_dataset_and_mal_fallback(client):
+    """Test /api/anime/<id>/themes matches dataset by normalized title and falls back to MAL HTML."""
+    from unittest.mock import MagicMock
+    import services.op_ed_service as op_ed
+
+    op_ed._themes_ram_cache.clear()
+    fake_index = op_ed._build_dataset_index([
+        {
+            "anime": "Sousou no Frieren",
+            "type": "opening",
+            "theme_number": 1,
+            "original_theme_text": '1: "Yuusha (勇者)" by YOASOBI (eps 1-16)',
+            "video_id": "OIBODIPC_8Y",
+            "duration": 204.0,
+            "view_count": 179566380,
+            "channel": "Ayase / YOASOBI",
+        },
+        {
+            "anime": "Sousou no Frieren",
+            "type": "ending",
+            "theme_number": 1,
+            "original_theme_text": '1: "Anytime Anywhere" by milet (eps 1-28)',
+            "video_id": "r105CzDvoo0",
+            "duration": 230.0,
+            "view_count": 30000000,
+            "channel": "milet",
+        },
+    ])
+
+    with patch("services.op_ed_service._load_dataset_index", return_value=fake_index):
+        res = client.get("/api/anime/9952991/themes?name=Sousou%20no%20Frieren")
+        assert res.status_code == 200
+        data = res.get_json()
+        assert data["source"] == "dataset"
+        assert len(data["openings"]) == 1
+        assert data["openings"][0]["title"] == "Yuusha (勇者)"
+        assert data["openings"][0]["artist"] == "YOASOBI"
+        assert data["openings"][0]["episodes"] == "eps 1-16"
+        assert data["openings"][0]["video_id"] == "OIBODIPC_8Y"
+        assert len(data["endings"]) == 1
+
+    # Now test MAL HTML fallback when not in dataset
+    mock_mal = MagicMock()
+    mock_mal.status_code = 200
+    mock_mal.text = """
+    <div class="theme-songs js-theme-songs opnening">
+      <table><tr><td width="84%"><span class="theme-song-index">1:</span>&nbsp;"Test OP"<span class="theme-song-artist"> by Band A</span>&nbsp;<span class="theme-song-episode">(eps 1-12)</span></td></tr></table>
+    </div>
+    <div class="theme-songs js-theme-songs ending">
+      <table><tr><td width="84%"><span class="theme-song-index">1:</span>&nbsp;"Test ED"<span class="theme-song-artist"> by Band B</span>&nbsp;<span class="theme-song-episode">(eps 1-12)</span></td></tr></table>
+    </div>
+    """
+    with patch("services.op_ed_service._load_dataset_index", return_value={}), \
+         patch("services.op_ed_service.requests.get", return_value=mock_mal):
+        res = client.get("/api/anime/9952992/themes?name=Unknown%20Anime")
+        assert res.status_code == 200
+        data = res.get_json()
+        assert data["source"] == "mal"
+        assert data["openings"][0]["title"] == "Test OP"
+        assert data["openings"][0]["artist"] == "Band A"
+        assert data["endings"][0]["title"] == "Test ED"
+
+
+def test_enrich_endpoints(client):
+    """Test /api/anime/<id>/enrich, /skip_times, /sakuga, /episodes_rich, and /api/music/search."""
+    from unittest.mock import MagicMock
+    import services.anime_enrich_service as enrich_svc
+
+    enrich_svc._enrich_ram.clear()
+    enrich_svc._aniskip_ram.clear()
+    enrich_svc._sakuga_ram.clear()
+
+    # 1. WatchOrder HTMLParser test
+    steps = enrich_svc._parse_watch_order_steps(
+        '<p><a href="https://myanimelist.net/anime/48">.hack//Sign</a> -&gt; '
+        '<a href="https://myanimelist.net/anime/299">.hack//Liminality</a></p>'
+    )
+    assert len(steps) == 2
+    assert steps[0]["mal_id"] == 48
+    assert steps[1]["mal_id"] == 299
+
+    # 2. AniSkip endpoint
+    skip_resp = MagicMock()
+    skip_resp.status_code = 200
+    skip_resp.json.return_value = {
+        "found": True,
+        "results": [
+            {"skipType": "op", "interval": {"startTime": 85.0, "endTime": 175.0}},
+            {"skipType": "ed", "interval": {"startTime": 1320.0, "endTime": 1410.0}},
+        ],
+    }
+    with patch("services.anime_enrich_service.requests.get", return_value=skip_resp):
+        res = client.get("/api/anime/9952991/skip_times/1")
+        assert res.status_code == 200
+        d = res.get_json()
+        assert d["opening"] == {"start": 85.0, "stop": 175.0}
+        assert d["ending"] == {"start": 1320.0, "stop": 1410.0}
+
+    # 3. Sakugabooru SFW filter
+    sakuga_resp = MagicMock()
+    sakuga_resp.status_code = 200
+    sakuga_resp.json.return_value = [
+        {
+            "id": 1001,
+            "rating": "s",
+            "file_ext": "mp4",
+            "file_url": "https://www.sakugabooru.com/data/clip.mp4",
+            "preview_url": "https://www.sakugabooru.com/data/preview/clip.jpg",
+            "score": 120,
+            "tags": "animated effects fighting",
+        },
+        {
+            "id": 1002,
+            "rating": "e",
+            "file_ext": "mp4",
+            "file_url": "https://www.sakugabooru.com/data/nsfw.mp4",
+            "preview_url": "",
+            "score": 50,
+            "tags": "nsfw",
+        },
+    ]
+    with patch("services.anime_enrich_service.requests.get", return_value=sakuga_resp):
+        res = client.get("/api/anime/9952991/sakuga?name=Sousou%20no%20Frieren")
+        assert res.status_code == 200
+        d = res.get_json()
+        assert len(d["clips"]) == 1
+        assert d["clips"][0]["id"] == 1001
+
+    # 4. Music artist search (AniSongDB)
+    asdb_resp = MagicMock()
+    asdb_resp.status_code = 200
+    asdb_resp.json.return_value = [
+        {
+            "linked_ids": {"myanimelist": 52991},
+            "animeENName": "Frieren",
+            "songType": "Opening 1",
+            "songName": "Yuusha",
+            "songArtist": "YOASOBI",
+            "songComposer": "Ayase",
+            "animeVintage": "Fall 2023",
+            "HQ": "test.webm",
+            "audio": "test.mp3",
+        }
+    ]
+    with patch("services.op_ed_service.requests.post", return_value=asdb_resp):
+        res = client.get("/api/music/search?artist=YOASOBI")
+        assert res.status_code == 200
+        d = res.get_json()
+        assert len(d["songs"]) == 1
+        assert d["songs"][0]["title"] == "Yuusha"
+
+

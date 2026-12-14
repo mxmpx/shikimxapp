@@ -20,6 +20,7 @@ from utils import (
 from database import get_connection
 from errors import AppError, api_route
 from services.external_scores import get_external_scores
+from services.op_ed_service import get_anime_themes
 from services.anilibria_client import fetch_anilibria_streams
 from services.stream_resolver import (
     get_cached_or_inflight_segment,
@@ -1495,3 +1496,11 @@ def _fetch_jikan_episodes_meta(anime_id: int) -> dict:
 def get_anime_episodes_meta(anime_id):
     """Метаданные серий (название, дата выхода, филлер/рекап) из Jikan/MAL."""
     return jsonify(_fetch_jikan_episodes_meta(anime_id))
+
+
+@anime_bp.route('/api/anime/<int:anime_id>/themes')
+@api_route
+def get_anime_themes_route(anime_id):
+    """Опенинги и эндинги аниме (YouTube-датасет + фоллбэк MAL)."""
+    anime_name = (request.args.get("name") or "").strip()
+    return jsonify(get_anime_themes(anime_id, anime_name=anime_name))

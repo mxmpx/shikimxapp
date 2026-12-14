@@ -31,6 +31,7 @@ from routes.manga import manga_bp
 from routes.manga_reader import manga_reader_bp
 from routes.about import about_bp
 from routes.settings import settings_bp
+from routes.enrich import enrich_bp
 
 def _env_flag(name, default=False):
     """Parse a boolean environment variable robustly."""
@@ -145,7 +146,7 @@ def add_security_and_caching_headers(response):
         "font-src 'self' data: https://fonts.gstatic.com",
         "connect-src 'self' blob: https://fonts.googleapis.com https://fonts.gstatic.com https://*.libria.fun https://*.anilibria.top https://*.anilibria.tv https://*.aniliberty.top https://*.anilibria.wtf",
         "frame-src 'self' https:",
-        "media-src 'self' blob: https://*.libria.fun https://*.anilibria.top https://*.anilibria.tv https://*.aniliberty.top https://*.anilibria.wtf",
+        "media-src 'self' blob: https://*.libria.fun https://*.anilibria.top https://*.anilibria.tv https://*.aniliberty.top https://*.anilibria.wtf https://*.animemusicquiz.com https://*.animethemes.moe https://www.sakugabooru.com https://sakugabooru.com",
         "worker-src 'self' blob:",
         "object-src 'none'",
         "base-uri 'self'",
@@ -238,6 +239,7 @@ app.register_blueprint(manga_bp)
 app.register_blueprint(manga_reader_bp)
 app.register_blueprint(about_bp)
 app.register_blueprint(settings_bp)
+app.register_blueprint(enrich_bp)
 
 
 @app.route('/health', methods=["GET"])

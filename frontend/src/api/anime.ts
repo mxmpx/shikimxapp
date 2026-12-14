@@ -251,6 +251,307 @@ export async function fetchAnimeEpisodesMeta(
   return promise
 }
 
+export interface AnimeThemeSong {
+  type: 'opening' | 'ending' | 'insert'
+  number: number
+  title: string
+  artist: string
+  composer?: string
+  episodes: string
+  video_id: string
+  youtube_url: string
+  thumbnail: string
+  duration: number
+  view_count: number
+  channel: string
+  direct_video_url?: string
+  direct_audio_url?: string
+}
+
+export interface AnimeThemesResponse {
+  anime_id: number
+  openings: AnimeThemeSong[]
+  endings: AnimeThemeSong[]
+  inserts?: AnimeThemeSong[]
+  source: 'dataset' | 'mal' | 'anisongdb' | 'none'
+}
+
+export interface ArtistSongResult {
+  anime_id: number
+  anime_name: string
+  song_type: string
+  title: string
+  artist: string
+  composer: string
+  vintage: string
+  direct_video_url: string
+  direct_audio_url: string
+}
+
+export interface AnimeEnrichTag {
+  name: string
+  description: string
+  rank: number
+  spoiler: boolean
+  category: string
+}
+
+export interface AnimeMangaAdaptation {
+  series_id: number
+  title: string
+  start: string
+  end: string
+  status: string
+  completed: boolean
+  url: string
+}
+
+export interface AnimeVndbInfo {
+  id: string
+  title: string
+  rating: number | null
+  votecount: number
+  length_hours: number | null
+  released: string
+  has_russian: boolean
+  url: string
+}
+
+export interface WatchOrderStep {
+  mal_id: number
+  title: string
+}
+
+export interface WatchOrderPlan {
+  name: string
+  steps: WatchOrderStep[]
+}
+
+export interface AnimeWatchOrder {
+  franchise: string
+  orders: WatchOrderPlan[]
+}
+
+export interface AnimeScheduleStatus {
+  status: string
+  delayed: boolean
+  delayed_text: string
+  sub_time: string
+  raw_time: string
+}
+
+export interface AnimeEnrichResponse {
+  anime_id: number
+  cross_ids: Record<string, number | string | null | undefined>
+  banner_image: string
+  backdrop_image: string
+  clearlogo: string
+  accent_color: string
+  tags: AnimeEnrichTag[]
+  manga_adaptation: AnimeMangaAdaptation | null
+  vndb: AnimeVndbInfo | null
+  watch_order: AnimeWatchOrder | null
+  schedule: AnimeScheduleStatus | null
+}
+
+export interface AniZipEpisode {
+  number: number
+  title: string
+  image: string
+  overview: string
+  runtime: number
+  air_date: string
+}
+
+export interface AniSkipResponse {
+  anime_id: number
+  episode: number
+  opening: { start: number; stop: number } | null
+  ending: { start: number; stop: number } | null
+  recap: { start: number; stop: number } | null
+}
+
+export interface SakugaClip {
+  id: number
+  file_url: string
+  preview_url: string
+  ext: string
+  score: number
+  tags: string[]
+  post_url: string
+}
+
+const _enrichCache = new Map<
+  number,
+  { data: AnimeEnrichResponse; exp: number }
+>()
+const _pendingEnrich = new Map<number, Promise<AnimeEnrichResponse | null>>()
+
+export async function fetchAnimeEnrich(
+  animeId: number,
+  animeName = '',
+  source = ''
+): Promise<AnimeEnrichResponse | null> {
+  const cached = _enrichCache.get(animeId)
+  if (cached && Date.now() < cached.exp) return cached.data
+  const pending = _pendingEnrich.get(animeId)
+  if (pending) return pending
+
+  const params = new URLSearchParams()
+  if (animeName) params.set('name', animeName)
+  if (source) params.set('source', source)
+  const qs = params.toString() ? `?${params.toString()}` : ''
+
+  const promise = (async () => {
+    try {
+      const res = await fetch(`/api/anime/${animeId}/enrich${qs}`)
+      if (!res.ok) return null
+      const data: AnimeEnrichResponse = await res.json()
+      _enrichCache.set(animeId, { data, exp: Date.now() + 30 * 60 * 1000 })
+      return data
+    } catch {
+      return null
+    } finally {
+      _pendingEnrich.delete(animeId)
+    }
+  })()
+  _pendingEnrich.set(animeId, promise)
+  return promise
+}
+
+const _episodesRichCache = new Map<
+  number,
+  { data: Record<string, AniZipEpisode>; exp: number }
+>()
+
+export async function fetchAnimeEpisodesRich(
+  animeId: number
+): Promise<Record<string, AniZipEpisode>> {
+  const cached = _episodesRichCache.get(animeId)
+  if (cached && Date.now() < cached.exp) return cached.data
+  try {
+    const res = await fetch(`/api/anime/${animeId}/episodes_rich`)
+    if (!res.ok) return {}
+    const payload = await res.json()
+    const eps = (payload?.episodes || {}) as Record<string, AniZipEpisode>
+    _episodesRichCache.set(animeId, {
+      data: eps,
+      exp: Date.now() + 30 * 60 * 1000,
+    })
+    return eps
+  } catch {
+    return {}
+  }
+}
+
+const _skipTimesCache = new Map<string, AniSkipResponse>()
+
+export async function fetchAnimeSkipTimes(
+  animeId: number,
+  episode: number
+): Promise<AniSkipResponse | null> {
+  const key = `${animeId}:${episode}`
+  const cached = _skipTimesCache.get(key)
+  if (cached) return cached
+  try {
+    const res = await fetch(`/api/anime/${animeId}/skip_times/${episode}`)
+    if (!res.ok) return null
+    const data: AniSkipResponse = await res.json()
+    _skipTimesCache.set(key, data)
+    return data
+  } catch {
+    return null
+  }
+}
+
+const _sakugaCache = new Map<number, { data: SakugaClip[]; exp: number }>()
+
+export async function fetchAnimeSakuga(
+  animeId: number,
+  animeName = ''
+): Promise<SakugaClip[]> {
+  const cached = _sakugaCache.get(animeId)
+  if (cached && Date.now() < cached.exp) return cached.data
+  const qs = animeName ? `?name=${encodeURIComponent(animeName)}` : ''
+  try {
+    const res = await fetch(`/api/anime/${animeId}/sakuga${qs}`)
+    if (!res.ok) return []
+    const payload = await res.json()
+    const clips = (payload?.clips || []) as SakugaClip[]
+    _sakugaCache.set(animeId, { data: clips, exp: Date.now() + 30 * 60 * 1000 })
+    return clips
+  } catch {
+    return []
+  }
+}
+
+export async function searchMusicByArtist(
+  artist: string
+): Promise<ArtistSongResult[]> {
+  const q = artist.trim()
+  if (q.length < 2) return []
+  try {
+    const res = await fetch(`/api/music/search?artist=${encodeURIComponent(q)}`)
+    if (!res.ok) return []
+    const payload = await res.json()
+    return (payload?.songs || []) as ArtistSongResult[]
+  } catch {
+    return []
+  }
+}
+
+const THEMES_CACHE_TTL_MS = 30 * 60 * 1000
+const _themesCache = new Map<
+  number,
+  { data: AnimeThemesResponse; exp: number }
+>()
+const _pendingThemes = new Map<number, Promise<AnimeThemesResponse>>()
+
+export async function fetchAnimeThemes(
+  animeId: number,
+  animeName = ''
+): Promise<AnimeThemesResponse> {
+  const cached = _themesCache.get(animeId)
+  if (cached && Date.now() < cached.exp) {
+    return cached.data
+  }
+  const pending = _pendingThemes.get(animeId)
+  if (pending) return pending
+
+  const qs = animeName ? `?name=${encodeURIComponent(animeName)}` : ''
+  const promise = (async () => {
+    try {
+      const res = await fetch(`/api/anime/${animeId}/themes${qs}`)
+      if (!res.ok) {
+        return {
+          anime_id: animeId,
+          openings: [],
+          endings: [],
+          source: 'none' as const,
+        }
+      }
+      const data: AnimeThemesResponse = await res.json()
+      _themesCache.set(animeId, {
+        data,
+        exp: Date.now() + THEMES_CACHE_TTL_MS,
+      })
+      return data
+    } catch {
+      return {
+        anime_id: animeId,
+        openings: [],
+        endings: [],
+        source: 'none' as const,
+      }
+    } finally {
+      _pendingThemes.delete(animeId)
+    }
+  })()
+
+  _pendingThemes.set(animeId, promise)
+  return promise
+}
+
 export interface HlsSkipRange {
   start: number | null
   stop: number | null
