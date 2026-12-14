@@ -262,7 +262,10 @@ const RATING_LABELS: Record<string, string> = {
  */
 export function formatRating(rating?: string | null, fallback = '—'): string {
   if (!rating) return fallback
-  const key = String(rating).trim().toLowerCase().replace(/[\s-]+/g, '_')
+  const key = String(rating)
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, '_')
   if (!key) return fallback
   return RATING_LABELS[key] ?? String(rating).replace(/_/g, '-')
 }
@@ -281,7 +284,10 @@ const SOURCE_LABELS: Record<string, string> = {
 
 export function formatSource(source?: string | null): string {
   if (!source) return ''
-  const key = String(source).trim().toLowerCase().replace(/[\s-]+/g, '_')
+  const key = String(source)
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, '_')
   return SOURCE_LABELS[key] ?? source
 }
 

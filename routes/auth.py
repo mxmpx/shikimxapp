@@ -87,8 +87,8 @@ def _is_code_processed(code: str) -> bool:
         ).fetchone()
         if row and now < float(row["expires_at"]):
             return True
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("OAuth processed-code DB lookup failed: %s", exc)
     finally:
         if conn is not None:
             conn.close()

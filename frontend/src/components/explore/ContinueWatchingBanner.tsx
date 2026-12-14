@@ -76,7 +76,8 @@ export function ContinueWatchingBanner({
               cursor: 'pointer',
               position: 'relative',
               overflow: 'hidden',
-              transition: 'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease',
+              transition:
+                'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease',
             }}
             onMouseEnter={(e) => {
               e.currentTarget.style.borderColor = 'rgba(var(--accent-rgb), 0.5)'
@@ -89,8 +90,7 @@ export function ContinueWatchingBanner({
           >
             <SafeImage
               src={
-                !item.image ||
-                /missing_(?:original|preview)/i.test(item.image)
+                !item.image || /missing_(?:original|preview)/i.test(item.image)
                   ? `/api/poster_fallback/anime/${item.id}`
                   : item.image
               }

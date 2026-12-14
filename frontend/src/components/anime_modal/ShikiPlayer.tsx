@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState, useCallback } from 'react'
 import Hls from 'hls.js'
 import { HlsEpisode, HlsQualitySource } from '../../api/client'
 import { useDownloadManager } from '../../context/DownloadManagerContext'
+import { useToast } from '../../context/ToastContext'
 import {
   PLAYBACK_SPEEDS,
   getAutoFullscreenEnabled,
@@ -24,12 +25,13 @@ import {
   setTvModeEnabled,
 } from '../../utils/playerPreferences'
 import { subscribeSettingsChanges } from '../../utils/userSettings'
-import { PlayerControlsBar, PlayerOpenMenu } from './PlayerControlsBar'
-import { PlayerSettingsPanel } from './PlayerSettingsPanel'
 import {
-  PlayerEpisodeItem,
-  PlayerEpisodesDrawer,
-} from './PlayerEpisodesDrawer'
+  PlayerControlsBar,
+  PlayerOpenMenu,
+  formatTime,
+} from './PlayerControlsBar'
+import { PlayerSettingsPanel, VideoZoomMode } from './PlayerSettingsPanel'
+import { PlayerEpisodeItem, PlayerEpisodesDrawer } from './PlayerEpisodesDrawer'
 
 interface ShikiPlayerProps {
   animeId?: number
@@ -66,6 +68,7 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
+  const { showToast } = useToast()
   const hlsRef = useRef<Hls | null>(null)
   const hideTimerRef = useRef<number | null>(null)
   const seekFeedbackTimerRef = useRef<number | null>(null)
@@ -95,6 +98,9 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
   const [fillScreen, setFillScreen] = useState<boolean>(() =>
     getFillScreenEnabled()
   )
+  const [videoZoom, setVideoZoom] = useState<VideoZoomMode>(() =>
+    getFillScreenEnabled() ? 'cover' : '100'
+  )
   const [autoFullscreen, setAutoFullscreen] = useState<boolean>(() =>
     getAutoFullscreenEnabled()
   )
@@ -104,9 +110,10 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
   const [nextCountdown, setNextCountdown] = useState<number | null>(null)
   const autoFsTriggeredRef = useRef(false)
   const { startDownload } = useDownloadManager()
-  const [hoverTime, setHoverTime] = useState<{ x: number; time: number } | null>(
-    null
-  )
+  const [hoverTime, setHoverTime] = useState<{
+    x: number
+    time: number
+  } | null>(null)
   const [seekBadge, setSeekBadge] = useState<string | null>(null)
   const [streamError, setStreamError] = useState<string | null>(null)
 
@@ -244,7 +251,10 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
     const applyResume = () => {
       if (resumeAt > 0) {
         if (Number.isFinite(video.duration) && video.duration > 0) {
-          video.currentTime = Math.min(resumeAt, Math.max(0, video.duration - 1))
+          video.currentTime = Math.min(
+            resumeAt,
+            Math.max(0, video.duration - 1)
+          )
         } else {
           video.currentTime = resumeAt
         }
@@ -663,10 +673,7 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
     const v = videoRef.current
     if (!v || !duration) return
     const rect = e.currentTarget.getBoundingClientRect()
-    const ratio = Math.max(
-      0,
-      Math.min(1, (e.clientX - rect.left) / rect.width)
-    )
+    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
     v.currentTime = ratio * duration
     setCurrentTime(v.currentTime)
   }
@@ -738,6 +745,44 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
   const showSkipOpening = inOpening && !dismissedOp
   const showSkipEnding = !showSkipOpening && inEnding && !dismissedEd
 
+  const handleSelectVideoZoom = useCallback((nextZoom: VideoZoomMode) => {
+    setVideoZoom(nextZoom)
+    const nextFill = nextZoom === 'cover'
+    setFillScreen(nextFill)
+    setFillScreenEnabled(nextFill)
+  }, [])
+
+  const captureScreenshot = useCallback(() => {
+    const v = videoRef.current
+    if (!v || v.videoWidth === 0 || v.videoHeight === 0) {
+      showToast('Дождитесь загрузки видео для скриншота', 'info')
+      return
+    }
+    try {
+      const canvas = document.createElement('canvas')
+      canvas.width = v.videoWidth
+      canvas.height = v.videoHeight
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return
+      ctx.drawImage(v, 0, 0, canvas.width, canvas.height)
+      const dataUrl = canvas.toDataURL('image/png')
+      const safeName = (title || `anime_${animeId || 0}`)
+        .replace(/[^a-zA-Z0-9а-яА-ЯёЁ_-]+/g, '_')
+        .slice(0, 48)
+      const epNum = episode?.ordinal ?? 1
+      const ts = formatTime(v.currentTime).replace(/:/g, '-')
+      const link = document.createElement('a')
+      link.href = dataUrl
+      link.download = `${safeName}_ep${epNum}_${ts}.png`
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      showToast('Скриншот кадра сохранён', 'success')
+    } catch {
+      showToast('Скриншот недоступен для этого видеоисточника', 'error')
+    }
+  }, [animeId, title, episode?.ordinal, showToast])
+
   const settingsPanelProps = {
     sources,
     qualityIdx,
@@ -749,9 +794,12 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
       setFillScreen((prev) => {
         const next = !prev
         setFillScreenEnabled(next)
+        setVideoZoom(next ? 'cover' : '100')
         return next
       })
     },
+    videoZoom,
+    onSelectVideoZoom: handleSelectVideoZoom,
     autoSkipOpening,
     onToggleAutoSkipOpening: () => {
       setAutoSkipOpening((prev) => {
@@ -807,6 +855,13 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
       <video
         ref={videoRef}
         className={`sp-video ${fillScreen ? 'sp-video-fill' : ''}`}
+        style={
+          videoZoom === '110'
+            ? { transform: 'scale(1.1)' }
+            : videoZoom === '125'
+              ? { transform: 'scale(1.25)' }
+              : undefined
+        }
         playsInline
         onClick={() => {
           if (openMenu) {
@@ -835,7 +890,12 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
           setControlsVisible(true)
           const v = videoRef.current
           if (animeId && episode?.ordinal && v && v.currentTime > 5) {
-            saveEpisodeProgress(animeId, episode.ordinal, v.currentTime, v.duration)
+            saveEpisodeProgress(
+              animeId,
+              episode.ordinal,
+              v.currentTime,
+              v.duration
+            )
             lastSavedSecRef.current = v.currentTime
           }
         }}
@@ -877,7 +937,12 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
               Math.abs(v.currentTime - lastSavedSecRef.current) >= 5
             ) {
               lastSavedSecRef.current = v.currentTime
-              saveEpisodeProgress(animeId, episode.ordinal, v.currentTime, v.duration)
+              saveEpisodeProgress(
+                animeId,
+                episode.ordinal,
+                v.currentTime,
+                v.duration
+              )
             }
           }
           if (v.buffered.length > 0) {
@@ -954,10 +1019,7 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
       )}
 
       {nextCountdown !== null && hasNext && (
-        <div
-          className="sp-autonext-card"
-          onClick={(e) => e.stopPropagation()}
-        >
+        <div className="sp-autonext-card" onClick={(e) => e.stopPropagation()}>
           <span className="sp-autonext-label">
             Следующая серия через {nextCountdown}…
           </span>
@@ -984,10 +1046,7 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
       )}
 
       {(showSkipOpening || showSkipEnding) && (
-        <div
-          className="sp-skip-group"
-          onClick={(e) => e.stopPropagation()}
-        >
+        <div className="sp-skip-group" onClick={(e) => e.stopPropagation()}>
           <button
             type="button"
             className="sp-skip-btn"
@@ -1065,7 +1124,9 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
         nextEpisodeTitle={nextEpisodeTitle}
         onPrev={onPrev}
         onNext={onNext}
-        hasEpisodesList={Boolean(episodes && episodes.length > 1 && onSelectEpisode)}
+        hasEpisodesList={Boolean(
+          episodes && episodes.length > 1 && onSelectEpisode
+        )}
         volume={volume}
         muted={muted}
         onToggleMute={() => setMuted((m) => !m)}
@@ -1077,6 +1138,7 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
         setOpenMenu={setOpenMenu}
         isDownloading={isDownloading}
         triggerDownload={triggerDownload}
+        onScreenshot={captureScreenshot}
         togglePiP={togglePiP}
         theaterMode={theaterMode}
         toggleTheaterMode={toggleTheaterMode}

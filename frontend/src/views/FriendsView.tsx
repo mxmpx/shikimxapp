@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react'
 import { fetchFriends } from '../api/client'
+import { useEntityModal } from '../context/ModalStackContext'
 
 export function FriendsView() {
+  const { openUser, openClub } = useEntityModal()
   const [friends, setFriends] = useState<any[]>([])
   const [clubs, setClubs] = useState<any[]>([])
   const [activeTab, setActiveTab] = useState<'friends' | 'clubs'>('friends')
@@ -322,11 +324,11 @@ export function FriendsView() {
                 (typeof f.avatar === 'string' && f.avatar) || rawImg || ''
               const name = f.nickname || f.name || ''
               return (
-                <a
+                <button
                   key={f.id || index}
-                  href={`https://shikimori.io/${name}`}
-                  target="_blank"
-                  rel="noreferrer"
+                  type="button"
+                  onClick={() => openUser(f.id)}
+                  aria-label={`Открыть профиль ${name}`}
                   style={{
                     background: 'var(--card-bg)',
                     border: '1px solid var(--card-border)',
@@ -336,6 +338,9 @@ export function FriendsView() {
                     alignItems: 'center',
                     gap: 12,
                     textDecoration: 'none',
+                    textAlign: 'left',
+                    width: '100%',
+                    cursor: 'pointer',
                     color: 'inherit',
                     transition:
                       'transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease',
@@ -421,10 +426,10 @@ export function FriendsView() {
                   </div>
 
                   <i
-                    className="ti ti-external-link"
-                    style={{ fontSize: 13, color: 'var(--text-dim)' }}
+                    className="ti ti-chevron-right"
+                    style={{ fontSize: 14, color: 'var(--text-dim)' }}
                   />
-                </a>
+                </button>
               )
             })}
           </div>
@@ -460,11 +465,11 @@ export function FriendsView() {
           {filteredClubs.map((c, index) => {
             const logo = c.logo || c.image || ''
             return (
-              <a
+              <button
                 key={c.id || index}
-                href={`https://shikimori.io/clubs/${c.id}`}
-                target="_blank"
-                rel="noreferrer"
+                type="button"
+                onClick={() => openClub(c.id)}
+                aria-label={`Открыть клуб ${c.name}`}
                 style={{
                   background: 'var(--card-bg)',
                   border: '1px solid var(--card-border)',
@@ -474,6 +479,9 @@ export function FriendsView() {
                   alignItems: 'center',
                   gap: 12,
                   textDecoration: 'none',
+                  textAlign: 'left',
+                  width: '100%',
+                  cursor: 'pointer',
                   color: 'inherit',
                   transition:
                     'transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease',
@@ -549,10 +557,10 @@ export function FriendsView() {
                 </div>
 
                 <i
-                  className="ti ti-external-link"
-                  style={{ fontSize: 13, color: 'var(--text-dim)' }}
+                  className="ti ti-chevron-right"
+                  style={{ fontSize: 14, color: 'var(--text-dim)' }}
                 />
-              </a>
+              </button>
             )
           })}
         </div>

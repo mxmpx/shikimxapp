@@ -65,6 +65,7 @@ export function AnimeModal({ animeId, onClose, footer }: AnimeModalProps) {
     setIsPlaying,
     totalEpisodes,
     activeHlsEpisode,
+    activeEpisodeMeta,
     episodeOptions,
     dubGroups,
     sourceOptions,
@@ -139,7 +140,8 @@ export function AnimeModal({ animeId, onClose, footer }: AnimeModalProps) {
               scoresData.external_links.length > 0
             ) {
               setAnime((prev) =>
-                prev && (!prev.external_links || prev.external_links.length === 0)
+                prev &&
+                (!prev.external_links || prev.external_links.length === 0)
                   ? { ...prev, external_links: scoresData.external_links }
                   : prev
               )
@@ -625,7 +627,8 @@ export function AnimeModal({ animeId, onClose, footer }: AnimeModalProps) {
           justifyContent: 'center',
           cursor: 'pointer',
           zIndex: 10,
-          transition: 'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease',
+          transition:
+            'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease',
         }}
         onMouseEnter={(e) => {
           e.currentTarget.style.color = 'var(--text-primary)'
@@ -957,7 +960,8 @@ export function AnimeModal({ animeId, onClose, footer }: AnimeModalProps) {
                       gap: 8,
                       textDecoration: 'none',
                       boxSizing: 'border-box',
-                      transition: 'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease',
+                      transition:
+                        'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease',
                     }}
                   >
                     <i
@@ -1133,7 +1137,8 @@ export function AnimeModal({ animeId, onClose, footer }: AnimeModalProps) {
                         textDecoration: 'none',
                         fontSize: 12.5,
                         fontWeight: 600,
-                        transition: 'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease',
+                        transition:
+                          'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease',
                       }}
                       onMouseEnter={(e) => {
                         e.currentTarget.style.color = 'var(--accent)'
@@ -1208,6 +1213,8 @@ export function AnimeModal({ animeId, onClose, footer }: AnimeModalProps) {
               selectedEpisode={selectedEpisode}
               onEpisodeChange={handleEpisodeChange}
               totalEpisodes={totalEpisodes}
+              episodesAired={anime?.episodes_aired}
+              nextEpisodeAt={anime?.next_episode_at}
               episodeOptions={episodeOptions}
               selectedDub={selectedDub}
               onDubChange={handleDubChange}
@@ -1216,6 +1223,7 @@ export function AnimeModal({ animeId, onClose, footer }: AnimeModalProps) {
               setSelectedSource={setSelectedSource}
               sourceOptions={sourceOptions}
               activeHlsEpisode={activeHlsEpisode}
+              activeEpisodeMeta={activeEpisodeMeta}
               hlsEpisodes={hlsEpisodes}
               hlsTorrents={hlsTorrents}
               iframeSrc={iframeSrc}

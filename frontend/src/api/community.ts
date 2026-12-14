@@ -8,6 +8,29 @@ import {
 } from '../types/anime'
 import { fetchJsonOrThrow } from './http'
 
+const COMMUNITY_CACHE_TTL_MS = 5 * 60 * 1000
+const _communityCache = new Map<string, { data: unknown; exp: number }>()
+
+async function cachedCommunityList<T>(
+  url: string,
+  errMsg: string,
+  signal?: AbortSignal
+): Promise<T[]> {
+  const now = Date.now()
+  const hit = _communityCache.get(url)
+  if (hit && now < hit.exp) {
+    return hit.data as T[]
+  }
+  const data = await fetchJsonOrThrow<T[]>(url, errMsg, { signal })
+  const list = Array.isArray(data) ? data : []
+  if (_communityCache.size > 120) _communityCache.clear()
+  _communityCache.set(url, {
+    data: list,
+    exp: Date.now() + COMMUNITY_CACHE_TTL_MS,
+  })
+  return list
+}
+
 export async function fetchForumTopics(
   forum = 'all',
   page = 1,
@@ -19,12 +42,11 @@ export async function fetchForumTopics(
   if (page > 1) params.set('page', String(page))
   if (limit) params.set('limit', String(limit))
   const qs = params.toString() ? `?${params.toString()}` : ''
-  const data = await fetchJsonOrThrow<ForumTopic[]>(
+  return cachedCommunityList<ForumTopic>(
     `/api/forum/topics${qs}`,
     'Ошибка загрузки тем форума',
-    { signal }
+    signal
   )
-  return Array.isArray(data) ? data : []
 }
 
 export async function fetchPopularClubs(
@@ -37,11 +59,10 @@ export async function fetchPopularClubs(
   if (page > 1) params.set('page', String(page))
   if (limit) params.set('limit', String(limit))
   const qs = params.toString() ? `?${params.toString()}` : ''
-  const data = await fetchJsonOrThrow<ClubItem[]>(
+  return cachedCommunityList<ClubItem>(
     `/api/clubs/popular${qs}`,
     'Ошибка загрузки клубов'
   )
-  return Array.isArray(data) ? data : []
 }
 
 export async function fetchCollections(
@@ -54,11 +75,10 @@ export async function fetchCollections(
   if (page > 1) params.set('page', String(page))
   if (limit) params.set('limit', String(limit))
   const qs = params.toString() ? `?${params.toString()}` : ''
-  const data = await fetchJsonOrThrow<CollectionItem[]>(
+  return cachedCommunityList<CollectionItem>(
     `/api/collections/catalog${qs}`,
     'Ошибка загрузки коллекций'
   )
-  return Array.isArray(data) ? data : []
 }
 
 export async function fetchCritiques(
@@ -69,11 +89,10 @@ export async function fetchCritiques(
   if (page > 1) params.set('page', String(page))
   if (limit) params.set('limit', String(limit))
   const qs = params.toString() ? `?${params.toString()}` : ''
-  const data = await fetchJsonOrThrow<CritiqueItem[]>(
+  return cachedCommunityList<CritiqueItem>(
     `/api/critiques/catalog${qs}`,
     'Ошибка загрузки рецензий'
   )
-  return Array.isArray(data) ? data : []
 }
 
 export async function fetchArticles(
@@ -84,11 +103,10 @@ export async function fetchArticles(
   if (page > 1) params.set('page', String(page))
   if (limit) params.set('limit', String(limit))
   const qs = params.toString() ? `?${params.toString()}` : ''
-  const data = await fetchJsonOrThrow<ArticleItem[]>(
+  return cachedCommunityList<ArticleItem>(
     `/api/articles/catalog${qs}`,
     'Ошибка загрузки статей'
   )
-  return Array.isArray(data) ? data : []
 }
 
 export async function fetchUsersSearch(
@@ -103,14 +121,12 @@ export async function fetchUsersSearch(
     limit: String(limit),
   })
   if (query) params.set('search', query)
-  const data = await fetchJsonOrThrow<UserSearchItem[]>(
+  return cachedCommunityList<UserSearchItem>(
     `/api/users/search?${params.toString()}`,
     'Ошибка загрузки пользователей',
-    { signal }
+    signal
   )
-  return Array.isArray(data) ? data : []
 }
-
 
 const _clubCache = new Map<number, { data: any; exp: number }>()
 
@@ -133,5 +149,3 @@ export async function fetchUserDetails(
   if (!res.ok) throw new Error(`Ошибка загрузки пользователя #${idOrName}`)
   return res.json()
 }
-
-

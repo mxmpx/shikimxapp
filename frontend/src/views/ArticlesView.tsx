@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react'
 import { ArticleItem } from '../types/anime'
 import { fetchArticles } from '../api/client'
+import { useEntityModal } from '../context/ModalStackContext'
 
 export function ArticlesView() {
+  const { openTopic } = useEntityModal()
   const [articles, setArticles] = useState<ArticleItem[]>([])
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
@@ -181,6 +183,12 @@ export function ArticlesView() {
                   ).replace('shikimori.one', 'shikimori.io')}
                   target="_blank"
                   rel="noreferrer"
+                  onClick={(e) => {
+                    if (!e.metaKey && !e.ctrlKey && !e.shiftKey) {
+                      e.preventDefault()
+                      openTopic(art.id, 'Статья')
+                    }
+                  }}
                   style={{
                     background: 'var(--card-bg)',
                     border: '1px solid var(--card-border)',

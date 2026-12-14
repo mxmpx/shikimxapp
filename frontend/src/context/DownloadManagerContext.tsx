@@ -95,7 +95,10 @@ function mapStatusPatch(
   if (st.stage === 'downloading' && elapsedSec >= 1) {
     if (st.total_segments > 0 && st.done_segments > 0) {
       const remaining = st.total_segments - st.done_segments
-      etaSec = Math.max(1, Math.round((remaining * elapsedSec) / st.done_segments))
+      etaSec = Math.max(
+        1,
+        Math.round((remaining * elapsedSec) / st.done_segments)
+      )
     } else if (st.total_bytes > 0 && st.bytes_downloaded > 0 && speedBps > 0) {
       etaSec = Math.max(
         1,
@@ -297,9 +300,7 @@ export const DownloadManagerProvider: React.FC<{
     setDownloads((prev) => {
       const toRemove = prev.filter(
         (d) =>
-          d.stage === 'ready' ||
-          d.stage === 'error' ||
-          d.stage === 'cancelled'
+          d.stage === 'ready' || d.stage === 'error' || d.stage === 'cancelled'
       )
       for (const item of toRemove) {
         if (!item.id.startsWith('queued-')) {

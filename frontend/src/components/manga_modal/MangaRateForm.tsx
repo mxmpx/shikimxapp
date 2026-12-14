@@ -137,7 +137,9 @@ export const MangaRateForm: React.FC<MangaRateFormProps> = ({
             onClick={() => stepChapters(1)}
             disabled={totalChapters > 0 && chapters >= totalChapters}
             aria-label="Увеличить прочитанные главы"
-            style={stepperBtnStyle(totalChapters > 0 && chapters >= totalChapters)}
+            style={stepperBtnStyle(
+              totalChapters > 0 && chapters >= totalChapters
+            )}
           >
             <i className="ti ti-plus" />
           </button>

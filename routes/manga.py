@@ -1,3 +1,4 @@
+import re
 import time
 import json
 import threading
@@ -351,3 +352,91 @@ def get_manga_details(manga_id):
     res = dict(manga_obj)
     res["user_rate"] = fetch_user_rate(manga_id, "Manga")
     return jsonify(res)
+
+
+@manga_bp.route("/api/manga/<int:manga_id>/tooltip", methods=["GET"])
+@api_route
+def get_manga_tooltip(manga_id):
+    """Lightweight cached metadata for Manga/Ranobe hover popover (single GraphQL call)."""
+    headers = {"User-Agent": APP_NAME}
+    gql_query = """
+    query MangaTooltip($ids: String!) {
+      mangas(ids: $ids, limit: 1) {
+        id
+        name
+        russian
+        score
+        kind
+        status
+        chapters
+        volumes
+        airedOn { year }
+        description
+        publishers { name }
+        genres { russian name kind }
+      }
+    }
+    """
+    data = fetch_graphql(gql_query, {"ids": str(manga_id)}, headers=headers, ttl=3600)
+    mangas = data.get("mangas") if isinstance(data, dict) else None
+    item = mangas[0] if isinstance(mangas, list) and mangas else None
+    if not isinstance(item, dict):
+        raise AppError("Не удалось загрузить превью манги", 502)
+
+    raw_desc = (item.get("description") or "").strip()
+    clean_desc = re.sub(r"\[/?[a-zA-Z0-9_]+(?:=[^\]]*)?\]", "", raw_desc)
+    clean_desc = re.sub(r"\s+", " ", clean_desc).strip()
+    if len(clean_desc) > 220:
+        clean_desc = clean_desc[:217].rstrip() + "…"
+
+    genres_list = []
+    themes_list = []
+    for g in item.get("genres") or []:
+        if not isinstance(g, dict):
+            continue
+        label = (g.get("russian") or g.get("name") or "").strip()
+        if not label:
+            continue
+        if (g.get("kind") or "").lower() == "theme":
+            themes_list.append(label)
+        else:
+            genres_list.append(label)
+
+    publishers_list = [
+        (p.get("name") or "").strip()
+        for p in (item.get("publishers") or [])
+        if isinstance(p, dict) and (p.get("name") or "").strip()
+    ]
+
+    aired_on = item.get("airedOn") if isinstance(item.get("airedOn"), dict) else {}
+
+    user_rate = fetch_user_rate(manga_id, "Manga")
+    rate_summary = None
+    if isinstance(user_rate, dict) and user_rate.get("status"):
+        rate_summary = {
+            "status": user_rate.get("status"),
+            "score": user_rate.get("score") or 0,
+            "episodes": 0,
+            "chapters": user_rate.get("chapters") or 0,
+            "volumes": user_rate.get("volumes") or 0,
+        }
+
+    return jsonify({
+        "id": int(item.get("id") or manga_id),
+        "title": item.get("russian") or item.get("name") or "",
+        "original_title": item.get("name") or "",
+        "description": clean_desc,
+        "kind": (item.get("kind") or "").lower(),
+        "status": (item.get("status") or "").lower(),
+        "rating": "",
+        "year": aired_on.get("year") or "",
+        "episodes": 0,
+        "episodes_aired": 0,
+        "chapters": item.get("chapters") or 0,
+        "volumes": item.get("volumes") or 0,
+        "score": float(item.get("score") or 0),
+        "studios": publishers_list[:3],
+        "genres": genres_list[:5],
+        "themes": themes_list[:4],
+        "user_rate": rate_summary,
+    })

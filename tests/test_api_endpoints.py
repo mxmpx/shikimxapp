@@ -199,3 +199,46 @@ def test_api_tab_explore_endpoint(client):
         assert len(data["on_screens"]) == 1
         assert data["on_screens"][0]["id"] == 100
 
+
+def test_anime_episodes_meta_endpoint(client):
+    """Test /api/anime/<id>/episodes_meta parses MAL HTML titles, air dates, and filler/recap flags."""
+    from unittest.mock import MagicMock
+    import routes.anime as anime_routes
+
+    anime_routes._episodes_meta_cache.clear()
+    mock_resp = MagicMock()
+    mock_resp.status_code = 200
+    mock_resp.text = """
+    <table>
+      <tr class="episode-list-data">
+        <td class="episode-number nowrap" data-raw="1">1</td>
+        <td class="episode-title fs12"><a href="#" class="fl-l fw-b ">Departure x And x Friends</a></td>
+        <td class="episode-aired nowrap">Oct 2, 2011</td>
+      </tr>
+      <tr class="episode-list-data">
+        <td class="episode-number nowrap" data-raw="13">13</td>
+        <td class="episode-title fs12"><span class="fl-r di-ib pr4 icon-episode-type-bg">Recap</span><a href="#" class="fl-l fw-b ">Letter x From x Gon</a></td>
+        <td class="episode-aired nowrap">Dec 25, 2011</td>
+      </tr>
+      <tr class="episode-list-data">
+        <td class="episode-number nowrap" data-raw="57">57</td>
+        <td class="episode-title fs12"><span class="fl-r di-ib pr4 icon-episode-type-bg">Filler</span><a href="#" class="fl-l fw-b ">Robbed of Sleep</a></td>
+        <td class="episode-aired nowrap">May 8, 2008</td>
+      </tr>
+    </table>
+    """
+
+    with patch("routes.anime.requests.get", return_value=mock_resp):
+        res = client.get("/api/anime/9911062/episodes_meta")
+        assert res.status_code == 200
+        data = res.get_json()
+        assert data["anime_id"] == 9911062
+        assert data["filler_count"] == 1
+        assert data["recap_count"] == 1
+        assert data["episodes"]["1"]["title"] == "Departure x And x Friends"
+        assert data["episodes"]["1"]["aired"] == "2011-10-02"
+        assert data["episodes"]["13"]["recap"] is True
+        assert data["episodes"]["57"]["filler"] is True
+        assert data["episodes"]["57"]["aired"] == "2008-05-08"
+
+

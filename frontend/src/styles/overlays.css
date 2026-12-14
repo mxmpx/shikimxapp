@@ -12,7 +12,9 @@
 .mx-top-progress-bar {
   height: 100%;
   background: var(--accent, #818cf8);
-  transition: width 0.22s ease, opacity 0.25s ease;
+  transition:
+    width 0.22s ease,
+    opacity 0.25s ease;
 }
 
 .mx-net-banner {
@@ -64,7 +66,10 @@
   justify-content: center;
   cursor: pointer;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-  transition: transform 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+  transition:
+    transform 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease;
 }
 
 .mx-back-to-top:hover {
@@ -352,4 +357,3 @@
     bottom: 134px;
   }
 }
-

@@ -105,8 +105,8 @@ def register_request_logging(app):
                 raw_body = request.get_json(silent=True)
                 if raw_body:
                     body_summary = f" body={json.dumps(raw_body, ensure_ascii=False)[:120]}"
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("Could not serialize JSON request body for logging: %s", exc)
 
         logger.debug(
             "--> [REQ] %s %s%s | user=%s | ip=%s%s",

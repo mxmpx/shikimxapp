@@ -10,7 +10,7 @@ import socket
 import requests
 from urllib.parse import urlparse, unquote, urljoin
 from flask import Blueprint, jsonify, request, send_from_directory, current_app
-from utils import APP_NAME, unwrap_camo_url, background_executor
+from utils import APP_NAME, unwrap_camo_url, background_executor, fetch_graphql
 from services.cache_utils import BoundedDict
 
 logger = logging.getLogger("shikimxapp.media")
@@ -32,19 +32,32 @@ _FALLBACK_POSTER_TTL_FOUND = 24 * 3600
 _FALLBACK_POSTER_TTL_MISS = 900
 
 _SHIKI_POSTER_ID_RE = re.compile(
-    r"/(?:uploads/poster|system)/(animes|mangas)/(?:(?:original|preview|x96|x48|main|main_2x)/)?(\d+)(?:[/.?]|$)",
+    r"/(?:uploads/poster|system)/(animes|mangas|characters|people)/(?:(?:original|preview|x96|x48|main|main_2x)/)?(\d+)(?:[/.?]|$)",
     re.IGNORECASE,
 )
 
+_FALLBACK_KIND_MAP = {
+    "anime": "ANIME",
+    "animes": "ANIME",
+    "manga": "MANGA",
+    "mangas": "MANGA",
+    "character": "CHARACTER",
+    "characters": "CHARACTER",
+    "person": "PERSON",
+    "people": "PERSON",
+}
+
 
 def _extract_shikimori_media_id(url: str) -> tuple[str, int] | None:
-    """Extract ('ANIME'|'MANGA', mal_id) from a Shikimori poster URL."""
+    """Extract ('ANIME'|'MANGA'|'CHARACTER'|'PERSON', mal_id) from a Shikimori poster URL."""
     if not url:
         return None
     m = _SHIKI_POSTER_ID_RE.search(url)
     if not m:
         return None
-    kind = "MANGA" if m.group(1).lower() == "mangas" else "ANIME"
+    kind = _FALLBACK_KIND_MAP.get(m.group(1).lower())
+    if not kind:
+        return None
     try:
         mid = int(m.group(2))
         return (kind, mid) if mid > 0 else None
@@ -52,9 +65,14 @@ def _extract_shikimori_media_id(url: str) -> tuple[str, int] | None:
         return None
 
 
+def _is_mal_questionmark(url: str) -> bool:
+    low = url.lower()
+    return "questionmark" in low or "qm_50" in low or "apple-touch-icon" in low
+
+
 def _resolve_fallback_poster_url(media_type: str, mal_id: int) -> str | None:
-    """Resolve a high-res cover image URL from AniList GraphQL or Jikan (MyAnimeList) by MAL ID."""
-    mtype = "MANGA" if str(media_type).upper() == "MANGA" else "ANIME"
+    """Resolve a cover/portrait URL from AniList, Jikan (MyAnimeList), or Shikimori GraphQL by MAL ID."""
+    mtype = _FALLBACK_KIND_MAP.get(str(media_type).lower(), "ANIME")
     cache_key = f"{mtype}:{mal_id}"
     now = time.time()
     cached = _fallback_poster_cache.get(cache_key)
@@ -63,29 +81,53 @@ def _resolve_fallback_poster_url(media_type: str, mal_id: int) -> str | None:
 
     candidate_url: str | None = None
 
-    # 1. AniList GraphQL (fast, high-res extraLarge covers)
-    try:
-        resp = requests.post(
-            "https://graphql.anilist.co",
-            json={
-                "query": "query ($id: Int, $type: MediaType) { Media(idMal: $id, type: $type) { coverImage { extraLarge large } } }",
-                "variables": {"id": int(mal_id), "type": mtype},
-            },
-            headers={"User-Agent": APP_NAME, "Accept": "application/json"},
-            timeout=4.5,
-        )
-        if resp.status_code == 200:
-            media = ((resp.json() or {}).get("data") or {}).get("Media") or {}
-            cover = media.get("coverImage") or {}
-            raw = cover.get("extraLarge") or cover.get("large")
-            if isinstance(raw, str) and is_allowed_image_url(raw):
-                candidate_url = raw
-    except Exception as exc:
-        logger.debug("AniList cover fallback failed for %s:%s: %s", mtype, mal_id, exc)
+    if mtype in ("ANIME", "MANGA"):
+        # 1. AniList GraphQL (fast, high-res extraLarge covers)
+        try:
+            resp = requests.post(
+                "https://graphql.anilist.co",
+                json={
+                    "query": "query ($id: Int, $type: MediaType) { Media(idMal: $id, type: $type) { coverImage { extraLarge large } } }",
+                    "variables": {"id": int(mal_id), "type": mtype},
+                },
+                headers={"User-Agent": APP_NAME, "Accept": "application/json"},
+                timeout=4.5,
+            )
+            if resp.status_code == 200:
+                media = ((resp.json() or {}).get("data") or {}).get("Media") or {}
+                cover = media.get("coverImage") or {}
+                raw = cover.get("extraLarge") or cover.get("large")
+                if isinstance(raw, str) and is_allowed_image_url(raw):
+                    candidate_url = raw
+        except Exception as exc:
+            logger.debug("AniList cover fallback failed for %s:%s: %s", mtype, mal_id, exc)
 
-    # 2. Jikan v4 (MyAnimeList CDN fallback)
-    if not candidate_url:
-        jikan_kind = "manga" if mtype == "MANGA" else "anime"
+        # 2. Jikan v4 (MyAnimeList CDN fallback)
+        if not candidate_url:
+            jikan_kind = "manga" if mtype == "MANGA" else "anime"
+            try:
+                resp = requests.get(
+                    f"https://api.jikan.moe/v4/{jikan_kind}/{int(mal_id)}",
+                    headers={"User-Agent": APP_NAME, "Accept": "application/json"},
+                    timeout=4.5,
+                )
+                if resp.status_code == 200:
+                    imgs = ((resp.json() or {}).get("data") or {}).get("images") or {}
+                    webp = imgs.get("webp") or {}
+                    jpg = imgs.get("jpg") or {}
+                    raw = (
+                        webp.get("large_image_url")
+                        or jpg.get("large_image_url")
+                        or webp.get("image_url")
+                        or jpg.get("image_url")
+                    )
+                    if isinstance(raw, str) and not _is_mal_questionmark(raw) and is_allowed_image_url(raw):
+                        candidate_url = raw
+            except Exception as exc:
+                logger.debug("Jikan cover fallback failed for %s:%s: %s", mtype, mal_id, exc)
+    else:
+        # CHARACTER / PERSON: 1. Jikan v4 (MAL character/person IDs match Shikimori 1:1)
+        jikan_kind = "characters" if mtype == "CHARACTER" else "people"
         try:
             resp = requests.get(
                 f"https://api.jikan.moe/v4/{jikan_kind}/{int(mal_id)}",
@@ -97,15 +139,34 @@ def _resolve_fallback_poster_url(media_type: str, mal_id: int) -> str | None:
                 webp = imgs.get("webp") or {}
                 jpg = imgs.get("jpg") or {}
                 raw = (
-                    webp.get("large_image_url")
-                    or jpg.get("large_image_url")
-                    or webp.get("image_url")
+                    webp.get("image_url")
                     or jpg.get("image_url")
+                    or webp.get("large_image_url")
+                    or jpg.get("large_image_url")
                 )
-                if isinstance(raw, str) and is_allowed_image_url(raw):
+                if isinstance(raw, str) and not _is_mal_questionmark(raw) and is_allowed_image_url(raw):
                     candidate_url = raw
         except Exception as exc:
-            logger.debug("Jikan cover fallback failed for %s:%s: %s", mtype, mal_id, exc)
+            logger.debug("Jikan portrait fallback failed for %s:%s: %s", mtype, mal_id, exc)
+
+        # 2. Shikimori GraphQL poster fallback
+        if not candidate_url:
+            gql_field = "characters" if mtype == "CHARACTER" else "people"
+            try:
+                gql_data = fetch_graphql(
+                    f'query ($ids: String!) {{ {gql_field}(ids: $ids, limit: 1) {{ poster {{ originalUrl mainUrl }} }} }}',
+                    {"ids": str(int(mal_id))},
+                    headers={"User-Agent": APP_NAME},
+                    ttl=3600,
+                )
+                rows = gql_data.get(gql_field) if isinstance(gql_data, dict) else None
+                if isinstance(rows, list) and rows:
+                    poster = (rows[0] or {}).get("poster") or {}
+                    raw = poster.get("originalUrl") or poster.get("mainUrl")
+                    if isinstance(raw, str) and "missing_" not in raw and is_allowed_image_url(raw):
+                        candidate_url = raw
+            except Exception as exc:
+                logger.debug("Shikimori GraphQL portrait fallback failed for %s:%s: %s", mtype, mal_id, exc)
 
     ttl = _FALLBACK_POSTER_TTL_FOUND if candidate_url else _FALLBACK_POSTER_TTL_MISS
     _fallback_poster_cache[cache_key] = (candidate_url, now + ttl)
@@ -689,12 +750,15 @@ def cache_img():
 
 @media_bp.route("/api/poster_fallback/<media_type>/<int:mal_id>")
 def poster_fallback(media_type, mal_id):
-    """Fetch and cache a fallback anime/manga cover from AniList or MyAnimeList when Shikimori has no poster."""
-    if media_type == "anime":
-        safe_kind = "anime"
-    elif media_type == "manga":
-        safe_kind = "manga"
-    else:
+    """Fetch and cache a fallback cover/portrait from AniList, MyAnimeList (Jikan), or Shikimori GraphQL."""
+    allowed_kinds = {
+        "anime": "anime",
+        "manga": "manga",
+        "character": "character",
+        "person": "person",
+    }
+    safe_kind = allowed_kinds.get(str(media_type).lower())
+    if not safe_kind:
         return jsonify({"error": "Invalid media target"}), 400
 
     safe_id = int(mal_id)

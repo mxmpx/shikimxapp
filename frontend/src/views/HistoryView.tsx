@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { fetchHistory } from '../api/client'
+import { POSTER_PLACEHOLDER } from '../utils/placeholders'
 
 interface HistoryViewProps {
   onOpenAnime: (id: number) => void
@@ -203,12 +204,8 @@ export function HistoryView({ onOpenAnime, onOpenManga }: HistoryViewProps) {
                     decoding="async"
                     onError={(e) => {
                       const targetEl = e.currentTarget as HTMLImageElement
-                      if (
-                        targetEl.src !==
-                        'https://shikimori.io/assets/globals/missing_original.jpg'
-                      ) {
-                        targetEl.src =
-                          'https://shikimori.io/assets/globals/missing_original.jpg'
+                      if (targetEl.src !== POSTER_PLACEHOLDER) {
+                        targetEl.src = POSTER_PLACEHOLDER
                       }
                     }}
                     style={{

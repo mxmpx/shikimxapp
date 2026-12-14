@@ -1,7 +1,11 @@
+import html as html_lib
+import re
 import time
 import json
 import threading
 import logging
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from urllib.parse import urlparse
 import requests
 from flask import Blueprint, jsonify, session, request, Response, stream_with_context
@@ -36,6 +40,8 @@ logger = logging.getLogger("shikimxapp.anime")
 
 _anime_base_cache = BoundedDict(maxsize=500)
 _anime_cache_lock = threading.Lock()
+_episodes_meta_cache = BoundedDict(maxsize=300)
+_episodes_meta_lock = threading.Lock()
 
 try:
     from services.video_aggregator import video_aggregator
@@ -116,6 +122,17 @@ def _build_anime_from_graphql(a, anime_id):
     scored_by = sum(int(s.get("count") or 0) for s in scores_stats if isinstance(s, dict)) or None
     licensors = [str(l) for l in (a.get("licensors") or []) if l]
 
+    themes = [
+        g.get("russian") or g.get("name")
+        for g in (a.get("genres") or [])
+        if isinstance(g, dict) and (g.get("kind") or "").lower() == "theme"
+    ]
+    genres_only = [
+        g.get("russian") or g.get("name")
+        for g in (a.get("genres") or [])
+        if isinstance(g, dict) and (g.get("kind") or "").lower() != "theme"
+    ]
+
     return {
         "id": a.get("id"),
         "name": a.get("name"),
@@ -127,11 +144,13 @@ def _build_anime_from_graphql(a, anime_id):
         "status": status_map.get(a.get("status"), a.get("status")),
         "episodes": a.get("episodes"),
         "episodes_aired": a.get("episodesAired") or a.get("episodes_aired"),
+        "next_episode_at": a.get("nextEpisodeAt") or "",
         "duration": a.get("duration"),
         "aired_on": aired_on,
         "released_on": released_on,
         "rating": (a.get("rating") or "").upper(),
-        "genres": genres,
+        "genres": genres_only if themes else genres,
+        "themes": themes,
         "studios": studios,
         "fandate": None,
         "franchise": a.get("franchise"),
@@ -195,11 +214,21 @@ def _build_anime_result(data, anime_id, characters_data=None):
         "status": status_map.get(data.get("status"), data.get("status")),
         "episodes": data.get("episodes"),
         "episodes_aired": data.get("episodes_aired"),
+        "next_episode_at": data.get("next_episode_at") or "",
         "duration": data.get("duration"),
         "aired_on": data.get("aired_on"),
         "released_on": data.get("released_on"),
         "rating": (data.get("rating") or "").upper(),
-        "genres": genres,
+        "genres": [
+            g.get("russian") or g.get("name")
+            for g in (data.get("genres") or [])
+            if isinstance(g, dict) and (g.get("kind") or "").lower() != "theme"
+        ] or genres,
+        "themes": [
+            g.get("russian") or g.get("name")
+            for g in (data.get("genres") or [])
+            if isinstance(g, dict) and (g.get("kind") or "").lower() == "theme"
+        ],
         "studios": studios,
         "fandate": data.get("fandate"),
         "franchise": data.get("franchise"),
@@ -245,8 +274,8 @@ def _get_cached_external_links_or_fetch_bg(anime_id: int) -> list:
         row = conn.execute("SELECT data, expires_at FROM api_cache WHERE url = ?", (ext_url,)).fetchone()
         if row and now < row["expires_at"]:
             return json.loads(row["data"])
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("External links cache read failed for anime %s: %s", anime_id, exc)
     finally:
         if conn is not None:
             conn.close()
@@ -255,13 +284,13 @@ def _get_cached_external_links_or_fetch_bg(anime_id: int) -> list:
     def _bg_fetch_ext():
         try:
             fetch_cached_api(ext_url, {"User-Agent": APP_NAME}, ttl=86400)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("Background external links fetch failed for anime %s: %s", anime_id, exc)
 
     try:
         background_executor.submit(_bg_fetch_ext)
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("Failed to submit external links background fetch for anime %s: %s", anime_id, exc)
 
     return []
 
@@ -332,6 +361,7 @@ def get_anime_details(anime_id):
         status
         episodes
         episodesAired
+        nextEpisodeAt
         duration
         rating
         descriptionHtml
@@ -339,7 +369,7 @@ def get_anime_details(anime_id):
         airedOn { year date }
         releasedOn { year date }
         poster { originalUrl mainUrl }
-        genres { id name russian }
+        genres { id name russian kind }
         studios { id name }
         synonyms
         japanese
@@ -445,7 +475,7 @@ def get_anime_community_members(anime_id):
         # Fetch real user rates for this anime from Shikimori
         rates_url = f"{SHIKIMORI_BASE}/api/v2/user_rates?target_id={anime_id}&target_type=Anime&limit=40"
         headers = {"User-Agent": APP_NAME}
-        raw_rates = fetch_cached_api(rates_url, headers, ttl=3600) or []
+        raw_rates = fetch_cached_api(rates_url, headers, ttl=3600, max_retries=2, timeout=4.0) or []
 
         status_map = {
             "watching": ("Смотрю", "#38bdf8"),
@@ -603,6 +633,31 @@ def get_anicli_stream(anime_id):
     return jsonify(data)
 
 
+def _resolve_entity_poster_graphql(entity_type: str, entity_id: int) -> str:
+    """Resolve high-res poster URL via Shikimori GraphQL when REST returns missing_original."""
+    if entity_type not in ("characters", "people"):
+        return ""
+    query = f"""
+    query ($ids: String) {{
+      {entity_type}(ids: $ids, limit: 1) {{
+        id
+        poster {{ originalUrl mainUrl }}
+      }}
+    }}
+    """
+    try:
+        gql = fetch_graphql(query, {"ids": str(entity_id)}, ttl=86400)
+        items = gql.get(entity_type) if isinstance(gql, dict) else None
+        if isinstance(items, list) and items:
+            p = items[0].get("poster") or {}
+            raw = p.get("originalUrl") or p.get("mainUrl") or ""
+            if raw:
+                return fix_image_url(raw, high_res=True)
+    except Exception as exc:
+        logger.debug("GraphQL poster fallback failed for %s/%s: %s", entity_type, entity_id, exc)
+    return ""
+
+
 @anime_bp.route("/api/character/<int:char_id>", methods=["GET"])
 @api_route
 def get_character_details(char_id):
@@ -614,7 +669,11 @@ def get_character_details(char_id):
         logger.warning("Character data unavailable for char_id=%s", char_id)
         raise AppError("Не удалось получить данные о персонаже", 502)
 
-    poster = fix_image_url(data.get("image"))
+    poster = fix_image_url(data.get("image"), high_res=True)
+    if not poster or "missing_" in poster:
+        gql_poster = _resolve_entity_poster_graphql("characters", char_id)
+        if gql_poster:
+            poster = gql_poster
     animes = [
         {
             "id": a.get("id"),
@@ -657,12 +716,129 @@ def get_character_details(char_id):
         "name": data.get("name"),
         "russian": data.get("russian") or data.get("name"),
         "japanese": data.get("japanese") or "",
+        "altname": data.get("altname") or "",
+        "synonyms": data.get("synonyms") or [],
         "image": poster,
         "description": data.get("description_html") or data.get("description") or "",
         "animes": animes,
         "mangas": mangas,
         "seyu": seyu,
-        "shikimori_url": shiki_url(data.get('url'))
+        "shikimori_url": shiki_url(data.get("url"), f"{SHIKIMORI_BASE}/characters/{char_id}"),
+    })
+
+
+def _format_shiki_date_obj(date_obj) -> str:
+    """Format Shikimori {year, month, day} dict into DD.MM.YYYY or YYYY."""
+    if not isinstance(date_obj, dict):
+        return ""
+    y = date_obj.get("year")
+    m = date_obj.get("month")
+    d = date_obj.get("day")
+    if y and m and d:
+        return f"{int(d):02d}.{int(m):02d}.{int(y)}"
+    if y and m:
+        return f"{int(m):02d}.{int(y)}"
+    if y:
+        return str(y)
+    return ""
+
+
+@anime_bp.route("/api/person/<int:person_id>", methods=["GET"])
+@api_route
+def get_person_details(person_id):
+    headers = {"User-Agent": APP_NAME}
+    url = f"{SHIKIMORI_BASE}/api/people/{person_id}"
+
+    data = fetch_cached_api(url, headers, ttl=3600)
+    if not data or not isinstance(data, dict):
+        logger.warning("Person data unavailable for person_id=%s", person_id)
+        raise AppError("Не удалось получить данные о персоне", 502)
+
+    poster = fix_image_url(data.get("image"), high_res=True)
+    if not poster or "missing_" in poster:
+        gql_poster = _resolve_entity_poster_graphql("people", person_id)
+        if gql_poster:
+            poster = gql_poster
+
+    # Voice acting roles: pair characters with animes
+    voice_roles = []
+    for entry in data.get("roles") or []:
+        if not isinstance(entry, dict):
+            continue
+        chars = [
+            {
+                "id": c.get("id"),
+                "name": c.get("russian") or c.get("name"),
+                "original_name": c.get("name") or "",
+                "image": fix_image_url(c.get("image")),
+            }
+            for c in (entry.get("characters") or [])
+            if isinstance(c, dict) and c.get("id")
+        ]
+        animes = [
+            {
+                "id": a.get("id"),
+                "name": a.get("russian") or a.get("name"),
+                "original_name": a.get("name") or "",
+                "kind": (a.get("kind") or "").upper(),
+                "score": str(a.get("score")) if a.get("score") else "",
+                "image": fix_image_url(a.get("image")),
+            }
+            for a in (entry.get("animes") or [])
+            if isinstance(a, dict) and a.get("id")
+        ]
+        if chars or animes:
+            voice_roles.append({"characters": chars, "animes": animes})
+
+    # Staff / author works (anime & manga)
+    works = []
+    for w in data.get("works") or []:
+        if not isinstance(w, dict):
+            continue
+        anime_obj = w.get("anime")
+        manga_obj = w.get("manga")
+        target = anime_obj or manga_obj
+        if not isinstance(target, dict) or not target.get("id"):
+            continue
+        works.append({
+            "id": target.get("id"),
+            "media_type": "anime" if anime_obj else "manga",
+            "name": target.get("russian") or target.get("name"),
+            "original_name": target.get("name") or "",
+            "kind": (target.get("kind") or "").upper(),
+            "score": str(target.get("score")) if target.get("score") else "",
+            "role": w.get("role") or "",
+            "image": fix_image_url(target.get("image")),
+        })
+
+    grouped_roles = [
+        {"role": str(pair[0]), "count": int(pair[1])}
+        for pair in (data.get("groupped_roles") or [])
+        if isinstance(pair, (list, tuple)) and len(pair) >= 2
+    ]
+
+    website = (data.get("website") or "").strip()
+    if website and not website.startswith(("http://", "https://")):
+        website = ""
+
+    logger.debug(
+        "Person loaded: person_id=%s voice_roles=%d works=%d",
+        person_id, len(voice_roles), len(works)
+    )
+    return jsonify({
+        "id": data.get("id"),
+        "name": data.get("name") or "",
+        "russian": data.get("russian") or data.get("name") or "",
+        "japanese": data.get("japanese") or "",
+        "job_title": data.get("job_title") or "",
+        "birth_on": _format_shiki_date_obj(data.get("birth_on")),
+        "deceased_on": _format_shiki_date_obj(data.get("deceased_on")),
+        "website": website,
+        "image": poster,
+        "grouped_roles": grouped_roles,
+        "roles": voice_roles,
+        "works": works,
+        "shikimori_url": shiki_url(data.get("url"), f"{SHIKIMORI_BASE}/people/{person_id}"),
     })
 
 
@@ -678,19 +854,105 @@ def get_club_details(club_id):
         raise AppError("Не удалось получить данные о клубе", 502)
 
     logo = fix_image_url(data.get("logo") or data.get("image"))
-    members = data.get("members") or []
-    if not isinstance(members, list):
-        members = []
+    raw_members = data.get("members") or []
+    if not isinstance(raw_members, list):
+        raw_members = []
 
-    logger.debug("Club loaded: club_id=%s members=%d", club_id, len(members))
+    members_preview = [
+        {
+            "id": m.get("id"),
+            "nickname": m.get("nickname") or "",
+            "avatar": fix_image_url(m.get("image") or m.get("avatar")),
+        }
+        for m in raw_members[:60]
+        if isinstance(m, dict) and m.get("id")
+    ]
+
+    def _norm_media(raw_list):
+        if not isinstance(raw_list, list):
+            return []
+        return [
+            {
+                "id": item.get("id"),
+                "name": item.get("russian") or item.get("name") or "",
+                "original_name": item.get("name") or "",
+                "kind": (item.get("kind") or "").upper(),
+                "score": str(item.get("score")) if item.get("score") and str(item.get("score")) != "0.0" else "",
+                "image": fix_image_url(item.get("image")),
+            }
+            for item in raw_list
+            if isinstance(item, dict) and item.get("id")
+        ]
+
+    animes_list = _norm_media(data.get("animes"))
+    mangas_list = _norm_media(data.get("mangas"))
+    characters_list = _norm_media(data.get("characters"))
+
+    raw_images = data.get("images") or []
+    images_list = [
+        {
+            "id": img.get("id"),
+            "original_url": fix_image_url(img.get("original_url") or img.get("main_url") or ""),
+            "preview_url": fix_image_url(img.get("preview_url") or img.get("main_url") or img.get("original_url") or ""),
+        }
+        for img in (raw_images if isinstance(raw_images, list) else [])
+        if isinstance(img, dict) and (img.get("original_url") or img.get("preview_url") or img.get("main_url"))
+    ]
+
+    logger.debug(
+        "Club loaded: club_id=%s members=%d animes=%d mangas=%d chars=%d images=%d",
+        club_id, len(raw_members), len(animes_list), len(mangas_list), len(characters_list), len(images_list)
+    )
     return jsonify({
         "id": data.get("id"),
         "name": data.get("name"),
         "image": logo,
+        "topic_id": data.get("topic_id") or data.get("thread_id"),
         "is_private": data.get("join_policy") == "owner_invitation",
-        "members_count": len(members),
-        "description": data.get("description_html") or data.get("description") or "Описание отсутствует.",
-        "shikimori_url": f"{SHIKIMORI_BASE}/clubs/{data.get('id')}"
+        "is_censored": bool(data.get("is_censored")),
+        "join_policy": data.get("join_policy") or "",
+        "comment_policy": data.get("comment_policy") or "",
+        "members_count": len(raw_members),
+        "members": members_preview,
+        "animes_count": len(animes_list),
+        "animes": animes_list,
+        "mangas_count": len(mangas_list),
+        "mangas": mangas_list,
+        "characters_count": len(characters_list),
+        "characters": characters_list,
+        "images_count": len(images_list),
+        "images": images_list,
+        "description": data.get("description_html") or data.get("description") or "",
+        "shikimori_url": f"{SHIKIMORI_BASE}/clubs/{data.get('id')}",
+    })
+
+
+@anime_bp.route("/api/club/<int:club_id>/content", methods=["GET"])
+@api_route
+def get_club_content(club_id):
+    headers = {"User-Agent": APP_NAME}
+
+    def _fetch_list(sub: str):
+        raw = fetch_cached_api(f"{SHIKIMORI_BASE}/api/clubs/{club_id}/{sub}?limit=30", headers, ttl=1800)
+        if not isinstance(raw, list):
+            return []
+        return [
+            {
+                "id": item.get("id"),
+                "name": item.get("russian") or item.get("name") or "",
+                "original_name": item.get("name") or "",
+                "kind": (item.get("kind") or "").upper(),
+                "score": str(item.get("score")) if item.get("score") else "",
+                "image": fix_image_url(item.get("image")),
+            }
+            for item in raw
+            if isinstance(item, dict) and item.get("id")
+        ]
+
+    return jsonify({
+        "animes": _fetch_list("animes"),
+        "mangas": _fetch_list("mangas"),
+        "characters": _fetch_list("characters"),
     })
 
 
@@ -869,3 +1131,332 @@ def get_anime_external_scores(anime_id):
         **scores,
         "external_links": links,
     })
+
+
+@anime_bp.route("/api/anime/<int:anime_id>/tooltip", methods=["GET"])
+@api_route
+def get_anime_tooltip(anime_id):
+    """Lightweight cached metadata for AnimeCard hover popover (single GraphQL call)."""
+    headers = {"User-Agent": APP_NAME}
+    gql_query = """
+    query AnimeTooltip($ids: String!) {
+      animes(ids: $ids, limit: 1) {
+        id
+        name
+        russian
+        score
+        kind
+        status
+        rating
+        episodes
+        episodesAired
+        airedOn { year }
+        description
+        studios { name }
+        genres { russian name kind }
+      }
+    }
+    """
+    data = fetch_graphql(gql_query, {"ids": str(anime_id)}, headers=headers, ttl=3600)
+    animes = data.get("animes") if isinstance(data, dict) else None
+    item = animes[0] if isinstance(animes, list) and animes else None
+    if not isinstance(item, dict):
+        raise AppError("Не удалось загрузить превью аниме", 502)
+
+    raw_desc = (item.get("description") or "").strip()
+    # Clean Shikimori BBCode tags like [character=123]Маомао[/character], [b]...[/b]
+    clean_desc = re.sub(r"\[/?[a-zA-Z0-9_]+(?:=[^\]]*)?\]", "", raw_desc)
+    clean_desc = re.sub(r"\s+", " ", clean_desc).strip()
+    if len(clean_desc) > 220:
+        clean_desc = clean_desc[:217].rstrip() + "…"
+
+    genres_list = []
+    themes_list = []
+    for g in item.get("genres") or []:
+        if not isinstance(g, dict):
+            continue
+        label = (g.get("russian") or g.get("name") or "").strip()
+        if not label:
+            continue
+        if (g.get("kind") or "").lower() == "theme":
+            themes_list.append(label)
+        else:
+            genres_list.append(label)
+
+    studios_list = [
+        (s.get("name") or "").strip()
+        for s in (item.get("studios") or [])
+        if isinstance(s, dict) and (s.get("name") or "").strip()
+    ]
+
+    aired_on = item.get("airedOn") if isinstance(item.get("airedOn"), dict) else {}
+    rating_map = {
+        "g": "G",
+        "pg": "PG",
+        "pg_13": "PG-13",
+        "r": "R-17",
+        "r_plus": "R+",
+        "rx": "Rx",
+    }
+    raw_rating = (item.get("rating") or "").lower()
+
+    user_rate = fetch_user_rate(anime_id, "Anime")
+    rate_summary = None
+    if isinstance(user_rate, dict) and user_rate.get("status"):
+        rate_summary = {
+            "status": user_rate.get("status"),
+            "score": user_rate.get("score") or 0,
+            "episodes": user_rate.get("episodes") or 0,
+        }
+
+    return jsonify({
+        "id": int(item.get("id") or anime_id),
+        "title": item.get("russian") or item.get("name") or "",
+        "original_title": item.get("name") or "",
+        "description": clean_desc,
+        "kind": (item.get("kind") or "").lower(),
+        "status": (item.get("status") or "").lower(),
+        "rating": rating_map.get(raw_rating, ""),
+        "year": aired_on.get("year") or "",
+        "episodes": item.get("episodes") or 0,
+        "episodes_aired": item.get("episodesAired") or 0,
+        "score": float(item.get("score") or 0),
+        "studios": studios_list[:3],
+        "genres": genres_list[:5],
+        "themes": themes_list[:4],
+        "user_rate": rate_summary,
+    })
+
+
+_MAL_EP_ROW_RE = re.compile(
+    r'<tr[^>]*class="[^"]*episode-list-data[^"]*"[^>]*>(.*?)</tr>',
+    re.IGNORECASE | re.DOTALL,
+)
+_MAL_EP_NUM_RE = re.compile(
+    r'class="[^"]*episode-number[^"]*"[^>]*?(?:data-raw="(\d+)"[^>]*>|>(\d+)<)',
+    re.IGNORECASE | re.DOTALL,
+)
+_MAL_EP_TITLE_CELL_RE = re.compile(
+    r'<td[^>]*class="[^"]*episode-title[^"]*"[^>]*>(.*?)</td>',
+    re.IGNORECASE | re.DOTALL,
+)
+_MAL_EP_TITLE_LINK_RE = re.compile(
+    r'<a[^>]*class="[^"]*fw-b[^"]*"[^>]*>(.*?)</a>',
+    re.IGNORECASE | re.DOTALL,
+)
+_MAL_EP_TYPE_BADGE_RE = re.compile(
+    r'<span[^>]*class="[^"]*icon-episode-type-bg[^"]*"[^>]*>(.*?)</span>',
+    re.IGNORECASE | re.DOTALL,
+)
+_MAL_EP_AIRED_RE = re.compile(
+    r'<td[^>]*class="[^"]*episode-aired[^"]*"[^>]*>(.*?)</td>',
+    re.IGNORECASE | re.DOTALL,
+)
+
+
+def _parse_mal_aired_date(raw_aired: str) -> str:
+    text = html_lib.unescape(re.sub(r"<[^>]+>", "", raw_aired or "")).strip()
+    if not text or text.upper() == "N/A":
+        return ""
+    for fmt in ("%b %d, %Y", "%b %Y", "%Y-%m-%d"):
+        try:
+            return datetime.strptime(text, fmt).strftime("%Y-%m-%d")
+        except ValueError:
+            continue
+    return ""
+
+
+def _parse_mal_episodes_html(html_text: str) -> list[dict]:
+    parsed: list[dict] = []
+    for row_html in _MAL_EP_ROW_RE.findall(html_text or ""):
+        num_m = _MAL_EP_NUM_RE.search(row_html)
+        if not num_m:
+            continue
+        ep_num = int(num_m.group(1) or num_m.group(2))
+        if ep_num <= 0:
+            continue
+
+        title = ""
+        is_filler = False
+        is_recap = False
+        title_cell_m = _MAL_EP_TITLE_CELL_RE.search(row_html)
+        if title_cell_m:
+            cell_html = title_cell_m.group(1)
+            link_m = _MAL_EP_TITLE_LINK_RE.search(cell_html)
+            if link_m:
+                title = html_lib.unescape(re.sub(r"<[^>]+>", "", link_m.group(1))).strip()
+            for badge_html in _MAL_EP_TYPE_BADGE_RE.findall(cell_html):
+                badge_text = html_lib.unescape(re.sub(r"<[^>]+>", "", badge_html)).strip().lower()
+                if "filler" in badge_text:
+                    is_filler = True
+                if "recap" in badge_text:
+                    is_recap = True
+
+        aired = ""
+        aired_m = _MAL_EP_AIRED_RE.search(row_html)
+        if aired_m:
+            aired = _parse_mal_aired_date(aired_m.group(1))
+
+        parsed.append({
+            "number": ep_num,
+            "title": title,
+            "aired": aired,
+            "filler": is_filler,
+            "recap": is_recap,
+        })
+    return parsed
+
+
+def _fetch_mal_episodes_direct(anime_id: int, max_pages: int = 6) -> dict[str, dict]:
+    """Прямой быстрый парсинг списка серий с MyAnimeList (работает даже когда Jikan недоступен)."""
+    headers = {
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+        ),
+        "Accept-Language": "en-US,en;q=0.9",
+    }
+
+    def _fetch_page(offset: int) -> list[dict]:
+        url = f"https://myanimelist.net/anime/{anime_id}/_/episode"
+        params = {"offset": offset} if offset > 0 else None
+        try:
+            resp = requests.get(url, params=params, headers=headers, timeout=6)
+            if resp.status_code != 200 or not resp.text:
+                return []
+            return _parse_mal_episodes_html(resp.text)
+        except Exception as exc:
+            logger.debug("MAL episodes page fetch failed for %s offset=%s: %s", anime_id, offset, exc)
+            return []
+
+    first_page = _fetch_page(0)
+    if not first_page:
+        return {}
+
+    episodes: dict[str, dict] = {str(ep["number"]): ep for ep in first_page}
+
+    if len(first_page) >= 100 and max_pages > 1:
+        offsets = [i * 100 for i in range(1, max_pages)]
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            for page_items in pool.map(_fetch_page, offsets):
+                if not page_items:
+                    break
+                for ep in page_items:
+                    episodes[str(ep["number"])] = ep
+                if len(page_items) < 100:
+                    break
+
+    return episodes
+
+
+def _fetch_jikan_episodes_meta(anime_id: int) -> dict:
+    """Получить названия, даты выхода и метки филлеров/рекапов серий (MAL напрямую + фоллбэк Jikan v4)."""
+    now = time.time()
+    cache_key = f"mal:episodes_meta:v2:{anime_id}"
+
+    with _episodes_meta_lock:
+        cached = _episodes_meta_cache.get(anime_id)
+        if cached and cached["exp"] > now:
+            return cached["data"]
+
+    try:
+        with get_connection() as conn:
+            row = conn.execute(
+                "SELECT data, expires_at FROM api_cache WHERE cache_key = ?",
+                (cache_key,),
+            ).fetchone()
+            if row and row["expires_at"] and float(row["expires_at"]) > now:
+                parsed = json.loads(row["data"])
+                if isinstance(parsed, dict) and "episodes" in parsed:
+                    with _episodes_meta_lock:
+                        _episodes_meta_cache[anime_id] = {
+                            "data": parsed,
+                            "exp": float(row["expires_at"]),
+                        }
+                    return parsed
+    except Exception as exc:
+        logger.debug("episodes_meta sqlite read failed for %s: %s", anime_id, exc)
+
+    # 1. Direct MAL episodes page (fast & reliable)
+    episodes = _fetch_mal_episodes_direct(anime_id, max_pages=6)
+
+    # 2. Fallback to Jikan API v4 if direct MAL returned empty
+    if not episodes:
+        headers = {
+            "Accept": "application/json",
+            "User-Agent": f"{APP_NAME}/2.0",
+        }
+        max_pages = 6
+        for page in range(1, max_pages + 1):
+            try:
+                resp = requests.get(
+                    f"https://api.jikan.moe/v4/anime/{anime_id}/episodes",
+                    params={"page": page},
+                    headers=headers,
+                    timeout=4,
+                )
+                if resp.status_code != 200:
+                    break
+                payload = resp.json()
+            except Exception as exc:
+                logger.debug("Jikan episodes fallback failed for %s page %s: %s", anime_id, page, exc)
+                break
+
+            items = payload.get("data") if isinstance(payload, dict) else None
+            if not isinstance(items, list) or not items:
+                break
+
+            for ep in items:
+                if not isinstance(ep, dict):
+                    continue
+                ep_num = ep.get("mal_id")
+                if not isinstance(ep_num, int) or ep_num <= 0:
+                    continue
+                raw_title = (ep.get("title") or ep.get("title_romanji") or "").strip()
+                raw_aired = str(ep.get("aired") or "").strip()
+                aired_date = raw_aired[:10] if len(raw_aired) >= 10 else ""
+                episodes[str(ep_num)] = {
+                    "number": ep_num,
+                    "title": raw_title,
+                    "aired": aired_date,
+                    "filler": bool(ep.get("filler")),
+                    "recap": bool(ep.get("recap")),
+                }
+
+            pagination = payload.get("pagination") if isinstance(payload, dict) else None
+            if not isinstance(pagination, dict) or not pagination.get("has_next_page"):
+                break
+
+    filler_count = sum(1 for ep in episodes.values() if ep.get("filler"))
+    recap_count = sum(1 for ep in episodes.values() if ep.get("recap"))
+
+    result = {
+        "anime_id": int(anime_id),
+        "episodes": episodes,
+        "filler_count": filler_count,
+        "recap_count": recap_count,
+    }
+    ttl = 86400 if episodes else 900
+    exp = now + ttl
+
+    with _episodes_meta_lock:
+        _episodes_meta_cache[anime_id] = {"data": result, "exp": exp}
+
+    try:
+        with get_connection() as conn:
+            conn.execute(
+                "INSERT OR REPLACE INTO api_cache (cache_key, data, expires_at) VALUES (?, ?, ?)",
+                (cache_key, json.dumps(result, ensure_ascii=False), exp),
+            )
+            conn.commit()
+    except Exception as exc:
+        logger.debug("episodes_meta sqlite write failed for %s: %s", anime_id, exc)
+
+    return result
+
+
+@anime_bp.route('/api/anime/<int:anime_id>/episodes_meta')
+@api_route
+def get_anime_episodes_meta(anime_id):
+    """Метаданные серий (название, дата выхода, филлер/рекап) из Jikan/MAL."""
+    return jsonify(_fetch_jikan_episodes_meta(anime_id))

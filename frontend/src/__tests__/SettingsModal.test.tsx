@@ -24,7 +24,9 @@ describe('SettingsModal', () => {
       </ToastProvider>
     )
 
-    expect(screen.getByRole('heading', { name: 'Настройки' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'Настройки' })
+    ).toBeInTheDocument()
     expect(screen.getByText('Акцентный цвет')).toBeInTheDocument()
 
     // Switch to Player tab

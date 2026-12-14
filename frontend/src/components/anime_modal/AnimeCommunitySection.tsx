@@ -1,6 +1,8 @@
 import React from 'react'
 import { AnimeCommunityData } from '../../types/anime'
+import { useEntityModal } from '../../context/ModalStackContext'
 import { SectionLabel } from '../AnimeModalIcons'
+import { AVATAR_PLACEHOLDER } from '../../utils/placeholders'
 
 interface AnimeCommunitySectionProps {
   community: AnimeCommunityData | null
@@ -9,6 +11,7 @@ interface AnimeCommunitySectionProps {
 export function AnimeCommunitySection({
   community,
 }: AnimeCommunitySectionProps) {
+  const { openUser } = useEntityModal()
   return (
     <>
       {/* ── Friends / Community Watchers Status ── */}
@@ -46,13 +49,13 @@ export function AnimeCommunitySection({
             ? community.friends
             : community?.community_watchers || []
           ).map((fr) => (
-            <a
+            <button
               key={fr.id}
-              href={`https://shikimori.io/${encodeURIComponent(fr.name)}`}
-              target="_blank"
-              rel="noopener noreferrer"
+              type="button"
+              onClick={() => openUser(Number(fr.id))}
               className="reveal-item"
               style={{
+                width: '100%',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
@@ -61,6 +64,7 @@ export function AnimeCommunitySection({
                 background: 'rgba(255,255,255,0.02)',
                 border: '1px solid var(--card-border)',
                 textDecoration: 'none',
+                cursor: 'pointer',
                 transition: 'background 0.15s ease',
               }}
               onMouseEnter={(e) => {
@@ -69,7 +73,7 @@ export function AnimeCommunitySection({
               onMouseLeave={(e) => {
                 e.currentTarget.style.background = 'rgba(255,255,255,0.02)'
               }}
-              title={`Открыть профиль ${fr.name} на Shikimori`}
+              title={`Открыть профиль ${fr.name}`}
             >
               <div
                 style={{
@@ -79,21 +83,14 @@ export function AnimeCommunitySection({
                 }}
               >
                 <img
-                  src={
-                    fr.avatar ||
-                    'https://shikimori.io/assets/globals/missing_avatar.jpg'
-                  }
+                  src={fr.avatar || AVATAR_PLACEHOLDER}
                   alt={fr.name}
                   loading="lazy"
                   decoding="async"
                   onError={(e) => {
                     const target = e.currentTarget as HTMLImageElement
-                    if (
-                      target.src !==
-                      'https://shikimori.io/assets/globals/missing_avatar.jpg'
-                    ) {
-                      target.src =
-                        'https://shikimori.io/assets/globals/missing_avatar.jpg'
+                    if (target.src !== AVATAR_PLACEHOLDER) {
+                      target.src = AVATAR_PLACEHOLDER
                     }
                   }}
                   style={{
@@ -126,7 +123,7 @@ export function AnimeCommunitySection({
               >
                 {fr.status}
               </span>
-            </a>
+            </button>
           ))}
         </div>
       </div>
@@ -178,20 +175,21 @@ export function AnimeCommunitySection({
             }}
           >
             {community.favorites.map((u) => (
-              <a
+              <button
                 key={u.id}
-                href={`https://shikimori.io/${encodeURIComponent(u.name)}`}
-                target="_blank"
-                rel="noopener noreferrer"
+                type="button"
+                onClick={() => openUser(Number(u.id))}
                 className="favorite-avatar reveal-pop"
                 style={{
                   aspectRatio: '1/1',
+                  padding: 0,
                   borderRadius: '50%',
                   overflow: 'hidden',
                   border: '1px solid rgba(255,255,255,0.08)',
                   cursor: 'pointer',
                   background: 'rgba(255,255,255,0.05)',
-                  transition: 'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease',
+                  transition:
+                    'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease',
                   display: 'block',
                 }}
                 onMouseEnter={(e) => {
@@ -210,21 +208,14 @@ export function AnimeCommunitySection({
                 title={`${u.name} (${u.status})`}
               >
                 <img
-                  src={
-                    u.avatar ||
-                    'https://shikimori.io/assets/globals/missing_avatar.jpg'
-                  }
+                  src={u.avatar || AVATAR_PLACEHOLDER}
                   alt={u.name}
                   loading="lazy"
                   decoding="async"
                   onError={(e) => {
                     const target = e.currentTarget as HTMLImageElement
-                    if (
-                      target.src !==
-                      'https://shikimori.io/assets/globals/missing_avatar.jpg'
-                    ) {
-                      target.src =
-                        'https://shikimori.io/assets/globals/missing_avatar.jpg'
+                    if (target.src !== AVATAR_PLACEHOLDER) {
+                      target.src = AVATAR_PLACEHOLDER
                     }
                   }}
                   style={{
@@ -234,7 +225,7 @@ export function AnimeCommunitySection({
                     display: 'block',
                   }}
                 />
-              </a>
+              </button>
             ))}
           </div>
         </div>

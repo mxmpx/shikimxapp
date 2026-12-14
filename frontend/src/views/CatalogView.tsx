@@ -3,8 +3,16 @@ import { CatalogItem } from '../types/anime'
 import { fetchCatalog } from '../api/client'
 import { AnimeCard } from '../components/AnimeCard'
 
+export interface CatalogInitialFilter {
+  genre?: string
+  season?: string
+  label?: string
+  tick?: number
+}
+
 interface CatalogViewProps {
   onOpenAnime: (id: number) => void
+  initialFilter?: CatalogInitialFilter | null
 }
 
 const GENRES = [
@@ -20,14 +28,33 @@ const GENRES = [
   { id: '37', label: 'Сверхъестественное' },
 ]
 
-export function CatalogView({ onOpenAnime }: CatalogViewProps) {
+export function CatalogView({ onOpenAnime, initialFilter }: CatalogViewProps) {
   const [items, setItems] = useState<CatalogItem[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [selectedGenre, setSelectedGenre] = useState('')
+  const [selectedGenre, setSelectedGenre] = useState(initialFilter?.genre || '')
+  const [selectedSeason, setSelectedSeason] = useState(
+    initialFilter?.season || ''
+  )
+  const [customFilterLabel, setCustomFilterLabel] = useState(
+    initialFilter?.label || ''
+  )
   const [order, setOrder] = useState('popularity')
   const [page, setPage] = useState(1)
   const [reloadTick, setReloadTick] = useState(0)
+
+  useEffect(() => {
+    if (!initialFilter) return
+    setSelectedGenre(initialFilter.genre || '')
+    setSelectedSeason(initialFilter.season || '')
+    setCustomFilterLabel(initialFilter.label || '')
+    setPage(1)
+  }, [
+    initialFilter?.genre,
+    initialFilter?.season,
+    initialFilter?.label,
+    initialFilter?.tick,
+  ])
 
   useEffect(() => {
     let cancelled = false
@@ -36,6 +63,7 @@ export function CatalogView({ onOpenAnime }: CatalogViewProps) {
     fetchCatalog({
       page,
       genre: selectedGenre,
+      season: selectedSeason,
       order,
     })
       .then((data) => {
@@ -53,7 +81,7 @@ export function CatalogView({ onOpenAnime }: CatalogViewProps) {
     return () => {
       cancelled = true
     }
-  }, [page, selectedGenre, order, reloadTick])
+  }, [page, selectedGenre, selectedSeason, order, reloadTick])
 
   return (
     <div className="page-container">
@@ -127,6 +155,54 @@ export function CatalogView({ onOpenAnime }: CatalogViewProps) {
           </select>
         </div>
       </div>
+
+      {/* Active Season / Custom Genre Filter Pill */}
+      {(selectedSeason ||
+        (selectedGenre && !GENRES.some((g) => g.id === selectedGenre))) && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            marginBottom: 14,
+            flexWrap: 'wrap',
+          }}
+        >
+          <span style={{ fontSize: 12, color: 'var(--text-dim)' }}>
+            Активный фильтр:
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedSeason('')
+              if (
+                selectedGenre &&
+                !GENRES.some((g) => g.id === selectedGenre)
+              ) {
+                setSelectedGenre('')
+              }
+              setCustomFilterLabel('')
+              setPage(1)
+            }}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              padding: '4px 10px',
+              borderRadius: 8,
+              border: '1px solid rgba(var(--accent-rgb), 0.45)',
+              background: 'rgba(var(--accent-rgb), 0.16)',
+              color: 'var(--text-primary)',
+              fontSize: 12.5,
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            <span>{customFilterLabel || selectedSeason || selectedGenre}</span>
+            <i className="ti ti-x" style={{ fontSize: 13 }} />
+          </button>
+        </div>
+      )}
 
       {/* Genre Pills Bar */}
       <div

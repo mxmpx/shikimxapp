@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { ForumTopic } from '../types/anime'
 import { fetchForumTopics } from '../api/client'
+import { useEntityModal } from '../context/ModalStackContext'
 
 const FORUM_CATEGORIES = [
   { id: 'all', label: 'Все темы' },
@@ -13,6 +14,7 @@ const FORUM_CATEGORIES = [
 ]
 
 export function ForumView({ initialForum = 'all' }: { initialForum?: string }) {
+  const { openTopic } = useEntityModal()
   const [selectedForum, setSelectedForum] = useState(initialForum)
   const [topics, setTopics] = useState<ForumTopic[]>([])
   const [loading, setLoading] = useState(true)
@@ -242,7 +244,11 @@ export function ForumView({ initialForum = 'all' }: { initialForum?: string }) {
                 <div
                   key={t.id}
                   onClick={() => {
-                    if (t.url) window.open(t.url, '_blank')
+                    if (t.id) {
+                      openTopic(t.id, t.forum_name || 'Форум')
+                    } else if (t.url) {
+                      window.open(t.url, '_blank')
+                    }
                   }}
                   style={{
                     display: 'flex',

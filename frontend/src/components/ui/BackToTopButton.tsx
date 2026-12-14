@@ -11,7 +11,10 @@ export const BackToTopButton: React.FC = () => {
       if (ticking) return
       ticking = true
       window.requestAnimationFrame(() => {
-        if (target instanceof HTMLElement && target.scrollHeight > target.clientHeight) {
+        if (
+          target instanceof HTMLElement &&
+          target.scrollHeight > target.clientHeight
+        ) {
           activeScrollerRef.current = target
           setVisible(target.scrollTop > 360)
         } else {
@@ -42,7 +45,11 @@ export const BackToTopButton: React.FC = () => {
       className="mx-back-to-top"
       onClick={() => {
         const scroller = activeScrollerRef.current
-        if (scroller && document.body.contains(scroller) && scroller.scrollTop > 0) {
+        if (
+          scroller &&
+          document.body.contains(scroller) &&
+          scroller.scrollTop > 0
+        ) {
           scroller.scrollTo({ top: 0, behavior: 'smooth' })
         } else {
           window.scrollTo({ top: 0, behavior: 'smooth' })

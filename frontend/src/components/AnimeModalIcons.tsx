@@ -195,7 +195,8 @@ export function StudioBadge({ name }: { name?: string }) {
         background: 'rgba(9, 4, 16, 0.85)',
         border: '1px solid rgba(40, 199, 146, 0.35)',
         cursor: 'default',
-        transition: 'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease',
+        transition:
+          'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease',
       }}
       title={`Студия: ${name}`}
     >

@@ -31,14 +31,11 @@ import {
   setTvModeEnabled,
 } from './playerPreferences'
 
-export type AccentId = 'indigo' | 'violet' | 'sky' | 'emerald' | 'amber' | 'rose'
+export type AccentId =
+  'indigo' | 'violet' | 'sky' | 'emerald' | 'amber' | 'rose'
 export type CardDensity = 'compact' | 'comfortable' | 'large'
 export type StartTabId =
-  | 'profile'
-  | 'catalog-anime'
-  | 'rates'
-  | 'calendar'
-  | 'top100'
+  'profile' | 'catalog-anime' | 'rates' | 'calendar' | 'top100'
 
 export interface AccentPreset {
   id: AccentId
@@ -153,7 +150,11 @@ const SEEN_ALERTS_KEY = 'shikimx_seen_episode_alerts_v1'
 const SETTINGS_CHANGED_EVENT = 'shikimx:settings-changed'
 
 const VALID_ACCENTS = new Set<AccentId>(ACCENT_PRESETS.map((p) => p.id))
-const VALID_DENSITIES = new Set<CardDensity>(['compact', 'comfortable', 'large'])
+const VALID_DENSITIES = new Set<CardDensity>([
+  'compact',
+  'comfortable',
+  'large',
+])
 const VALID_START_TABS = new Set<StartTabId>([
   'profile',
   'catalog-anime',
@@ -200,7 +201,9 @@ export function sanitizeAppearance(raw: unknown): AppearanceSettings {
     VALID_DENSITIES.has(rawDensity as CardDensity)
       ? (rawDensity as CardDensity)
       : 'comfortable'
-  const reducedMotion = Boolean(obj.reducedMotion ?? obj.reduced_motion ?? false)
+  const reducedMotion = Boolean(
+    obj.reducedMotion ?? obj.reduced_motion ?? false
+  )
   return { accent, cardDensity, reducedMotion }
 }
 
@@ -392,7 +395,7 @@ export function hydrateSettingsFromServer(
     const imageDim =
       bg.image_dim !== undefined
         ? sanitizeBgImageDim(bg.image_dim)
-        : current.background.imageDim ?? 45
+        : (current.background.imageDim ?? 45)
     if (color || image || mode === 'image') {
       current.background = { mode, color, image, imageDim }
       applyBackgroundSettings(current.background)

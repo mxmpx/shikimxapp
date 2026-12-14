@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react'
 import { CritiqueItem } from '../types/anime'
 import { fetchCritiques } from '../api/client'
 import { decodeHtmlEntities } from '../utils/formatters'
+import { useEntityModal } from '../context/ModalStackContext'
+import { POSTER_PLACEHOLDER } from '../utils/placeholders'
 
 interface CritiquesViewProps {
   onOpenAnime: (id: number) => void
@@ -12,6 +14,7 @@ export function CritiquesView({
   onOpenAnime,
   onOpenManga,
 }: CritiquesViewProps) {
+  const { openTopic } = useEntityModal()
   const [critiques, setCritiques] = useState<CritiqueItem[]>([])
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
@@ -234,12 +237,8 @@ export function CritiquesView({
                         decoding="async"
                         onError={(e) => {
                           const target = e.currentTarget as HTMLImageElement
-                          if (
-                            target.src !==
-                            'https://shikimori.io/assets/globals/missing_original.jpg'
-                          ) {
-                            target.src =
-                              'https://shikimori.io/assets/globals/missing_original.jpg'
+                          if (target.src !== POSTER_PLACEHOLDER) {
+                            target.src = POSTER_PLACEHOLDER
                           }
                         }}
                         style={{
@@ -345,14 +344,10 @@ export function CritiquesView({
                           )}
                       </div>
 
-                      <a
-                        href={(
-                          c.url ||
-                          `https://shikimori.io/forum/critiques/${c.id}`
-                        ).replace('shikimori.one', 'shikimori.io')}
-                        target="_blank"
-                        rel="noreferrer"
-                        aria-label={`Читать на Shikimori: ${c.title || 'рецензия'}`}
+                      <button
+                        type="button"
+                        onClick={() => openTopic(c.id, 'Рецензия')}
+                        aria-label={`Читать рецензию: ${c.title || 'рецензия'}`}
                         style={{
                           fontSize: 12,
                           fontWeight: 600,
@@ -364,16 +359,15 @@ export function CritiquesView({
                           flexShrink: 0,
                           padding: '6px 12px',
                           borderRadius: 6,
+                          border: 0,
+                          cursor: 'pointer',
                           background: 'rgba(var(--accent-rgb), 0.08)',
                           minHeight: 32,
                         }}
                       >
-                        Читать на Shikimori{' '}
-                        <i
-                          className="ti ti-external-link"
-                          style={{ fontSize: 11 }}
-                        />
-                      </a>
+                        Читать рецензию{' '}
+                        <i className="ti ti-book" style={{ fontSize: 12 }} />
+                      </button>
                     </div>
 
                     {/* Excerpt */}

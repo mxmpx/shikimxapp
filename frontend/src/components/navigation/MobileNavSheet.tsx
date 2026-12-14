@@ -196,7 +196,8 @@ export function MobileNavSheet({
                         fontWeight: isActive ? 700 : 500,
                         textAlign: 'left',
                         cursor: 'pointer',
-                        transition: 'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease',
+                        transition:
+                          'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease',
                       }}
                     >
                       <i

@@ -102,8 +102,8 @@ def invalidate_user_rates_mem_cache(user_id=None):
         try:
             from flask import session
             user_id = session.get("user_id")
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("Could not read user_id from Flask session during cache invalidation: %s", exc)
     if user_id:
         uid = str(user_id)
         _rates_mem_cache.pop(uid, None)

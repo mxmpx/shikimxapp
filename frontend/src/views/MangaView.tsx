@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { MangaItem } from '../types/anime'
-import { fetchMangaCatalog, prefetchMangaDetails } from '../api/client'
+import { fetchMangaCatalog } from '../api/client'
 import { formatKind } from '../utils/formatters'
 import { SafeImage } from '../components/SafeImage'
+import { AnimeHoverTooltip } from '../components/AnimeHoverTooltip'
 
 interface MangaViewProps {
   onOpenManga: (id: number) => void
@@ -18,6 +19,54 @@ export function MangaView({ onOpenManga }: MangaViewProps) {
   const [debouncedQuery, setDebouncedQuery] = useState('')
   const [page, setPage] = useState(1)
   const [reloadTick, setReloadTick] = useState(0)
+  const [hovered, setHovered] = useState<{
+    item: MangaItem
+    rect: DOMRect
+  } | null>(null)
+  const openTimerRef = useRef<number | null>(null)
+  const closeTimerRef = useRef<number | null>(null)
+
+  const clearHoverTimers = () => {
+    if (openTimerRef.current !== null) {
+      window.clearTimeout(openTimerRef.current)
+      openTimerRef.current = null
+    }
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current)
+      closeTimerRef.current = null
+    }
+  }
+
+  const closeHoverNow = () => {
+    clearHoverTimers()
+    setHovered(null)
+  }
+
+  const scheduleCloseHover = () => {
+    if (openTimerRef.current !== null) {
+      window.clearTimeout(openTimerRef.current)
+      openTimerRef.current = null
+    }
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current)
+    }
+    closeTimerRef.current = window.setTimeout(() => {
+      setHovered(null)
+      closeTimerRef.current = null
+    }, 160)
+  }
+
+  useEffect(() => () => clearHoverTimers(), [])
+
+  useEffect(() => {
+    if (!hovered) return
+    const onScroll = () => setHovered(null)
+    window.addEventListener('scroll', onScroll, {
+      passive: true,
+      capture: true,
+    })
+    return () => window.removeEventListener('scroll', onScroll, true)
+  }, [hovered])
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -256,10 +305,14 @@ export function MangaView({ onOpenManga }: MangaViewProps) {
               key={manga.id}
               role="button"
               tabIndex={0}
-              onClick={() => onOpenManga(manga.id)}
+              onClick={() => {
+                closeHoverNow()
+                onOpenManga(manga.id)
+              }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault()
+                  closeHoverNow()
                   onOpenManga(manga.id)
                 }
               }}
@@ -276,16 +329,31 @@ export function MangaView({ onOpenManga }: MangaViewProps) {
                 position: 'relative',
               }}
               onMouseEnter={(e) => {
-                e.currentTarget.style.transform = 'translateY(-2px)'
-                e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.16)'
-                e.currentTarget.style.boxShadow =
-                  '0 8px 24px rgba(0, 0, 0, 0.45)'
-                prefetchMangaDetails(manga.id)
+                const el = e.currentTarget
+                el.style.transform = 'translateY(-2px)'
+                el.style.borderColor = 'rgba(255, 255, 255, 0.16)'
+                el.style.boxShadow = '0 8px 24px rgba(0, 0, 0, 0.45)'
+                clearHoverTimers()
+                const canHover =
+                  typeof window !== 'undefined' &&
+                  typeof window.matchMedia === 'function' &&
+                  window.matchMedia('(hover: hover) and (pointer: fine)')
+                    .matches
+                if (canHover && manga.id > 0) {
+                  openTimerRef.current = window.setTimeout(() => {
+                    setHovered({
+                      item: manga,
+                      rect: el.getBoundingClientRect(),
+                    })
+                    openTimerRef.current = null
+                  }, 420)
+                }
               }}
               onMouseLeave={(e) => {
                 e.currentTarget.style.transform = 'none'
                 e.currentTarget.style.borderColor = 'var(--card-border)'
                 e.currentTarget.style.boxShadow = 'none'
+                scheduleCloseHover()
               }}
             >
               <div
@@ -299,6 +367,11 @@ export function MangaView({ onOpenManga }: MangaViewProps) {
               >
                 <SafeImage
                   src={manga.image}
+                  fallbackSrc={
+                    manga.id
+                      ? `/api/poster_fallback/manga/${manga.id}`
+                      : undefined
+                  }
                   alt={manga.russian || manga.name}
                   fallbackIcon="ti-book-2"
                   fallbackIconSize={28}
@@ -460,6 +533,23 @@ export function MangaView({ onOpenManga }: MangaViewProps) {
           <i className="ti ti-chevron-right" aria-hidden="true" />
         </button>
       </div>
+
+      {hovered && (
+        <AnimeHoverTooltip
+          anime={hovered.item}
+          mediaType="manga"
+          anchorRect={hovered.rect}
+          onSelect={onOpenManga}
+          onMouseEnter={() => {
+            if (closeTimerRef.current !== null) {
+              window.clearTimeout(closeTimerRef.current)
+              closeTimerRef.current = null
+            }
+          }}
+          onMouseLeave={scheduleCloseHover}
+          onClose={closeHoverNow}
+        />
+      )}
     </div>
   )
 }

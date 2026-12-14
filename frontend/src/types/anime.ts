@@ -65,6 +65,7 @@ export interface AnimeDetail {
   status: string
   episodes: number
   episodes_aired?: number
+  next_episode_at?: string | null
   duration: number
   aired_on?: string
   released_on?: string
@@ -72,6 +73,7 @@ export interface AnimeDetail {
   source?: string
   rating?: string
   genres: string[]
+  themes?: string[]
   studios: string[]
   franchise?: string
   description: string
@@ -397,5 +399,10 @@ export interface AppInfo {
   description: string
   features: string[]
   stack: string[]
-  changelog?: { version: string; date: string; title?: string; changes: string[] }[]
+  changelog?: {
+    version: string
+    date: string
+    title?: string
+    changes: string[]
+  }[]
 }

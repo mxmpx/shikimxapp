@@ -72,7 +72,9 @@
   line-height: 1;
   padding: 2px 4px;
   cursor: pointer;
-  transition: transform 0.15s ease, opacity 0.15s ease;
+  transition:
+    transform 0.15s ease,
+    opacity 0.15s ease;
 }
 
 .mx-footer-submit:hover:not(:disabled) {
@@ -352,4 +354,3 @@ html[data-reduced-motion='true'] .mx-footer-letter {
     padding: 44px 18px 28px;
   }
 }
-

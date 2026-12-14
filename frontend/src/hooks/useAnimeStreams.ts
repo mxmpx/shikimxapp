@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { AnimeDetail, AnicliStreamData } from '../types/anime'
 import {
   AniLibertyTorrent,
+  AnimeEpisodeMeta,
+  fetchAnimeEpisodesMeta,
   fetchAnimeHlsStreams,
   fetchAnimeStreams,
   HlsEpisode,
@@ -93,6 +95,9 @@ export function useAnimeStreams(
   const [playerOpen, setPlayerOpen] = useState(true)
   const [hlsEpisodes, setHlsEpisodes] = useState<HlsEpisode[]>([])
   const [hlsTorrents, setHlsTorrents] = useState<AniLibertyTorrent[]>([])
+  const [episodesMeta, setEpisodesMeta] = useState<
+    Record<string, AnimeEpisodeMeta>
+  >({})
   const [streamData, setStreamData] = useState<AnicliStreamData | null>(null)
   const [loadingStream, setLoadingStream] = useState(false)
   const [selectedEpisode, setSelectedEpisode] = useState(1)
@@ -222,6 +227,23 @@ export function useAnimeStreams(
     saveContinueWatching(payload).catch(() => {})
   }, [anime, isPlaying, selectedEpisode, selectedDub, hlsEpisodes.length])
 
+  // Fetch episode titles, air dates, and filler/recap flags asynchronously (non-blocking)
+  useEffect(() => {
+    if (!animeId) return
+    let active = true
+    setEpisodesMeta({})
+    fetchAnimeEpisodesMeta(animeId)
+      .then((res) => {
+        if (active && res && res.episodes) {
+          setEpisodesMeta(res.episodes)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [animeId])
+
   const totalEpisodes =
     anime?.episodes ||
     anime?.episodes_aired ||
@@ -234,20 +256,53 @@ export function useAnimeStreams(
     [hlsEpisodes]
   )
   const activeHlsEpisode = hlsByOrdinal.get(selectedEpisode) || null
+  const activeEpisodeMeta = episodesMeta[String(selectedEpisode)] || null
 
   const episodeOptions: MxSelectOption[] = useMemo(
     () =>
       Array.from({ length: totalEpisodes }, (_, i) => i + 1).map((ep) => {
         const hlsEp = hlsByOrdinal.get(ep)
+        const meta = episodesMeta[String(ep)]
         const hasStream = Boolean(hlsEp || streamData?.episodes?.[String(ep)])
+        const epTitle = (hlsEp?.title || meta?.title || '').trim()
+        const epDate = meta?.aired
+          ? (() => {
+              const parsed = Date.parse(meta.aired)
+              return Number.isNaN(parsed)
+                ? ''
+                : new Date(parsed).toLocaleDateString('ru-RU', {
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric',
+                  })
+            })()
+          : ''
+        const subParts: string[] = []
+        if (ep === userEpisode) subParts.push('Текущая по списку')
+        if (epTitle) subParts.push(epTitle)
+        if (epDate) subParts.push(epDate)
+        const sublabel =
+          subParts.length > 0
+            ? subParts.join(' · ')
+            : hasStream
+              ? 'Доступна для просмотра'
+              : undefined
+
+        const secondaryBadge = meta?.filler
+          ? 'Филлер'
+          : meta?.recap
+            ? 'Рекап'
+            : undefined
+        const secondaryBadgeColor = meta?.filler
+          ? ('amber' as const)
+          : meta?.recap
+            ? ('violet' as const)
+            : undefined
+
         return {
           value: ep,
           label: `Серия ${ep}`,
-          sublabel:
-            ep === userEpisode
-              ? 'Текущая по списку'
-              : hlsEp?.title ||
-                (hasStream ? 'Доступна для просмотра' : undefined),
+          sublabel,
           badge:
             ep <= userEpisode
               ? '✓ Просмотрено'
@@ -258,9 +313,11 @@ export function useAnimeStreams(
                   : undefined,
           badgeColor:
             ep <= userEpisode ? ('green' as const) : ('accent' as const),
+          secondaryBadge,
+          secondaryBadgeColor,
         }
       }),
-    [totalEpisodes, hlsByOrdinal, streamData, userEpisode]
+    [totalEpisodes, hlsByOrdinal, episodesMeta, streamData, userEpisode]
   )
 
   const currentEpDubs = useMemo(() => {
@@ -387,6 +444,7 @@ export function useAnimeStreams(
     setIsPlaying,
     totalEpisodes,
     activeHlsEpisode,
+    activeEpisodeMeta,
     episodeOptions,
     dubGroups,
     sourceOptions,

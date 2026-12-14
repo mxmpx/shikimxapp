@@ -105,6 +105,152 @@ export async function fetchAnimeDetails(
   return fetchPromise
 }
 
+export interface AnimeTooltipData {
+  id: number
+  title: string
+  original_title: string
+  description: string
+  kind: string
+  status: string
+  rating: string
+  year: number | string
+  episodes: number
+  episodes_aired: number
+  chapters?: number
+  volumes?: number
+  score: number
+  studios: string[]
+  genres: string[]
+  themes: string[]
+  user_rate: {
+    status: string
+    score: number
+    episodes: number
+    chapters?: number
+    volumes?: number
+  } | null
+}
+
+const TOOLTIP_CACHE_TTL_MS = 10 * 60 * 1000
+const _tooltipCache = new Map<string, { data: AnimeTooltipData; exp: number }>()
+const _pendingTooltips = new Map<string, Promise<AnimeTooltipData>>()
+
+export function getCachedAnimeTooltip(
+  id: number,
+  mediaType: 'anime' | 'manga' = 'anime'
+): AnimeTooltipData | null {
+  const cached = _tooltipCache.get(`${mediaType}:${id}`)
+  if (cached && Date.now() < cached.exp) return cached.data
+  return null
+}
+
+export function invalidateAnimeTooltipCache(
+  id: number,
+  mediaType: 'anime' | 'manga' = 'anime'
+): void {
+  _tooltipCache.delete(`${mediaType}:${id}`)
+}
+
+export async function fetchAnimeTooltip(
+  id: number,
+  mediaType: 'anime' | 'manga' = 'anime'
+): Promise<AnimeTooltipData> {
+  const key = `${mediaType}:${id}`
+  const cached = getCachedAnimeTooltip(id, mediaType)
+  if (cached) return cached
+
+  const pending = _pendingTooltips.get(key)
+  if (pending) return pending
+
+  const endpoint =
+    mediaType === 'manga'
+      ? `/api/manga/${id}/tooltip`
+      : `/api/anime/${id}/tooltip`
+
+  const promise = fetchJsonOrThrow<AnimeTooltipData>(
+    endpoint,
+    'Не удалось загрузить превью'
+  )
+    .then((data) => {
+      _tooltipCache.set(key, { data, exp: Date.now() + TOOLTIP_CACHE_TTL_MS })
+      return data
+    })
+    .finally(() => {
+      _pendingTooltips.delete(key)
+    })
+
+  _pendingTooltips.set(key, promise)
+  return promise
+}
+
+export interface AnimeEpisodeMeta {
+  number: number
+  title: string
+  aired: string
+  filler: boolean
+  recap: boolean
+}
+
+export interface AnimeEpisodesMetaResponse {
+  anime_id: number
+  episodes: Record<string, AnimeEpisodeMeta>
+  filler_count: number
+  recap_count: number
+}
+
+const EPISODES_META_CACHE_TTL_MS = 30 * 60 * 1000
+const _episodesMetaCache = new Map<
+  number,
+  { data: AnimeEpisodesMetaResponse; exp: number }
+>()
+const _pendingEpisodesMeta = new Map<
+  number,
+  Promise<AnimeEpisodesMetaResponse>
+>()
+
+export async function fetchAnimeEpisodesMeta(
+  animeId: number
+): Promise<AnimeEpisodesMetaResponse> {
+  const cached = _episodesMetaCache.get(animeId)
+  if (cached && Date.now() < cached.exp) {
+    return cached.data
+  }
+  const pending = _pendingEpisodesMeta.get(animeId)
+  if (pending) return pending
+
+  const promise = (async () => {
+    try {
+      const res = await fetch(`/api/anime/${animeId}/episodes_meta`)
+      if (!res.ok) {
+        return {
+          anime_id: animeId,
+          episodes: {},
+          filler_count: 0,
+          recap_count: 0,
+        }
+      }
+      const data: AnimeEpisodesMetaResponse = await res.json()
+      _episodesMetaCache.set(animeId, {
+        data,
+        exp: Date.now() + EPISODES_META_CACHE_TTL_MS,
+      })
+      return data
+    } catch {
+      return {
+        anime_id: animeId,
+        episodes: {},
+        filler_count: 0,
+        recap_count: 0,
+      }
+    } finally {
+      _pendingEpisodesMeta.delete(animeId)
+    }
+  })()
+
+  _pendingEpisodesMeta.set(animeId, promise)
+  return promise
+}
+
 export interface HlsSkipRange {
   start: number | null
   stop: number | null
@@ -169,12 +315,7 @@ export function buildEpisodeDownloadUrl(
 }
 
 export type DownloadJobStage =
-  | 'preparing'
-  | 'downloading'
-  | 'remuxing'
-  | 'ready'
-  | 'error'
-  | 'cancelled'
+  'preparing' | 'downloading' | 'remuxing' | 'ready' | 'error' | 'cancelled'
 
 export interface DownloadJobStatus {
   id: string
@@ -341,7 +482,6 @@ export async function fetchAnimeStreams(
   return res.json()
 }
 
-
 // ─── DETAILS & MODALS (Manga, Club, Character, User, About, Settings) ───
 
 const MANGA_CACHE_TTL_MS = 5 * 60 * 1000 // 5 minutes client cache
@@ -485,4 +625,3 @@ export function invalidateDetailsCache(
     _mangaDetailsCache.delete(targetId)
   }
 }
-

@@ -1,3 +1,4 @@
+import gzip
 import os
 import sys
 import time
@@ -41,7 +42,11 @@ def _env_flag(name, default=False):
 
 # Initialize comprehensive logger immediately
 if not _env_flag("DISABLE_CUSTOM_LOGGING", default=False):
-    logger = setup_logging(debug=True)
+    _debug_logging = (
+        _env_flag("FLASK_DEBUG", default=False)
+        or os.getenv("LOG_LEVEL", "").strip().upper() == "DEBUG"
+    )
+    logger = setup_logging(debug=_debug_logging)
 else:
     logger = logging.getLogger("shikimxapp")
 
@@ -58,7 +63,10 @@ Compress(app)
 _startup_time = time.time()
 
 # Session Secret Key & Cookie Configuration:
+app.config['SESSION_COOKIE_HTTPONLY'] = True
 app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+_default_secure_cookie = os.getenv("SHIKIMORI_REDIRECT_URI", "").strip().lower().startswith("https://")
+app.config['SESSION_COOKIE_SECURE'] = _env_flag("SESSION_COOKIE_SECURE", default=_default_secure_cookie)
 # Never accept default placeholder strings which permit session forgery
 _env_secret = os.getenv("FLASK_SECRET_KEY")
 if _env_secret and _env_secret.strip() not in ("", "change_this_to_a_random_secret_string"):
@@ -88,9 +96,11 @@ else:
             # Another worker won the race; use the key it wrote.
             try:
                 app.secret_key = _read_secret_file(_secret_file)
-            except Exception:
+            except Exception as exc:
+                logger.warning("Failed to read concurrent .flask_secret file: %s", exc)
                 app.secret_key = _new_secret
-        except Exception:
+        except Exception as exc:
+            logger.warning("Failed to persist .flask_secret file: %s", exc)
             app.secret_key = _new_secret
     logger.info("FLASK_SECRET_KEY not set or placeholder; using secure persistent local key.")
 
@@ -173,10 +183,35 @@ def add_security_and_caching_headers(response):
             response.headers["Cache-Control"] = "private, no-store"
         elif (
             request.path.startswith("/api/character/")
+            or request.path.startswith("/api/person/")
             or request.path.startswith("/api/club/")
+            or request.path.startswith("/api/user_info/")
+            or request.path.startswith("/api/topic/")
             or request.path.startswith("/api/anime/")
         ):
             response.headers["Cache-Control"] = "public, max-age=60, stale-while-revalidate=300"
+
+    # Gzip compress JSON/text/JS/CSS responses >= 1 KB when client accepts gzip
+    if (
+        response.status_code == 200
+        and not response.direct_passthrough
+        and "Content-Encoding" not in response.headers
+        and "gzip" in (request.headers.get("Accept-Encoding") or "").lower()
+    ):
+        ctype = (response.content_type or "").lower()
+        if ctype.startswith(("application/json", "text/", "application/javascript")):
+            raw_body = response.get_data()
+            if len(raw_body) >= 1024:
+                compressed = gzip.compress(raw_body, compresslevel=5)
+                if len(compressed) < len(raw_body):
+                    response.set_data(compressed)
+                    response.headers["Content-Encoding"] = "gzip"
+                    response.headers["Content-Length"] = str(len(compressed))
+                    vary = response.headers.get("Vary")
+                    if not vary:
+                        response.headers["Vary"] = "Accept-Encoding"
+                    elif "accept-encoding" not in vary.lower():
+                        response.headers["Vary"] = f"{vary}, Accept-Encoding"
 
     return response
 
@@ -313,6 +348,62 @@ def _log_startup_diagnostics():
     logger.info("=" * 60)
 
 _log_startup_diagnostics()
+
+
+def _start_background_cache_warmup():
+    """Gently pre-warm top public menu endpoints after startup so every menu opens in <1.5s."""
+    if (
+        "pytest" in sys.modules
+        or os.getenv("PYTEST_CURRENT_TEST")
+        or os.getenv("DISABLE_CACHE_WARMUP") == "1"
+    ):
+        return
+
+    import threading
+    import time as _time
+
+    warmup_paths = [
+        "/api/tab/explore",
+        "/api/calendar",
+        "/api/catalog?page=1&limit=48&order=popularity",
+        "/api/manga/catalog?page=1&limit=48&order=ranked",
+        "/api/ranobe/catalog?page=1&limit=48&order=ranked",
+        "/api/forum/topics?limit=30",
+        "/api/clubs/popular?limit=60",
+        "/api/collections/catalog?limit=60",
+        "/api/critiques/catalog?limit=30",
+        "/api/articles/catalog?limit=30",
+        "/api/top100?type=anime&limit=100",
+        "/api/recommendations?limit=36",
+        "/api/users/search?page=1&limit=30",
+    ]
+
+    def _worker():
+        _time.sleep(2.0)
+        try:
+            with app.test_client() as c:
+                for path in warmup_paths:
+                    try:
+                        c.get(path)
+                    except Exception as exc:
+                        logger.debug("Warmup skipped for %s: %s", path, exc)
+                    _time.sleep(0.15)
+            logger.info("Background cache warmup completed (%d menu endpoints)", len(warmup_paths))
+            if os.getenv("DISABLE_MANGA_BRIDGE_WARMUP") != "1":
+                try:
+                    from services.manga_bridge import ensure_bridge_running
+                    ok, msg = ensure_bridge_running()
+                    logger.info("Background manga-bridge warmup: ok=%s (%s)", ok, msg)
+                except Exception as exc:
+                    logger.debug("Background manga-bridge warmup skipped: %s", exc)
+        except Exception as exc:
+            logger.debug("Background cache warmup failed: %s", exc)
+
+    t = threading.Thread(target=_worker, name="cache-warmup", daemon=True)
+    t.start()
+
+
+_start_background_cache_warmup()
 
 if __name__ == "__main__":
     logger.info("Starting Shiki MX App server on http://127.0.0.1:5000")

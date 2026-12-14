@@ -621,6 +621,34 @@ div[style*='max-width: 1400px'] {
   white-space: nowrap;
 }
 
+.mx2-dropdown-badge-amber {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgb(245 158 11 / 16%);
+  color: #fbbf24;
+  border: 1px solid rgb(245 158 11 / 35%);
+  white-space: nowrap;
+}
+
+.mx2-dropdown-badge-violet {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgb(168 85 247 / 16%);
+  color: #c084fc;
+  border: 1px solid rgb(168 85 247 / 35%);
+  white-space: nowrap;
+}
+
 .mx2-dropdown-empty {
   padding: 16px 12px;
   text-align: center;
@@ -926,4 +954,3 @@ input[type='search']::-webkit-search-results-decoration {
   appearance: none;
   display: none;
 }
-

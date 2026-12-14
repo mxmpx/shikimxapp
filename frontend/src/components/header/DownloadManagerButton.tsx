@@ -28,8 +28,7 @@ function getStageText(d: ManagedDownload): string {
     case 'preparing':
       return 'Подготовка потока...'
     case 'downloading': {
-      const speed =
-        d.speedBps > 0 ? ` • ${formatBytes(d.speedBps)}/с` : ''
+      const speed = d.speedBps > 0 ? ` • ${formatBytes(d.speedBps)}/с` : ''
       const eta = d.etaSec ? ` • ${formatEta(d.etaSec)}` : ''
       if (d.totalSegments > 0) {
         return `${d.doneSegments}/${d.totalSegments} • ${formatBytes(d.bytesDownloaded)}${speed}${eta}`
@@ -96,8 +95,7 @@ export const DownloadManagerButton: React.FC = () => {
       d.stage === 'remuxing'
   )
   const completedCount = downloads.filter(
-    (d) =>
-      d.stage === 'ready' || d.stage === 'error' || d.stage === 'cancelled'
+    (d) => d.stage === 'ready' || d.stage === 'error' || d.stage === 'cancelled'
   ).length
 
   const avgProgress =
@@ -142,7 +140,8 @@ export const DownloadManagerButton: React.FC = () => {
           fontSize: 13,
           fontWeight: 700,
           overflow: 'hidden',
-          transition: 'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease',
+          transition:
+            'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease',
         }}
       >
         <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
@@ -210,291 +209,291 @@ export const DownloadManagerButton: React.FC = () => {
               overflow: 'hidden',
             }}
           >
-          {/* Header */}
-          <div
-            style={{
-              padding: '12px 14px',
-              borderBottom: '1px solid var(--card-border)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 8,
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span
-                style={{
-                  fontSize: 13.5,
-                  fontWeight: 700,
-                  color: 'var(--text-primary)',
-                }}
-              >
-                Менеджер загрузок
-              </span>
-              {activeDownloads.length > 0 && (
+            {/* Header */}
+            <div
+              style={{
+                padding: '12px 14px',
+                borderBottom: '1px solid var(--card-border)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span
                   style={{
-                    fontSize: 11,
+                    fontSize: 13.5,
                     fontWeight: 700,
-                    padding: '2px 7px',
-                    borderRadius: 999,
-                    background: 'rgba(var(--accent-rgb), 0.16)',
-                    color: 'var(--accent)',
+                    color: 'var(--text-primary)',
                   }}
                 >
-                  {activeDownloads.length} акт.
+                  Менеджер загрузок
                 </span>
-              )}
-            </div>
-            {completedCount > 0 && (
-              <button
-                type="button"
-                onClick={clearCompleted}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: 'var(--text-muted)',
-                  fontSize: 12,
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  padding: '2px 6px',
-                  borderRadius: 6,
-                }}
-              >
-                Очистить
-              </button>
-            )}
-          </div>
-
-          {/* List */}
-          <div
-            style={{
-              padding: 10,
-              overflowY: 'auto',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 8,
-            }}
-          >
-            {downloads.length === 0 ? (
-              <div
-                style={{
-                  padding: '26px 14px',
-                  textAlign: 'center',
-                  color: 'var(--text-muted)',
-                  fontSize: 12.5,
-                  lineHeight: 1.5,
-                }}
-              >
-                Загрузок пока нет.
-                <br />
-                Нажмите кнопку скачивания в плеере, чтобы сохранить серию.
-              </div>
-            ) : (
-              downloads.map((d) => {
-                const isActive =
-                  d.stage === 'queued' ||
-                  d.stage === 'preparing' ||
-                  d.stage === 'downloading' ||
-                  d.stage === 'remuxing'
-                const barColor =
-                  d.stage === 'ready'
-                    ? '#4ade80'
-                    : d.stage === 'error'
-                      ? '#ef4444'
-                      : d.stage === 'cancelled'
-                        ? 'var(--text-dim)'
-                        : 'var(--accent)'
-
-                return (
-                  <div
-                    key={d.id}
+                {activeDownloads.length > 0 && (
+                  <span
                     style={{
-                      padding: '10px 12px',
-                      borderRadius: 12,
-                      background: 'rgba(255, 255, 255, 0.03)',
-                      border: '1px solid var(--card-border)',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 7,
+                      fontSize: 11,
+                      fontWeight: 700,
+                      padding: '2px 7px',
+                      borderRadius: 999,
+                      background: 'rgba(var(--accent-rgb), 0.16)',
+                      color: 'var(--accent)',
                     }}
                   >
+                    {activeDownloads.length} акт.
+                  </span>
+                )}
+              </div>
+              {completedCount > 0 && (
+                <button
+                  type="button"
+                  onClick={clearCompleted}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: 'var(--text-muted)',
+                    fontSize: 12,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    padding: '2px 6px',
+                    borderRadius: 6,
+                  }}
+                >
+                  Очистить
+                </button>
+              )}
+            </div>
+
+            {/* List */}
+            <div
+              style={{
+                padding: 10,
+                overflowY: 'auto',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 8,
+              }}
+            >
+              {downloads.length === 0 ? (
+                <div
+                  style={{
+                    padding: '26px 14px',
+                    textAlign: 'center',
+                    color: 'var(--text-muted)',
+                    fontSize: 12.5,
+                    lineHeight: 1.5,
+                  }}
+                >
+                  Загрузок пока нет.
+                  <br />
+                  Нажмите кнопку скачивания в плеере, чтобы сохранить серию.
+                </div>
+              ) : (
+                downloads.map((d) => {
+                  const isActive =
+                    d.stage === 'queued' ||
+                    d.stage === 'preparing' ||
+                    d.stage === 'downloading' ||
+                    d.stage === 'remuxing'
+                  const barColor =
+                    d.stage === 'ready'
+                      ? '#4ade80'
+                      : d.stage === 'error'
+                        ? '#ef4444'
+                        : d.stage === 'cancelled'
+                          ? 'var(--text-dim)'
+                          : 'var(--accent)'
+
+                  return (
                     <div
+                      key={d.id}
                       style={{
+                        padding: '10px 12px',
+                        borderRadius: 12,
+                        background: 'rgba(255, 255, 255, 0.03)',
+                        border: '1px solid var(--card-border)',
                         display: 'flex',
-                        alignItems: 'flex-start',
-                        justifyContent: 'space-between',
-                        gap: 8,
+                        flexDirection: 'column',
+                        gap: 7,
                       }}
                     >
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <div
-                          style={{
-                            fontSize: 13,
-                            fontWeight: 700,
-                            color: 'var(--text-primary)',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                          }}
-                          title={d.animeTitle}
-                        >
-                          {d.animeTitle}
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'flex-start',
+                          justifyContent: 'space-between',
+                          gap: 8,
+                        }}
+                      >
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <div
+                            style={{
+                              fontSize: 13,
+                              fontWeight: 700,
+                              color: 'var(--text-primary)',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
+                            }}
+                            title={d.animeTitle}
+                          >
+                            {d.animeTitle}
+                          </div>
+                          <div
+                            style={{
+                              fontSize: 11.5,
+                              color: 'var(--text-muted)',
+                              marginTop: 2,
+                            }}
+                          >
+                            Серия {d.episodeOrdinal} • {d.qualityLabel}
+                          </div>
                         </div>
+
                         <div
                           style={{
-                            fontSize: 11.5,
-                            color: 'var(--text-muted)',
-                            marginTop: 2,
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 4,
+                            flexShrink: 0,
                           }}
                         >
-                          Серия {d.episodeOrdinal} • {d.qualityLabel}
+                          {d.ready && (
+                            <button
+                              type="button"
+                              onClick={() => saveDownloadFile(d.id)}
+                              title="Сохранить файл снова"
+                              aria-label="Сохранить файл снова"
+                              style={{
+                                padding: '4px 8px',
+                                borderRadius: 7,
+                                border: '1px solid rgba(74, 222, 128, 0.35)',
+                                background: 'rgba(74, 222, 128, 0.12)',
+                                color: '#4ade80',
+                                fontSize: 11.5,
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                              }}
+                            >
+                              Сохранить
+                            </button>
+                          )}
+                          {isActive ? (
+                            <button
+                              type="button"
+                              onClick={() => cancelDownload(d.id)}
+                              title="Отменить загрузку"
+                              aria-label="Отменить загрузку"
+                              style={{
+                                width: 26,
+                                height: 26,
+                                borderRadius: 7,
+                                border: '1px solid var(--card-border)',
+                                background: 'rgba(255, 255, 255, 0.05)',
+                                color: 'var(--text-muted)',
+                                cursor: 'pointer',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                fontSize: 13,
+                              }}
+                            >
+                              <i className="ti ti-x" aria-hidden="true" />
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => removeDownload(d.id)}
+                              title="Убрать из списка"
+                              aria-label="Убрать из списка"
+                              style={{
+                                width: 26,
+                                height: 26,
+                                borderRadius: 7,
+                                border: 'none',
+                                background: 'transparent',
+                                color: 'var(--text-dim)',
+                                cursor: 'pointer',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                fontSize: 13,
+                              }}
+                            >
+                              <i className="ti ti-x" aria-hidden="true" />
+                            </button>
+                          )}
                         </div>
                       </div>
 
+                      {/* Progress bar */}
+                      <div
+                        style={{
+                          height: 6,
+                          width: '100%',
+                          borderRadius: 999,
+                          background: 'rgba(255, 255, 255, 0.08)',
+                          overflow: 'hidden',
+                        }}
+                      >
+                        <div
+                          style={{
+                            height: '100%',
+                            width: `${
+                              d.stage === 'preparing'
+                                ? 8
+                                : Math.max(0, Math.min(100, d.progress))
+                            }%`,
+                            borderRadius: 999,
+                            background: barColor,
+                            transition: 'width 0.25s ease',
+                          }}
+                        />
+                      </div>
+
+                      {/* Status line */}
                       <div
                         style={{
                           display: 'flex',
                           alignItems: 'center',
-                          gap: 4,
-                          flexShrink: 0,
+                          justifyContent: 'space-between',
+                          gap: 8,
+                          fontSize: 11.5,
+                          color:
+                            d.stage === 'error'
+                              ? '#fca5a5'
+                              : d.stage === 'ready'
+                                ? '#4ade80'
+                                : 'var(--text-muted)',
                         }}
                       >
-                        {d.ready && (
-                          <button
-                            type="button"
-                            onClick={() => saveDownloadFile(d.id)}
-                            title="Сохранить файл снова"
-                            aria-label="Сохранить файл снова"
-                            style={{
-                              padding: '4px 8px',
-                              borderRadius: 7,
-                              border: '1px solid rgba(74, 222, 128, 0.35)',
-                              background: 'rgba(74, 222, 128, 0.12)',
-                              color: '#4ade80',
-                              fontSize: 11.5,
-                              fontWeight: 700,
-                              cursor: 'pointer',
-                            }}
-                          >
-                            Сохранить
-                          </button>
-                        )}
-                        {isActive ? (
-                          <button
-                            type="button"
-                            onClick={() => cancelDownload(d.id)}
-                            title="Отменить загрузку"
-                            aria-label="Отменить загрузку"
-                            style={{
-                              width: 26,
-                              height: 26,
-                              borderRadius: 7,
-                              border: '1px solid var(--card-border)',
-                              background: 'rgba(255, 255, 255, 0.05)',
-                              color: 'var(--text-muted)',
-                              cursor: 'pointer',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              fontSize: 13,
-                            }}
-                          >
-                            <i className="ti ti-x" aria-hidden="true" />
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => removeDownload(d.id)}
-                            title="Убрать из списка"
-                            aria-label="Убрать из списка"
-                            style={{
-                              width: 26,
-                              height: 26,
-                              borderRadius: 7,
-                              border: 'none',
-                              background: 'transparent',
-                              color: 'var(--text-dim)',
-                              cursor: 'pointer',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              fontSize: 13,
-                            }}
-                          >
-                            <i className="ti ti-x" aria-hidden="true" />
-                          </button>
-                        )}
+                        <span
+                          style={{
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                          title={getStageText(d)}
+                        >
+                          {getStageText(d)}
+                        </span>
+                        <span
+                          style={{
+                            fontVariantNumeric: 'tabular-nums',
+                            fontWeight: 700,
+                            flexShrink: 0,
+                          }}
+                        >
+                          {d.progress}%
+                        </span>
                       </div>
                     </div>
-
-                    {/* Progress bar */}
-                    <div
-                      style={{
-                        height: 6,
-                        width: '100%',
-                        borderRadius: 999,
-                        background: 'rgba(255, 255, 255, 0.08)',
-                        overflow: 'hidden',
-                      }}
-                    >
-                      <div
-                        style={{
-                          height: '100%',
-                          width: `${
-                            d.stage === 'preparing'
-                              ? 8
-                              : Math.max(0, Math.min(100, d.progress))
-                          }%`,
-                          borderRadius: 999,
-                          background: barColor,
-                          transition: 'width 0.25s ease',
-                        }}
-                      />
-                    </div>
-
-                    {/* Status line */}
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 8,
-                        fontSize: 11.5,
-                        color:
-                          d.stage === 'error'
-                            ? '#fca5a5'
-                            : d.stage === 'ready'
-                              ? '#4ade80'
-                              : 'var(--text-muted)',
-                      }}
-                    >
-                      <span
-                        style={{
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                        }}
-                        title={getStageText(d)}
-                      >
-                        {getStageText(d)}
-                      </span>
-                      <span
-                        style={{
-                          fontVariantNumeric: 'tabular-nums',
-                          fontWeight: 700,
-                          flexShrink: 0,
-                        }}
-                      >
-                        {d.progress}%
-                      </span>
-                    </div>
-                  </div>
-                )
-              })
-            )}
-          </div>
-        </div>,
+                  )
+                })
+              )}
+            </div>
+          </div>,
           document.body
         )}
     </div>

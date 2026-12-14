@@ -8,6 +8,8 @@ import { CommandPalette } from './components/ui/CommandPalette'
 import { ShortcutsModal } from './components/ui/ShortcutsModal'
 import { BottomNav } from './components/navigation/BottomNav'
 import { ErrorBoundary } from './components/ErrorBoundary'
+import { EntityModalHost } from './components/modals/EntityModalHost'
+import { ModalStackProvider } from './context/ModalStackContext'
 import { NotFoundView } from './views/NotFoundView'
 import { UserProfile } from './types/anime'
 import { fetchSettings, fetchUserProfileWithStatus } from './api/client'
@@ -177,7 +179,11 @@ function normalizePathname(pathname: string): string {
 function isUnknownLocation(): boolean {
   if (typeof window === 'undefined') return false
   const pathname = normalizePathname(window.location.pathname)
-  if (/^\/(animes|mangas)\/\d+$/.test(pathname)) {
+  if (
+    /^\/(animes|mangas|characters|people|users|clubs|topics)\/\d+$/.test(
+      pathname
+    )
+  ) {
     return false
   }
   if (!(pathname in PATH_TO_TAB)) {
@@ -219,12 +225,23 @@ export default function App() {
     'Anime'
   )
   const [forumCategory, setForumCategory] = useState<string>('all')
+  const [entityCloseTick, setEntityCloseTick] = useState(0)
+  const [catalogFilter, setCatalogFilter] = useState<{
+    genre?: string
+    season?: string
+    label?: string
+    tick: number
+  } | null>(null)
 
   // Direct deep link modal check
   const [isInitialDirectModalOpen, setIsInitialDirectModalOpen] =
     useState<boolean>(() => {
       if (typeof window !== 'undefined') {
-        return Boolean(window.location.pathname.match(/\/(animes|mangas)\/\d+/))
+        return Boolean(
+          window.location.pathname.match(
+            /\/(animes|mangas|characters|people|users|clubs|topics)\/\d+/
+          )
+        )
       }
       return false
     })
@@ -273,7 +290,39 @@ export default function App() {
       }
     }
     window.addEventListener('keydown', onGlobalKey)
-    return () => window.removeEventListener('keydown', onGlobalKey)
+    const onCatalogFilter = (ev: Event) => {
+      const detail = (
+        ev as CustomEvent<{ genre?: string; season?: string; label?: string }>
+      ).detail
+      if (!detail) return
+      setCatalogFilter({
+        genre: detail.genre || '',
+        season: detail.season || '',
+        label: detail.label || '',
+        tick: Date.now(),
+      })
+      setIsNotFound(false)
+      setIsInitialDirectModalOpen(false)
+      setModalAnimeId(null)
+      setModalMangaId(null)
+      setEntityCloseTick((t) => t + 1)
+      setActiveTab('catalog-anime')
+      if (
+        `${window.location.pathname}${window.location.hash}` !==
+        '/#catalog-anime'
+      ) {
+        window.history.pushState(
+          { tab: 'catalog-anime' },
+          '',
+          '/#catalog-anime'
+        )
+      }
+    }
+    window.addEventListener('mx:open-catalog-filter', onCatalogFilter)
+    return () => {
+      window.removeEventListener('keydown', onGlobalKey)
+      window.removeEventListener('mx:open-catalog-filter', onCatalogFilter)
+    }
   }, [])
 
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null)
@@ -468,6 +517,7 @@ export default function App() {
     setIsInitialDirectModalOpen(false)
     setModalAnimeId(null)
     setModalMangaId(null)
+    setEntityCloseTick((t) => t + 1)
     setActiveTab(validTab)
     const targetUrl = validTab === 'profile' ? '/' : `/#${validTab}`
     if (`${window.location.pathname}${window.location.hash}` !== targetUrl) {
@@ -480,6 +530,7 @@ export default function App() {
     setIsInitialDirectModalOpen(false)
     setModalAnimeId(null)
     setModalMangaId(null)
+    setEntityCloseTick((t) => t + 1)
     setRatesTargetType(type)
     setActiveTab('rates')
     if (`${window.location.pathname}${window.location.hash}` !== '/#rates') {
@@ -545,242 +596,266 @@ export default function App() {
   }, [activeTab, modalAnimeId])
 
   return (
-    <div
-      style={{
-        minHeight: '100vh',
-        background: 'transparent',
-        color: 'var(--text-primary)',
-        display: 'flex',
-        flexDirection: 'column',
-      }}
+    <ModalStackProvider
+      onOpenAnime={handleOpenAnime}
+      onOpenManga={handleOpenManga}
+      closeSignal={entityCloseTick}
     >
-      {/* Global Header */}
-      <AppHeader
-        activeTab={activeTab}
-        setActiveTab={handleTabChange}
-        userProfile={userProfile}
-        onOpenAnime={handleOpenAnime}
-        onOpenManga={handleOpenManga}
-        onOpenStats={() => setShowStatsModal(true)}
-        onOpenSettings={() => setShowSettingsModal(true)}
-        onOpenAbout={() => setShowAboutModal(true)}
-        onOpenRatesWithType={handleOpenRatesWithType}
-      />
-
-      {/* Main View Router for All Tabs with Suspense code splitting */}
-      <main
-        className="main-content-wrapper"
-        style={{ flex: 1, paddingTop: 'var(--header-height, 56px)' }}
+      <div
+        style={{
+          minHeight: '100vh',
+          background: 'transparent',
+          color: 'var(--text-primary)',
+          display: 'flex',
+          flexDirection: 'column',
+        }}
       >
-        <h1 className="sr-only">
-          Shiki MX — Каталог аниме, манги и расписание онгоингов
-        </h1>
-        {isInitialDirectModalOpen ? (
-          <div style={{ minHeight: '80vh' }} />
-        ) : isNotFound ? (
-          <NotFoundView
-            path={notFoundPath}
-            onGoHome={() => handleTabChange('profile')}
-            onGoCatalog={() => handleTabChange('catalog-anime')}
-          />
-        ) : (
-          <ErrorBoundary key={activeTab}>
-            <Suspense fallback={<ViewSkeleton />}>
-              {/* 1. Главная / Explore */}
-              {activeTab === 'profile' && (
-                <ExploreView
-                  onOpenAnime={handleOpenAnime}
-                  userProfile={userProfile}
-                  onNavigateTab={handleNavigateFromExplore}
-                />
-              )}
+        {/* Global Header */}
+        <AppHeader
+          activeTab={activeTab}
+          setActiveTab={handleTabChange}
+          userProfile={userProfile}
+          onOpenAnime={handleOpenAnime}
+          onOpenManga={handleOpenManga}
+          onOpenStats={() => setShowStatsModal(true)}
+          onOpenSettings={() => setShowSettingsModal(true)}
+          onOpenAbout={() => setShowAboutModal(true)}
+          onOpenRatesWithType={handleOpenRatesWithType}
+        />
 
-              {/* 2. БАЗА ДАННЫХ */}
-              {activeTab === 'catalog-anime' && (
-                <CatalogView onOpenAnime={handleOpenAnime} />
-              )}
-              {activeTab === 'top100' && (
-                <Top100View
-                  onOpenAnime={handleOpenAnime}
-                  onOpenManga={handleOpenManga}
-                />
-              )}
-              {activeTab === 'catalog-manga' && (
-                <MangaView onOpenManga={handleOpenManga} />
-              )}
-              {activeTab === 'catalog-ranobe' && (
-                <RanobeView onOpenManga={handleOpenManga} />
-              )}
-
-              {/* 3. СООБЩЕСТВО */}
-              {activeTab === 'forum' && (
-                <ForumView initialForum={forumCategory} />
-              )}
-              {activeTab === 'clubs' && <ClubsView />}
-              {activeTab === 'collections' && <CollectionsView />}
-              {activeTab === 'critiques' && (
-                <CritiquesView
-                  onOpenAnime={handleOpenAnime}
-                  onOpenManga={handleOpenManga}
-                />
-              )}
-              {activeTab === 'articles' && <ArticlesView />}
-              {activeTab === 'users' && <UsersView />}
-
-              {/* 4. РАЗНОЕ */}
-              {activeTab === 'recommendations' && (
-                <RecommendationsView onOpenAnime={handleOpenAnime} />
-              )}
-              {activeTab === 'calendar' && (
-                <CalendarView onOpenAnime={handleOpenAnime} />
-              )}
-
-              {/* 5. ПОЛЬЗОВАТЕЛЬ */}
-              {activeTab === 'rates' && (
-                <RatesView
-                  onOpenAnime={handleOpenAnime}
-                  onOpenManga={handleOpenManga}
-                  initialTargetType={ratesTargetType}
-                  isGuest={!profileLoading && !userProfile}
-                  profileLoading={profileLoading}
-                />
-              )}
-              {activeTab === 'favourites' && (
-                <FavouritesView
-                  onOpenAnime={handleOpenAnime}
-                  onOpenManga={handleOpenManga}
-                />
-              )}
-              {activeTab === 'friends' && <FriendsView />}
-              {activeTab === 'history' && (
-                <HistoryView
-                  onOpenAnime={handleOpenAnime}
-                  onOpenManga={handleOpenManga}
-                />
-              )}
-            </Suspense>
-          </ErrorBoundary>
-        )}
-      </main>
-
-      <AppFooter
-        setActiveTab={handleTabChange}
-        onOpenAnime={handleOpenAnime}
-        onOpenAbout={() => setShowAboutModal(true)}
-        onOpenSettings={() => setShowSettingsModal(true)}
-        onOpenStats={() => setShowStatsModal(true)}
-      />
-
-      <TopProgressBar
-        triggerKey={`${activeTab}-${modalAnimeId ?? ''}-${modalMangaId ?? ''}`}
-      />
-      <NetworkStatusBanner />
-      <BackToTopButton />
-
-      <CommandPalette
-        open={showCommandPalette}
-        onClose={() => setShowCommandPalette(false)}
-        onSelectTab={handleTabChange}
-        onOpenAnime={handleOpenAnime}
-        onOpenSettings={() => setShowSettingsModal(true)}
-        onOpenStats={() => setShowStatsModal(true)}
-        onOpenAbout={() => setShowAboutModal(true)}
-        onOpenShortcuts={() => setShowShortcutsModal(true)}
-      />
-
-      <ShortcutsModal
-        open={showShortcutsModal}
-        onClose={() => setShowShortcutsModal(false)}
-      />
-
-      {/* Modals with Suspense fallback */}
-      <Suspense fallback={null}>
-        {/* Anime Modal (mxstyle2) */}
-        {modalAnimeId !== null && (
-          <ErrorBoundary>
-            <AnimeModal
-              animeId={modalAnimeId}
-              onClose={handleCloseAnime}
-              footer={
-                <AppFooter
-                  setActiveTab={(tab) => {
-                    handleCloseAnime()
-                    handleTabChange(tab)
-                  }}
-                  onOpenAnime={handleOpenAnime}
-                  onOpenAbout={() => setShowAboutModal(true)}
-                  onOpenSettings={() => setShowSettingsModal(true)}
-                  onOpenStats={() => setShowStatsModal(true)}
-                />
-              }
+        {/* Main View Router for All Tabs with Suspense code splitting */}
+        <main
+          className="main-content-wrapper"
+          style={{ flex: 1, paddingTop: 'var(--header-height, 56px)' }}
+        >
+          <h1 className="sr-only">
+            Shiki MX — Каталог аниме, манги и расписание онгоингов
+          </h1>
+          {isInitialDirectModalOpen ? (
+            <div style={{ minHeight: '80vh' }} />
+          ) : isNotFound ? (
+            <NotFoundView
+              path={notFoundPath}
+              onGoHome={() => handleTabChange('profile')}
+              onGoCatalog={() => handleTabChange('catalog-anime')}
             />
-          </ErrorBoundary>
-        )}
+          ) : (
+            <ErrorBoundary key={activeTab}>
+              <Suspense fallback={<ViewSkeleton />}>
+                {/* 1. Главная / Explore */}
+                {activeTab === 'profile' && (
+                  <ExploreView
+                    onOpenAnime={handleOpenAnime}
+                    userProfile={userProfile}
+                    onNavigateTab={handleNavigateFromExplore}
+                  />
+                )}
 
-        {/* Manga / Ranobe Modal */}
-        {modalMangaId !== null && (
-          <ErrorBoundary>
-            <MangaModal
-              mangaId={modalMangaId}
-              onClose={handleCloseManga}
+                {/* 2. БАЗА ДАННЫХ */}
+                {activeTab === 'catalog-anime' && (
+                  <CatalogView
+                    onOpenAnime={handleOpenAnime}
+                    initialFilter={catalogFilter}
+                  />
+                )}
+                {activeTab === 'top100' && (
+                  <Top100View
+                    onOpenAnime={handleOpenAnime}
+                    onOpenManga={handleOpenManga}
+                  />
+                )}
+                {activeTab === 'catalog-manga' && (
+                  <MangaView onOpenManga={handleOpenManga} />
+                )}
+                {activeTab === 'catalog-ranobe' && (
+                  <RanobeView onOpenManga={handleOpenManga} />
+                )}
+
+                {/* 3. СООБЩЕСТВО */}
+                {activeTab === 'forum' && (
+                  <ForumView initialForum={forumCategory} />
+                )}
+                {activeTab === 'clubs' && <ClubsView />}
+                {activeTab === 'collections' && <CollectionsView />}
+                {activeTab === 'critiques' && (
+                  <CritiquesView
+                    onOpenAnime={handleOpenAnime}
+                    onOpenManga={handleOpenManga}
+                  />
+                )}
+                {activeTab === 'articles' && <ArticlesView />}
+                {activeTab === 'users' && <UsersView />}
+
+                {/* 4. РАЗНОЕ */}
+                {activeTab === 'recommendations' && (
+                  <RecommendationsView onOpenAnime={handleOpenAnime} />
+                )}
+                {activeTab === 'calendar' && (
+                  <CalendarView onOpenAnime={handleOpenAnime} />
+                )}
+
+                {/* 5. ПОЛЬЗОВАТЕЛЬ */}
+                {activeTab === 'rates' && (
+                  <RatesView
+                    onOpenAnime={handleOpenAnime}
+                    onOpenManga={handleOpenManga}
+                    initialTargetType={ratesTargetType}
+                    isGuest={!profileLoading && !userProfile}
+                    profileLoading={profileLoading}
+                  />
+                )}
+                {activeTab === 'favourites' && (
+                  <FavouritesView
+                    onOpenAnime={handleOpenAnime}
+                    onOpenManga={handleOpenManga}
+                  />
+                )}
+                {activeTab === 'friends' && <FriendsView />}
+                {activeTab === 'history' && (
+                  <HistoryView
+                    onOpenAnime={handleOpenAnime}
+                    onOpenManga={handleOpenManga}
+                  />
+                )}
+              </Suspense>
+            </ErrorBoundary>
+          )}
+        </main>
+
+        <AppFooter
+          setActiveTab={handleTabChange}
+          onOpenAnime={handleOpenAnime}
+          onOpenAbout={() => setShowAboutModal(true)}
+          onOpenSettings={() => setShowSettingsModal(true)}
+          onOpenStats={() => setShowStatsModal(true)}
+        />
+
+        <TopProgressBar
+          triggerKey={`${activeTab}-${modalAnimeId ?? ''}-${modalMangaId ?? ''}`}
+        />
+        <NetworkStatusBanner />
+        <BackToTopButton />
+
+        <CommandPalette
+          open={showCommandPalette}
+          onClose={() => setShowCommandPalette(false)}
+          onSelectTab={handleTabChange}
+          onOpenAnime={handleOpenAnime}
+          onOpenSettings={() => setShowSettingsModal(true)}
+          onOpenStats={() => setShowStatsModal(true)}
+          onOpenAbout={() => setShowAboutModal(true)}
+          onOpenShortcuts={() => setShowShortcutsModal(true)}
+        />
+
+        <ShortcutsModal
+          open={showShortcutsModal}
+          onClose={() => setShowShortcutsModal(false)}
+        />
+
+        {/* Modals with Suspense fallback */}
+        <Suspense fallback={null}>
+          {/* Anime Modal (mxstyle2) */}
+          {modalAnimeId !== null && (
+            <ErrorBoundary>
+              <AnimeModal
+                animeId={modalAnimeId}
+                onClose={handleCloseAnime}
+                footer={
+                  <AppFooter
+                    setActiveTab={(tab) => {
+                      handleCloseAnime()
+                      handleTabChange(tab)
+                    }}
+                    onOpenAnime={handleOpenAnime}
+                    onOpenAbout={() => setShowAboutModal(true)}
+                    onOpenSettings={() => setShowSettingsModal(true)}
+                    onOpenStats={() => setShowStatsModal(true)}
+                  />
+                }
+              />
+            </ErrorBoundary>
+          )}
+
+          {/* Manga / Ranobe Modal */}
+          {modalMangaId !== null && (
+            <ErrorBoundary>
+              <MangaModal
+                mangaId={modalMangaId}
+                onClose={handleCloseManga}
+                onOpenAnime={handleOpenAnime}
+                footer={
+                  <AppFooter
+                    setActiveTab={(tab) => {
+                      handleCloseManga()
+                      handleTabChange(tab)
+                    }}
+                    onOpenAnime={(id) => {
+                      handleCloseManga()
+                      handleOpenAnime(id)
+                    }}
+                    onOpenAbout={() => setShowAboutModal(true)}
+                    onOpenSettings={() => setShowSettingsModal(true)}
+                    onOpenStats={() => setShowStatsModal(true)}
+                  />
+                }
+              />
+            </ErrorBoundary>
+          )}
+
+          {/* Stats Modal */}
+          {showStatsModal && (
+            <StatsModal
+              userProfile={userProfile}
+              onClose={() => setShowStatsModal(false)}
+            />
+          )}
+
+          {/* Settings Modal */}
+          {showSettingsModal && (
+            <SettingsModal
+              userProfile={userProfile}
+              onClose={() => setShowSettingsModal(false)}
+              onOpenAbout={() => {
+                setShowSettingsModal(false)
+                setShowAboutModal(true)
+              }}
+              onOpenShortcuts={() => {
+                setShowSettingsModal(false)
+                setShowShortcutsModal(true)
+              }}
+            />
+          )}
+
+          {/* About Modal */}
+          {showAboutModal && (
+            <AboutModal onClose={() => setShowAboutModal(false)} />
+          )}
+        </Suspense>
+
+        {/* Entity Modals (Character, Person, User, Club, Topic) */}
+        <EntityModalHost
+          footer={
+            <AppFooter
+              setActiveTab={(tab) => {
+                handleTabChange(tab)
+              }}
               onOpenAnime={handleOpenAnime}
-              footer={
-                <AppFooter
-                  setActiveTab={(tab) => {
-                    handleCloseManga()
-                    handleTabChange(tab)
-                  }}
-                  onOpenAnime={(id) => {
-                    handleCloseManga()
-                    handleOpenAnime(id)
-                  }}
-                  onOpenAbout={() => setShowAboutModal(true)}
-                  onOpenSettings={() => setShowSettingsModal(true)}
-                  onOpenStats={() => setShowStatsModal(true)}
-                />
-              }
+              onOpenAbout={() => setShowAboutModal(true)}
+              onOpenSettings={() => setShowSettingsModal(true)}
+              onOpenStats={() => setShowStatsModal(true)}
             />
-          </ErrorBoundary>
-        )}
+          }
+        />
 
-        {/* Stats Modal */}
-        {showStatsModal && (
-          <StatsModal
-            userProfile={userProfile}
-            onClose={() => setShowStatsModal(false)}
-          />
-        )}
-
-        {/* Settings Modal */}
-        {showSettingsModal && (
-          <SettingsModal
-            userProfile={userProfile}
-            onClose={() => setShowSettingsModal(false)}
-            onOpenAbout={() => {
-              setShowSettingsModal(false)
-              setShowAboutModal(true)
-            }}
-            onOpenShortcuts={() => {
-              setShowSettingsModal(false)
-              setShowShortcutsModal(true)
-            }}
-          />
-        )}
-
-        {/* About Modal */}
-        {showAboutModal && (
-          <AboutModal onClose={() => setShowAboutModal(false)} />
-        )}
-      </Suspense>
-
-      {/* Mobile Bottom Navigation (shown on <= 768px) */}
-      <BottomNav
-        activeTab={activeTab}
-        setActiveTab={handleTabChange}
-        onOpenSettings={() => setShowSettingsModal(true)}
-        onOpenAbout={() => setShowAboutModal(true)}
-        onOpenStats={() => setShowStatsModal(true)}
-      />
-    </div>
+        {/* Mobile Bottom Navigation (shown on <= 768px) */}
+        <BottomNav
+          activeTab={activeTab}
+          setActiveTab={handleTabChange}
+          onOpenSettings={() => setShowSettingsModal(true)}
+          onOpenAbout={() => setShowAboutModal(true)}
+          onOpenStats={() => setShowStatsModal(true)}
+        />
+      </div>
+    </ModalStackProvider>
   )
 }

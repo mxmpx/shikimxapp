@@ -12,7 +12,9 @@ const FILL_SCREEN_KEY = 'shikimx_player_fill_screen_v1'
 const AUTO_FULLSCREEN_KEY = 'shikimx_player_auto_fs_v1'
 const MAX_PROGRESS_ENTRIES = 200
 
-export const PLAYBACK_SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5] as const
+export const PLAYBACK_SPEEDS = [
+  0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5,
+] as const
 const ALLOWED_SPEEDS = new Set<number>(PLAYBACK_SPEEDS)
 
 interface ProgressEntry {

@@ -39,7 +39,6 @@ export function clearLocalContinueList(): void {
   } catch {}
 }
 
-
 export async function fetchContinueWatching(
   isAuthenticated?: boolean
 ): Promise<ContinueWatchingItem[]> {
@@ -109,7 +108,6 @@ export async function deleteContinueWatching(
 }
 
 // ─── USER RATES, FAVOURITES, FRIENDS, HISTORY ───
-
 
 export async function fetchRates(): Promise<RateItem[]> {
   const data = await fetchJsonOrThrow<RateItem[]>(
@@ -274,7 +272,6 @@ export async function fetchUserProfile(): Promise<UserProfile | null> {
   return result.status === 'authenticated' ? result.profile : null
 }
 
-
 export async function fetchAboutInfo(): Promise<AppInfo> {
   try {
     const res = await fetch('/api/about')
@@ -315,4 +312,3 @@ export async function saveSettings(
     return false
   }
 }
-

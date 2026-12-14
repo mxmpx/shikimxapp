@@ -1,4 +1,5 @@
 import logging
+from concurrent.futures import ThreadPoolExecutor
 from flask import Blueprint, jsonify, request
 from utils import (
     SHIKIMORI_BASE, APP_NAME, fetch_cached_api, build_topic_url,
@@ -43,22 +44,25 @@ def get_critiques_catalog():
     headers = {"User-Agent": APP_NAME}
     data = []
 
-    # Always fetch reviews and critiques for the requested page
+    # Fetch critiques and animanga fallback in parallel so cold load never waits twice
     crit_url = f"{SHIKIMORI_BASE}/api/topics?forum=critiques&page={page}&limit={limit}"
-    crit_data = fetch_cached_api(crit_url, headers, ttl=1800) or []
+    animanga_url = f"{SHIKIMORI_BASE}/api/topics?forum=animanga&page={page}&limit={limit}"
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        f_crit = pool.submit(fetch_cached_api, crit_url, headers, 1800, 2, 4.5)
+        f_ani = pool.submit(fetch_cached_api, animanga_url, headers, 1800, 2, 4.5)
+        crit_data = f_crit.result() or []
+        ani_data = f_ani.result() or []
+
     if isinstance(crit_data, list):
         data.extend(crit_data)
 
-    # If critiques don't fully saturate the requested limit, supplement with animanga
-    if len(data) < limit:
-        needed = limit - len(data)
+    if len(data) < limit and isinstance(ani_data, list):
         existing_ids = {t.get("id") for t in data if isinstance(t, dict)}
-        animanga_url = f"{SHIKIMORI_BASE}/api/topics?forum=animanga&page={page}&limit={needed}"
-        ani_data = fetch_cached_api(animanga_url, headers, ttl=1800) or []
-        if isinstance(ani_data, list):
-            for t in ani_data:
-                if t.get("id") not in existing_ids:
-                    data.append(t)
+        for t in ani_data:
+            if len(data) >= limit:
+                break
+            if isinstance(t, dict) and t.get("id") not in existing_ids:
+                data.append(t)
 
     results = []
     seen_ids = set()
@@ -99,12 +103,15 @@ def get_articles_catalog():
     if limit > 30:
         url1 = f"{SHIKIMORI_BASE}/api/topics?forum=articles&page={(page - 1) * 2 + 1}&limit=30"
         url2 = f"{SHIKIMORI_BASE}/api/topics?forum=articles&page={(page - 1) * 2 + 2}&limit=30"
-        r1 = fetch_cached_api(url1, headers, ttl=1800) or []
-        r2 = fetch_cached_api(url2, headers, ttl=1800) or []
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            f1 = pool.submit(fetch_cached_api, url1, headers, 1800, 2, 4.5)
+            f2 = pool.submit(fetch_cached_api, url2, headers, 1800, 2, 4.5)
+            r1 = f1.result() or []
+            r2 = f2.result() or []
         data = (r1 if isinstance(r1, list) else []) + (r2 if isinstance(r2, list) else [])
     else:
         url = f"{SHIKIMORI_BASE}/api/topics?forum=articles&page={page}&limit={limit}"
-        data = fetch_cached_api(url, headers, ttl=1800) or []
+        data = fetch_cached_api(url, headers, ttl=1800, max_retries=2, timeout=4.5) or []
 
     results = []
     seen_ids = set()

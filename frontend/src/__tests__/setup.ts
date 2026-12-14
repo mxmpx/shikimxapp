@@ -14,3 +14,9 @@ if (typeof HTMLDialogElement !== 'undefined') {
     }
   }
 }
+
+if (typeof Element !== 'undefined' && !Element.prototype.scrollTo) {
+  Element.prototype.scrollTo = function scrollTo() {
+    // no-op in jsdom
+  }
+}

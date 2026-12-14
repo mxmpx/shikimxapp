@@ -1,5 +1,6 @@
 const ALLOWED_TAGS = new Set([
   'a',
+  'article',
   'b',
   'blockquote',
   'br',
@@ -7,19 +8,51 @@ const ALLOWED_TAGS = new Set([
   'del',
   'div',
   'em',
+  'figcaption',
+  'figure',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'hr',
   'i',
+  'img',
   'li',
   'ol',
   'p',
   'pre',
   's',
+  'section',
+  'small',
   'span',
   'strong',
+  'sub',
+  'sup',
+  'table',
+  'tbody',
+  'td',
+  'th',
+  'thead',
+  'tr',
   'u',
   'ul',
 ])
 
-const ALLOWED_ATTRS = new Set(['class', 'href', 'rel', 'target', 'title'])
+const ALLOWED_ATTRS = new Set([
+  'alt',
+  'class',
+  'colspan',
+  'href',
+  'loading',
+  'referrerpolicy',
+  'rel',
+  'rowspan',
+  'src',
+  'target',
+  'title',
+])
 
 function isSafeHref(href: string): boolean {
   const trimmed = href.trim()
@@ -30,6 +63,22 @@ function isSafeHref(href: string): boolean {
     return parsed.protocol === 'http:' || parsed.protocol === 'https:'
   } catch {
     return false
+  }
+}
+
+function resolveSafeImgSrc(rawSrc: string): string | null {
+  const trimmed = rawSrc.trim()
+  if (!trimmed) return null
+  if (trimmed.startsWith('//')) return `https:${trimmed}`
+  if (trimmed.startsWith('/')) return `https://shikimori.io${trimmed}`
+  try {
+    const parsed = new URL(trimmed)
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.href
+    }
+    return null
+  } catch {
+    return null
   }
 }
 
@@ -81,6 +130,15 @@ export function sanitizeHtml(dirtyHtml: string): string {
           continue
         }
 
+        // Preserve Shikimori lazy image source before stripping data-* attributes
+        const lazySrc =
+          tag === 'img'
+            ? el.getAttribute('data-original') ||
+              el.getAttribute('data-src') ||
+              el.getAttribute('src') ||
+              ''
+            : ''
+
         // Strip disallowed attributes and unsafe URLs
         for (const attr of Array.from(el.attributes)) {
           const attrName = attr.name.toLowerCase()
@@ -91,6 +149,25 @@ export function sanitizeHtml(dirtyHtml: string): string {
           if (attrName === 'href' && !isSafeHref(attr.value)) {
             el.removeAttribute(attr.name)
           }
+          if (attrName === 'src') {
+            const safe = resolveSafeImgSrc(attr.value)
+            if (safe) {
+              el.setAttribute('src', safe)
+            } else {
+              el.removeAttribute(attr.name)
+            }
+          }
+        }
+
+        if (tag === 'img') {
+          const safeSrc = resolveSafeImgSrc(lazySrc)
+          if (!safeSrc) {
+            el.remove()
+            continue
+          }
+          el.setAttribute('src', safeSrc)
+          el.setAttribute('loading', 'lazy')
+          el.setAttribute('referrerpolicy', 'no-referrer')
         }
 
         if (tag === 'a') {

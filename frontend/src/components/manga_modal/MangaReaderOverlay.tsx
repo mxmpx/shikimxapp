@@ -63,7 +63,12 @@ export function MangaReaderOverlay({
   const [widthPreset, setWidthPreset] = useState<WidthPreset>(() => {
     try {
       const saved = localStorage.getItem('mx_manga_width')
-      if (saved === '720' || saved === '920' || saved === '1120' || saved === 'full') {
+      if (
+        saved === '720' ||
+        saved === '920' ||
+        saved === '1120' ||
+        saved === 'full'
+      ) {
         return saved
       }
     } catch {
@@ -121,13 +126,17 @@ export function MangaReaderOverlay({
       const res = await fetchMangaPages(source, currentChapter.url)
       const list = Array.isArray(res.pages) ? res.pages : []
       if (list.length === 0) {
-        setError('Источник не вернул страницы для этой главы. Попробуйте другой источник.')
+        setError(
+          'Источник не вернул страницы для этой главы. Попробуйте другой источник.'
+        )
       } else {
         setPages(list)
       }
     } catch (err: unknown) {
       setError(
-        err instanceof Error ? err.message : 'Не удалось загрузить страницы главы'
+        err instanceof Error
+          ? err.message
+          : 'Не удалось загрузить страницы главы'
       )
     } finally {
       setLoading(false)
@@ -295,7 +304,11 @@ export function MangaReaderOverlay({
         </div>
 
         <div className="manga-reader-toolbar-right">
-          <div className="manga-reader-segmented" role="group" aria-label="Режим чтения">
+          <div
+            className="manga-reader-segmented"
+            role="group"
+            aria-label="Режим чтения"
+          >
             <button
               type="button"
               className={`manga-reader-seg-btn ${readMode === 'webtoon' ? 'active' : ''}`}
@@ -336,7 +349,9 @@ export function MangaReaderOverlay({
               onClick={handleMarkRead}
               title="Сохранить прочитанную главу в Shikimori"
             >
-              <i className={markedRead ? 'ti ti-check' : 'ti ti-bookmark-plus'} />
+              <i
+                className={markedRead ? 'ti ti-check' : 'ti ti-bookmark-plus'}
+              />
               <span className="manga-reader-hide-md">
                 {markedRead ? 'Отмечено' : 'Прочитано'}
               </span>
@@ -356,8 +371,13 @@ export function MangaReaderOverlay({
 
         {!loading && error && (
           <div className="manga-reader-state">
-            <i className="ti ti-alert-triangle" style={{ fontSize: 36, color: '#f59e0b' }} />
-            <div style={{ maxWidth: 420, textAlign: 'center', lineHeight: 1.5 }}>
+            <i
+              className="ti ti-alert-triangle"
+              style={{ fontSize: 36, color: '#f59e0b' }}
+            />
+            <div
+              style={{ maxWidth: 420, textAlign: 'center', lineHeight: 1.5 }}
+            >
               {error}
             </div>
             <button
@@ -382,7 +402,10 @@ export function MangaReaderOverlay({
                 buildMangaPageImageUrl(page.source || source, page.url) +
                 (retryCount > 0 ? `&r=${retryCount}` : '')
               return (
-                <div key={`${page.url}-${idx}`} className="manga-reader-page-wrap">
+                <div
+                  key={`${page.url}-${idx}`}
+                  className="manga-reader-page-wrap"
+                >
                   <img
                     src={imgSrc}
                     alt={`Страница ${idx + 1}`}
@@ -418,27 +441,38 @@ export function MangaReaderOverlay({
                 <span>Предыдущая глава</span>
               </button>
 
-              {onMarkChapterRead && currentChapter && currentChapter.number > 0 && (
-                <button
-                  type="button"
-                  className={`manga-reader-btn ${markedRead ? 'is-done' : ''}`}
-                  onClick={handleMarkRead}
-                >
-                  <i className={markedRead ? 'ti ti-check' : 'ti ti-bookmark-plus'} />
-                  <span>
-                    {markedRead
-                      ? `Глава ${Math.floor(currentChapter.number)} отмечена`
-                      : `Отметить гл. ${Math.floor(currentChapter.number)}`}
-                  </span>
-                </button>
-              )}
+              {onMarkChapterRead &&
+                currentChapter &&
+                currentChapter.number > 0 && (
+                  <button
+                    type="button"
+                    className={`manga-reader-btn ${markedRead ? 'is-done' : ''}`}
+                    onClick={handleMarkRead}
+                  >
+                    <i
+                      className={
+                        markedRead ? 'ti ti-check' : 'ti ti-bookmark-plus'
+                      }
+                    />
+                    <span>
+                      {markedRead
+                        ? `Глава ${Math.floor(currentChapter.number)} отмечена`
+                        : `Отметить гл. ${Math.floor(currentChapter.number)}`}
+                    </span>
+                  </button>
+                )}
 
               <button
                 type="button"
                 className="manga-reader-btn is-accent"
                 disabled={!hasNext}
                 onClick={() => {
-                  if (onMarkChapterRead && currentChapter && currentChapter.number > 0 && !markedRead) {
+                  if (
+                    onMarkChapterRead &&
+                    currentChapter &&
+                    currentChapter.number > 0 &&
+                    !markedRead
+                  ) {
                     handleMarkRead()
                   }
                   goToChapter(nextChapterIdx)
@@ -452,7 +486,10 @@ export function MangaReaderOverlay({
         )}
 
         {!loading && !error && pages.length > 0 && readMode === 'paged' && (
-          <div className="manga-reader-paged-wrap" style={{ maxWidth: maxWidthStyle }}>
+          <div
+            className="manga-reader-paged-wrap"
+            style={{ maxWidth: maxWidthStyle }}
+          >
             <div
               className="manga-reader-paged-canvas"
               onClick={(e) => {

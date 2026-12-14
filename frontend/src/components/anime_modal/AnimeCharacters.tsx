@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { SectionLabel } from '../AnimeModalIcons'
+import { useEntityModal } from '../../context/ModalStackContext'
 import { CharacterItem } from '../../types/anime'
 import { formatCharacterRole } from '../../utils/formatters'
+import { SafeImage } from '../SafeImage'
 
 interface AnimeCharactersProps {
   characters?: CharacterItem[]
@@ -12,6 +14,7 @@ export function AnimeCharacters({
   characters,
   title = 'ПЕРСОНАЖИ И СЭЙЮ',
 }: AnimeCharactersProps) {
+  const { openCharacter } = useEntityModal()
   const [hoveredCard, setHoveredCard] = useState<number | null>(null)
   const stripRef = useRef<HTMLDivElement>(null)
 
@@ -142,8 +145,11 @@ export function AnimeCharacters({
           const roleRu = formatCharacterRole(char.role)
           const isMain = roleRu.includes('Главный')
           return (
-            <div
+            <button
               key={char.id}
+              type="button"
+              onClick={() => openCharacter(char.id)}
+              aria-label={`Открыть карточку персонажа ${char.name}`}
               className="character-card reveal-item"
               style={{
                 flexShrink: 0,
@@ -154,6 +160,7 @@ export function AnimeCharacters({
                 flexDirection: 'column',
                 alignItems: 'center',
                 gap: 10,
+                cursor: 'pointer',
                 background: isHovered
                   ? 'var(--card-hover-bg)'
                   : 'var(--card-bg)',
@@ -168,25 +175,16 @@ export function AnimeCharacters({
               onMouseEnter={() => setHoveredCard(char.id)}
               onMouseLeave={() => setHoveredCard(null)}
             >
-              <img
-                src={
-                  char.image ||
-                  'https://shikimori.io/assets/globals/missing_original.jpg'
+              <SafeImage
+                src={char.image || ''}
+                fallbackSrc={
+                  char.id
+                    ? `/api/poster_fallback/character/${char.id}`
+                    : undefined
                 }
                 alt={char.name}
-                loading="lazy"
-                decoding="async"
-                draggable={false}
-                onError={(e) => {
-                  const target = e.currentTarget as HTMLImageElement
-                  if (
-                    target.src !==
-                    'https://shikimori.io/assets/globals/missing_original.jpg'
-                  ) {
-                    target.src =
-                      'https://shikimori.io/assets/globals/missing_original.jpg'
-                  }
-                }}
+                fallbackIcon="ti-user"
+                fallbackIconSize={24}
                 style={{
                   width: 60,
                   height: 60,
@@ -227,7 +225,7 @@ export function AnimeCharacters({
                   {roleRu}
                 </div>
               </div>
-            </div>
+            </button>
           )
         })}
       </div>

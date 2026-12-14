@@ -229,11 +229,7 @@ export const AppFooter: React.FC<AppFooterProps> = ({
                 </a>
               </li>
               <li>
-                <a
-                  href="https://shikimori.io"
-                  target="_blank"
-                  rel="noreferrer"
-                >
+                <a href="https://shikimori.io" target="_blank" rel="noreferrer">
                   SHIKIMORI.IO
                 </a>
               </li>

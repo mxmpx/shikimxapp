@@ -9,6 +9,7 @@
 @import './styles/overlays.css';
 @import './styles/settings.css';
 @import './styles/manga-reader.css';
+@import './styles/entity-modals.css';
 
 @theme {
   --color-page: var(--bg-page);
@@ -26,4 +27,3 @@
   --color-input: var(--input-bg);
   --color-subtle: var(--subtle-bg);
 }
-

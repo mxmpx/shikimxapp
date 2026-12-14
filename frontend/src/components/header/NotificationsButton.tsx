@@ -93,7 +93,10 @@ export const NotificationsButton: React.FC<NotificationsButtonProps> = ({
           Number.isFinite(nextAt) && nextAt <= now
             ? nextEp
             : Math.max(0, nextEp - 1)
-        const airedEp = Math.max(Number(entry.episodes_aired || 0), airedFromNext)
+        const airedEp = Math.max(
+          Number(entry.episodes_aired || 0),
+          airedFromNext
+        )
         if (airedEp > 0) {
           calById.set(aid, {
             airedEp,
@@ -200,7 +203,8 @@ export const NotificationsButton: React.FC<NotificationsButtonProps> = ({
           alignItems: 'center',
           justifyContent: 'center',
           fontSize: 16,
-          transition: 'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease',
+          transition:
+            'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease',
         }}
       >
         <i className="ti ti-bell" />

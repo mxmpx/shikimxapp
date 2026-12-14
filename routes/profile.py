@@ -54,6 +54,11 @@ def api_profile():
 
 @profile_bp.route("/animes/<int:anime_id>", methods=["GET"])
 @profile_bp.route("/mangas/<int:manga_id>", methods=["GET"])
+@profile_bp.route("/characters/<int:character_id>", methods=["GET"])
+@profile_bp.route("/people/<int:person_id>", methods=["GET"])
+@profile_bp.route("/users/<int:user_id>", methods=["GET"])
+@profile_bp.route("/clubs/<int:club_id>", methods=["GET"])
+@profile_bp.route("/topics/<int:topic_id>", methods=["GET"])
 @profile_bp.route("/calendar", methods=["GET"])
 @profile_bp.route("/catalog", methods=["GET"])
 @profile_bp.route("/explore", methods=["GET"])
@@ -74,7 +79,15 @@ def api_profile():
 @profile_bp.route("/manga", methods=["GET"])
 @profile_bp.route("/settings", methods=["GET"])
 @profile_bp.route("/", methods=["GET"])
-def index(anime_id=None, manga_id=None):
+def index(
+    anime_id=None,
+    manga_id=None,
+    character_id=None,
+    person_id=None,
+    user_id=None,
+    club_id=None,
+    topic_id=None,
+):
     dist_dir = os.path.join(current_app.root_path, "static", "dist")
     dist_index = os.path.join(dist_dir, "index.html")
     if os.path.exists(dist_index):

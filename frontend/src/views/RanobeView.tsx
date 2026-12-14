@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { MangaItem } from '../types/anime'
-import { fetchRanobeCatalog, prefetchMangaDetails } from '../api/client'
+import { fetchRanobeCatalog } from '../api/client'
 import { SafeImage } from '../components/SafeImage'
+import { AnimeHoverTooltip } from '../components/AnimeHoverTooltip'
 
 interface RanobeViewProps {
   onOpenManga: (id: number) => void
@@ -17,6 +18,54 @@ export function RanobeView({ onOpenManga }: RanobeViewProps) {
   const [debouncedQuery, setDebouncedQuery] = useState('')
   const [page, setPage] = useState(1)
   const [reloadTick, setReloadTick] = useState(0)
+  const [hovered, setHovered] = useState<{
+    item: MangaItem
+    rect: DOMRect
+  } | null>(null)
+  const openTimerRef = useRef<number | null>(null)
+  const closeTimerRef = useRef<number | null>(null)
+
+  const clearHoverTimers = () => {
+    if (openTimerRef.current !== null) {
+      window.clearTimeout(openTimerRef.current)
+      openTimerRef.current = null
+    }
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current)
+      closeTimerRef.current = null
+    }
+  }
+
+  const closeHoverNow = () => {
+    clearHoverTimers()
+    setHovered(null)
+  }
+
+  const scheduleCloseHover = () => {
+    if (openTimerRef.current !== null) {
+      window.clearTimeout(openTimerRef.current)
+      openTimerRef.current = null
+    }
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current)
+    }
+    closeTimerRef.current = window.setTimeout(() => {
+      setHovered(null)
+      closeTimerRef.current = null
+    }, 160)
+  }
+
+  useEffect(() => () => clearHoverTimers(), [])
+
+  useEffect(() => {
+    if (!hovered) return
+    const onScroll = () => setHovered(null)
+    window.addEventListener('scroll', onScroll, {
+      passive: true,
+      capture: true,
+    })
+    return () => window.removeEventListener('scroll', onScroll, true)
+  }, [hovered])
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -252,10 +301,14 @@ export function RanobeView({ onOpenManga }: RanobeViewProps) {
               key={ranobe.id}
               role="button"
               tabIndex={0}
-              onClick={() => onOpenManga(ranobe.id)}
+              onClick={() => {
+                closeHoverNow()
+                onOpenManga(ranobe.id)
+              }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault()
+                  closeHoverNow()
                   onOpenManga(ranobe.id)
                 }
               }}
@@ -272,16 +325,31 @@ export function RanobeView({ onOpenManga }: RanobeViewProps) {
                 position: 'relative',
               }}
               onMouseEnter={(e) => {
-                e.currentTarget.style.transform = 'translateY(-2px)'
-                e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.16)'
-                e.currentTarget.style.boxShadow =
-                  '0 8px 24px rgba(0, 0, 0, 0.45)'
-                prefetchMangaDetails(ranobe.id)
+                const el = e.currentTarget
+                el.style.transform = 'translateY(-2px)'
+                el.style.borderColor = 'rgba(255, 255, 255, 0.16)'
+                el.style.boxShadow = '0 8px 24px rgba(0, 0, 0, 0.45)'
+                clearHoverTimers()
+                const canHover =
+                  typeof window !== 'undefined' &&
+                  typeof window.matchMedia === 'function' &&
+                  window.matchMedia('(hover: hover) and (pointer: fine)')
+                    .matches
+                if (canHover && ranobe.id > 0) {
+                  openTimerRef.current = window.setTimeout(() => {
+                    setHovered({
+                      item: ranobe,
+                      rect: el.getBoundingClientRect(),
+                    })
+                    openTimerRef.current = null
+                  }, 420)
+                }
               }}
               onMouseLeave={(e) => {
                 e.currentTarget.style.transform = 'none'
                 e.currentTarget.style.borderColor = 'var(--card-border)'
                 e.currentTarget.style.boxShadow = 'none'
+                scheduleCloseHover()
               }}
             >
               <div
@@ -295,6 +363,11 @@ export function RanobeView({ onOpenManga }: RanobeViewProps) {
               >
                 <SafeImage
                   src={ranobe.image}
+                  fallbackSrc={
+                    ranobe.id
+                      ? `/api/poster_fallback/manga/${ranobe.id}`
+                      : undefined
+                  }
                   alt={ranobe.russian || ranobe.name}
                   fallbackIcon="ti-notebook"
                   fallbackIconSize={28}
@@ -437,6 +510,23 @@ export function RanobeView({ onOpenManga }: RanobeViewProps) {
             <i className="ti ti-chevron-right" aria-hidden="true" />
           </button>
         </div>
+      )}
+
+      {hovered && (
+        <AnimeHoverTooltip
+          anime={hovered.item}
+          mediaType="manga"
+          anchorRect={hovered.rect}
+          onSelect={onOpenManga}
+          onMouseEnter={() => {
+            if (closeTimerRef.current !== null) {
+              window.clearTimeout(closeTimerRef.current)
+              closeTimerRef.current = null
+            }
+          }}
+          onMouseLeave={scheduleCloseHover}
+          onClose={closeHoverNow}
+        />
       )}
     </div>
   )

@@ -1,19 +1,18 @@
 import React, { useState, useEffect } from 'react'
 import { ClubItem } from '../types/anime'
 import { fetchPopularClubs } from '../api/client'
+import { useEntityModal } from '../context/ModalStackContext'
 
 function ClubCard({ club }: { club: ClubItem; index: number }) {
+  const { openClub } = useEntityModal()
   const [imgError, setImgError] = useState(false)
   const logo = (club.logo || '').trim()
 
   return (
-    <a
-      href={(club.url || `https://shikimori.io/clubs/${club.id}`).replace(
-        'shikimori.one',
-        'shikimori.io'
-      )}
-      target="_blank"
-      rel="noreferrer"
+    <button
+      type="button"
+      onClick={() => openClub(club.id)}
+      aria-label={`Открыть клуб ${club.name}`}
       style={{
         background: 'var(--card-bg)',
         border: '1px solid var(--card-border)',
@@ -23,6 +22,9 @@ function ClubCard({ club }: { club: ClubItem; index: number }) {
         gap: 14,
         alignItems: 'center',
         textDecoration: 'none',
+        textAlign: 'left',
+        width: '100%',
+        cursor: 'pointer',
         color: 'inherit',
         transition:
           'transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease',
@@ -125,11 +127,11 @@ function ClubCard({ club }: { club: ClubItem; index: number }) {
             }}
           >
             Открыть{' '}
-            <i className="ti ti-external-link" style={{ fontSize: 11 }} />
+            <i className="ti ti-chevron-right" style={{ fontSize: 12 }} />
           </span>
         </div>
       </div>
-    </a>
+    </button>
   )
 }
 

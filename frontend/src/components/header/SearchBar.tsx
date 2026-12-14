@@ -411,7 +411,8 @@ export function SearchBar({ onOpenAnime, onOpenManga }: SearchBarProps) {
             border: `1px solid ${searchFocused ? 'var(--accent)' : 'var(--input-border)'}`,
             borderRadius: 20,
             padding: '6px 12px 6px 14px',
-            transition: 'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease',
+            transition:
+              'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease',
           }}
         >
           <i
@@ -481,142 +482,142 @@ export function SearchBar({ onOpenAnime, onOpenManga }: SearchBarProps) {
           (searchResults.length > 0 ||
             isSearching ||
             searchQuery.trim().length >= 2) && (
-          <div
-            className="reveal-pop"
-            style={{
-              position: 'absolute',
-              top: 'calc(100% + 8px)',
-              left: 0,
-              right: 0,
-              background: 'var(--modal-bg)',
-              backdropFilter: 'blur(24px)',
-              border: '1px solid rgba(255, 255, 255, 0.08)',
-              borderRadius: 14,
-              boxShadow: '0 16px 40px rgba(0, 0, 0, 0.65)',
-              maxHeight: 400,
-              overflowY: 'auto',
-              padding: '8px',
-              zIndex: 100,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 4,
-            }}
-          >
-            {isSearching ? (
-              <div
-                style={{
-                  padding: '16px',
-                  textAlign: 'center',
-                  color: 'var(--text-dim)',
-                  fontSize: 12,
-                }}
-              >
-                Поиск...
-              </div>
-            ) : searchResults.length === 0 ? (
-              <div
-                role="status"
-                style={{
-                  padding: '20px 14px',
-                  textAlign: 'center',
-                  color: 'var(--text-muted)',
-                  fontSize: 13,
-                  wordBreak: 'break-word',
-                }}
-              >
-                Ничего не найдено по запросу «
-                {searchQuery.trim().length > 40
-                  ? `${searchQuery.trim().slice(0, 40)}…`
-                  : searchQuery.trim()}
-                »
-              </div>
-            ) : (
-              searchResults.map((item) => (
+            <div
+              className="reveal-pop"
+              style={{
+                position: 'absolute',
+                top: 'calc(100% + 8px)',
+                left: 0,
+                right: 0,
+                background: 'var(--modal-bg)',
+                backdropFilter: 'blur(24px)',
+                border: '1px solid rgba(255, 255, 255, 0.08)',
+                borderRadius: 14,
+                boxShadow: '0 16px 40px rgba(0, 0, 0, 0.65)',
+                maxHeight: 400,
+                overflowY: 'auto',
+                padding: '8px',
+                zIndex: 100,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 4,
+              }}
+            >
+              {isSearching ? (
                 <div
-                  key={`${item.content_type || 'anime'}_${item.id}`}
-                  onClick={() => {
-                    handleSelectItem(item)
-                    setSearchFocused(false)
-                  }}
-                  className="reveal-item"
                   style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 10,
-                    padding: '8px 10px',
-                    borderRadius: 10,
-                    cursor: 'pointer',
-                    transition: 'background 0.12s ease',
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.background =
-                      'rgba(255, 255, 255, 0.06)'
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.background = 'transparent'
+                    padding: '16px',
+                    textAlign: 'center',
+                    color: 'var(--text-dim)',
+                    fontSize: 12,
                   }}
                 >
-                  <SafeImage
-                    src={item.image}
-                    alt={item.name}
-                    fallbackIcon="ti-movie"
-                    fallbackIconSize={16}
-                    style={{
-                      width: 32,
-                      height: 44,
-                      borderRadius: 6,
-                      objectFit: 'cover',
+                  Поиск...
+                </div>
+              ) : searchResults.length === 0 ? (
+                <div
+                  role="status"
+                  style={{
+                    padding: '20px 14px',
+                    textAlign: 'center',
+                    color: 'var(--text-muted)',
+                    fontSize: 13,
+                    wordBreak: 'break-word',
+                  }}
+                >
+                  Ничего не найдено по запросу «
+                  {searchQuery.trim().length > 40
+                    ? `${searchQuery.trim().slice(0, 40)}…`
+                    : searchQuery.trim()}
+                  »
+                </div>
+              ) : (
+                searchResults.map((item) => (
+                  <div
+                    key={`${item.content_type || 'anime'}_${item.id}`}
+                    onClick={() => {
+                      handleSelectItem(item)
+                      setSearchFocused(false)
                     }}
-                  />
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div
+                    className="reveal-item"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 10,
+                      padding: '8px 10px',
+                      borderRadius: 10,
+                      cursor: 'pointer',
+                      transition: 'background 0.12s ease',
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.background =
+                        'rgba(255, 255, 255, 0.06)'
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.background = 'transparent'
+                    }}
+                  >
+                    <SafeImage
+                      src={item.image}
+                      alt={item.name}
+                      fallbackIcon="ti-movie"
+                      fallbackIconSize={16}
                       style={{
-                        fontSize: 13,
-                        fontWeight: 600,
-                        color: 'var(--text-primary)',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
+                        width: 32,
+                        height: 44,
+                        borderRadius: 6,
+                        objectFit: 'cover',
                       }}
-                    >
-                      {item.russian || item.name}
-                    </div>
-                    <div
-                      style={{
-                        fontSize: 11,
-                        color: 'var(--text-dim)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 6,
-                        marginTop: 2,
-                      }}
-                    >
-                      <span>{formatKind(item.kind, 'Аниме')}</span>
-                      {item.score ? (
-                        <span
-                          style={{
-                            color: 'var(--score-color)',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 3,
-                            fontVariantNumeric: 'tabular-nums',
-                          }}
-                        >
-                          <i
-                            className="ti ti-star-filled"
-                            aria-hidden="true"
-                            style={{ fontSize: 11 }}
-                          />
-                          {item.score}
-                        </span>
-                      ) : null}
+                    />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div
+                        style={{
+                          fontSize: 13,
+                          fontWeight: 600,
+                          color: 'var(--text-primary)',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {item.russian || item.name}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: 11,
+                          color: 'var(--text-dim)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          marginTop: 2,
+                        }}
+                      >
+                        <span>{formatKind(item.kind, 'Аниме')}</span>
+                        {item.score ? (
+                          <span
+                            style={{
+                              color: 'var(--score-color)',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 3,
+                              fontVariantNumeric: 'tabular-nums',
+                            }}
+                          >
+                            <i
+                              className="ti ti-star-filled"
+                              aria-hidden="true"
+                              style={{ fontSize: 11 }}
+                            />
+                            {item.score}
+                          </span>
+                        ) : null}
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))
-            )}
-          </div>
-        )}
+                ))
+              )}
+            </div>
+          )}
       </search>
     </>
   )

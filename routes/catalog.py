@@ -587,14 +587,18 @@ def get_collections_catalog():
     search_param = f"&search={requests.utils.quote(search_q)}" if search_q else ""
 
     if limit > 30:
+        from concurrent.futures import ThreadPoolExecutor
         url1 = f"{SHIKIMORI_BASE}/api/topics?forum=collections&page={(page - 1) * 2 + 1}&limit=30{search_param}"
         url2 = f"{SHIKIMORI_BASE}/api/topics?forum=collections&page={(page - 1) * 2 + 2}&limit=30{search_param}"
-        r1 = fetch_cached_api(url1, headers, ttl=1800) or []
-        r2 = fetch_cached_api(url2, headers, ttl=1800) or []
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            f1 = pool.submit(fetch_cached_api, url1, headers, 1800, 2, 4.5)
+            f2 = pool.submit(fetch_cached_api, url2, headers, 1800, 2, 4.5)
+            r1 = f1.result() or []
+            r2 = f2.result() or []
         data = (r1 if isinstance(r1, list) else []) + (r2 if isinstance(r2, list) else [])
     else:
         url = f"{SHIKIMORI_BASE}/api/topics?forum=collections&page={page}&limit={limit}{search_param}"
-        data = fetch_cached_api(url, headers, ttl=1800) or []
+        data = fetch_cached_api(url, headers, ttl=1800, max_retries=2, timeout=4.5) or []
 
     results = []
     seen_ids = set()

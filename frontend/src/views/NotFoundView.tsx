@@ -117,7 +117,8 @@ export const NotFoundView: React.FC<NotFoundViewProps> = ({
               minHeight: 44,
               padding: '10px 20px',
               borderRadius: 10,
-              border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.14))',
+              border:
+                '1px solid var(--border-subtle, rgba(255, 255, 255, 0.14))',
               background: 'rgba(255, 255, 255, 0.04)',
               color: 'var(--text-primary, #f3f4f6)',
               fontSize: 14,

@@ -31,16 +31,13 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({
     setToasts((prev) => prev.filter((t) => t.id !== id))
   }, [])
 
-  const showToast = useCallback(
-    (message: string, type: ToastType = 'info') => {
-      const id = nextIdRef.current++
-      setToasts((prev) => [...prev.slice(-3), { id, message, type }])
-      window.setTimeout(() => {
-        setToasts((prev) => prev.filter((t) => t.id !== id))
-      }, 3400)
-    },
-    []
-  )
+  const showToast = useCallback((message: string, type: ToastType = 'info') => {
+    const id = nextIdRef.current++
+    setToasts((prev) => [...prev.slice(-3), { id, message, type }])
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id))
+    }, 3400)
+  }, [])
 
   return (
     <ToastContext.Provider value={{ showToast }}>

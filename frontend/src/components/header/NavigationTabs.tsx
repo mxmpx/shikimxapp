@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { appConfig } from '../../config/appConfig'
+import { prefetchTab } from '../../utils/tabPrefetch'
 
 export type TabKey =
   | 'profile'
@@ -196,7 +197,8 @@ export function NavigationTabs({
             display: 'flex',
             alignItems: 'center',
             gap: 8,
-            transition: 'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease',
+            transition:
+              'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease',
           }}
         >
           <i
@@ -261,9 +263,11 @@ export function NavigationTabs({
                 cursor: 'pointer',
                 textAlign: 'left',
               }}
-              onMouseEnter={(e) =>
-                (e.currentTarget.style.color = 'var(--text-primary)')
-              }
+              onMouseEnter={(e) => {
+                e.currentTarget.style.color = 'var(--text-primary)'
+                prefetchTab('profile')
+              }}
+              onFocus={() => prefetchTab('profile')}
               onMouseLeave={(e) =>
                 (e.currentTarget.style.color =
                   activeTab === 'profile'
@@ -315,9 +319,11 @@ export function NavigationTabs({
                       cursor: 'pointer',
                       textAlign: 'left',
                     }}
-                    onMouseEnter={(e) =>
-                      (e.currentTarget.style.color = 'var(--text-primary)')
-                    }
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.color = 'var(--text-primary)'
+                      prefetchTab(item.id)
+                    }}
+                    onFocus={() => prefetchTab(item.id)}
                     onMouseLeave={(e) =>
                       (e.currentTarget.style.color =
                         activeTab === item.id

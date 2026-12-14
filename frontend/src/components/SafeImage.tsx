@@ -12,7 +12,7 @@ interface SafeImageProps {
 }
 
 const isMissingPlaceholder = (u: string) =>
-  !u || /missing_(?:original|preview)/i.test(u)
+  !u || /missing_(?:original|preview|avatar|x\d+)/i.test(u)
 
 /**
  * Renders an <img> only when src is a non-empty string, avoiding React's
@@ -30,7 +30,8 @@ export const SafeImage: React.FC<SafeImageProps> = ({
   loading = 'lazy',
 }) => {
   const cleanSrc = typeof src === 'string' ? src.trim() : ''
-  const cleanFallback = typeof fallbackSrc === 'string' ? fallbackSrc.trim() : ''
+  const cleanFallback =
+    typeof fallbackSrc === 'string' ? fallbackSrc.trim() : ''
   const [stage, setStage] = useState<'primary' | 'fallback' | 'failed'>(() =>
     isMissingPlaceholder(cleanSrc)
       ? cleanFallback
@@ -50,11 +51,7 @@ export const SafeImage: React.FC<SafeImageProps> = ({
   }, [cleanSrc, cleanFallback])
 
   const activeSrc =
-    stage === 'primary'
-      ? cleanSrc
-      : stage === 'fallback'
-        ? cleanFallback
-        : ''
+    stage === 'primary' ? cleanSrc : stage === 'fallback' ? cleanFallback : ''
 
   if (!activeSrc || stage === 'failed') {
     return (
@@ -90,7 +87,11 @@ export const SafeImage: React.FC<SafeImageProps> = ({
       className={className}
       style={style}
       onError={() => {
-        if (stage === 'primary' && cleanFallback && cleanFallback !== cleanSrc) {
+        if (
+          stage === 'primary' &&
+          cleanFallback &&
+          cleanFallback !== cleanSrc
+        ) {
           setStage('fallback')
         } else {
           setStage('failed')

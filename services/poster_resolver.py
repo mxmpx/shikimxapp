@@ -1,3 +1,4 @@
+import html
 import re
 import logging
 from typing import Dict, List, Optional, Union, Any
@@ -19,8 +20,8 @@ def unwrap_camo_url(url: str) -> str:
             unwrapped = unquote(camo_match.group(1))
             if unwrapped.startswith("http://") or unwrapped.startswith("https://"):
                 return unwrapped
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("Could not unwrap camo URL %s: %s", url, exc)
     return url
 
 
@@ -54,16 +55,21 @@ def fix_image_url(image_data: Union[dict, str, None], high_res: bool = False) ->
         elif "/animes/" in path or "/mangas/" in path:
             path = re.sub(r"/original/", "/preview/", path)
 
+    path = html.unescape(path).strip()
     if (
         not path
         or path == "None"
         or path == "{}"
+        or "/assets/globals/missing_" in path
         or "missing_original" in path
         or "missing_preview" in path
         or "missing_avatar" in path
+        or "missing_x" in path
     ):
         return ""
-    if not path.startswith("http://") and not path.startswith("https://"):
+    if path.startswith("//"):
+        path = f"https:{path}"
+    elif not path.startswith("http://") and not path.startswith("https://"):
         if not path.startswith("/"):
             path = "/" + path
         path = f"https://shikimori.io{path}"

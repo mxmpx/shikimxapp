@@ -2,7 +2,16 @@ import React, { useEffect, useRef, useState } from 'react'
 import { HlsQualitySource } from '../../api/client'
 import { PLAYBACK_SPEEDS } from '../../utils/playerPreferences'
 
-type SubPage = 'main' | 'quality' | 'speed' | 'extra' | 'hotkeys'
+export type VideoZoomMode = '100' | '110' | '125' | 'cover'
+
+const VIDEO_ZOOM_OPTIONS: Array<{ key: VideoZoomMode; label: string }> = [
+  { key: '100', label: '100% (Обычный)' },
+  { key: '110', label: '110%' },
+  { key: '125', label: '125%' },
+  { key: 'cover', label: 'Заполнить экран' },
+]
+
+type SubPage = 'main' | 'quality' | 'speed' | 'zoom' | 'extra' | 'hotkeys'
 
 const PLAYER_HOTKEYS: Array<{ label: string; keys: string[] }> = [
   { label: 'Пауза / старт', keys: ['Пробел', 'K'] },
@@ -24,6 +33,8 @@ export interface PlayerSettingsPanelProps {
   onSelectSpeed: (s: number) => void
   fillScreen: boolean
   onToggleFillScreen: () => void
+  videoZoom?: VideoZoomMode
+  onSelectVideoZoom?: (z: VideoZoomMode) => void
   autoSkipOpening: boolean
   onToggleAutoSkipOpening: () => void
   autoSkipEnding: boolean
@@ -45,6 +56,8 @@ export const PlayerSettingsPanel: React.FC<PlayerSettingsPanelProps> = ({
   onSelectSpeed,
   fillScreen,
   onToggleFillScreen,
+  videoZoom = fillScreen ? 'cover' : '100',
+  onSelectVideoZoom,
   autoSkipOpening,
   onToggleAutoSkipOpening,
   autoSkipEnding,
@@ -61,14 +74,18 @@ export const PlayerSettingsPanel: React.FC<PlayerSettingsPanelProps> = ({
 
   const activeQualityLabel = sources[qualityIdx]?.label || 'Авто'
   const speedLabel = speed === 1 ? 'Обычная' : `${speed}×`
+  const zoomLabel =
+    videoZoom === 'cover'
+      ? 'Заполнить'
+      : videoZoom === '100'
+        ? '100%'
+        : `${videoZoom}%`
 
   // Focus first interactive item when panel or subpage opens (essential for TV D-pad)
   useEffect(() => {
     const root = panelRef.current
     if (!root) return
-    const first = root.querySelector<HTMLElement>(
-      'button:not([disabled])'
-    )
+    const first = root.querySelector<HTMLElement>('button:not([disabled])')
     if (first && tvMode) {
       first.focus()
     }
@@ -124,10 +141,7 @@ export const PlayerSettingsPanel: React.FC<PlayerSettingsPanelProps> = ({
         <span className="sp-set-row-label">{label}</span>
         {desc && <span className="sp-set-row-desc">{desc}</span>}
       </span>
-      <span
-        className={`sp-toggle ${checked ? 'on' : ''}`}
-        aria-hidden="true"
-      >
+      <span className={`sp-toggle ${checked ? 'on' : ''}`} aria-hidden="true">
         <span className="sp-toggle-knob" />
       </span>
     </button>
@@ -227,9 +241,7 @@ export const PlayerSettingsPanel: React.FC<PlayerSettingsPanelProps> = ({
                   onClick={() => setPage('quality')}
                 >
                   <span className="sp-set-row-label">Качество</span>
-                  <span className="sp-set-row-val">
-                    {activeQualityLabel} ›
-                  </span>
+                  <span className="sp-set-row-val">{activeQualityLabel} ›</span>
                 </button>
               )}
 
@@ -319,6 +331,17 @@ export const PlayerSettingsPanel: React.FC<PlayerSettingsPanelProps> = ({
             <span className="sp-set-row-val">{speedLabel} ›</span>
           </button>
 
+          {onSelectVideoZoom && (
+            <button
+              type="button"
+              className="sp-set-row"
+              onClick={() => setPage('zoom')}
+            >
+              <span className="sp-set-row-label">Масштаб</span>
+              <span className="sp-set-row-val">{zoomLabel} ›</span>
+            </button>
+          )}
+
           <button
             type="button"
             className="sp-set-row"
@@ -381,16 +404,32 @@ export const PlayerSettingsPanel: React.FC<PlayerSettingsPanelProps> = ({
         </>
       )}
 
+      {page === 'zoom' && onSelectVideoZoom && (
+        <>
+          {renderSubHeader('Масштаб')}
+          {VIDEO_ZOOM_OPTIONS.map((opt) => (
+            <button
+              key={opt.key}
+              type="button"
+              className={`sp-popover-item ${opt.key === videoZoom ? 'active' : ''}`}
+              onClick={() => {
+                onSelectVideoZoom(opt.key)
+                onClose()
+              }}
+            >
+              <span>{opt.label}</span>
+              {opt.key === videoZoom && <span aria-hidden="true">✓</span>}
+            </button>
+          ))}
+        </>
+      )}
+
       {page === 'extra' && (
         <>
           {renderSubHeader('Дополнительно')}
           <div className="sp-set-scroll custom-scroll">
             <div className="sp-set-group-label">Картинка</div>
-            {renderToggleRow(
-              'Заполнить экран',
-              fillScreen,
-              onToggleFillScreen
-            )}
+            {renderToggleRow('Заполнить экран', fillScreen, onToggleFillScreen)}
 
             <div className="sp-set-group-label">Опенинг и эндинг</div>
             {renderToggleRow(

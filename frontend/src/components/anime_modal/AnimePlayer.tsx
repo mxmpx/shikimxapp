@@ -9,6 +9,7 @@ import React, {
 import { MxSelect, MxSelectOption, MxSelectGroup } from '../MxSelect'
 import {
   AniLibertyTorrent,
+  AnimeEpisodeMeta,
   HlsEpisode,
   HlsQualitySource,
   resolveDirectStream,
@@ -34,6 +35,7 @@ interface AnimePlayerProps {
   setSelectedSource: (source: string) => void
   sourceOptions: MxSelectOption[]
   activeHlsEpisode: HlsEpisode | null
+  activeEpisodeMeta?: AnimeEpisodeMeta | null
   hlsEpisodes: HlsEpisode[]
   hlsTorrents?: AniLibertyTorrent[]
   iframeSrc: string
@@ -41,6 +43,8 @@ interface AnimePlayerProps {
   isPlaying: boolean
   setIsPlaying: (playing: boolean) => void
   totalEpisodes: number
+  episodesAired?: number
+  nextEpisodeAt?: string | null
   animeTitle: string
   shikiUrl: string
   onEpisodeWatched?: (episodeOrdinal: number) => void
@@ -60,6 +64,7 @@ export function AnimePlayer({
   setSelectedSource,
   sourceOptions,
   activeHlsEpisode,
+  activeEpisodeMeta = null,
   hlsEpisodes,
   hlsTorrents = [],
   iframeSrc,
@@ -67,6 +72,8 @@ export function AnimePlayer({
   isPlaying,
   setIsPlaying,
   totalEpisodes,
+  episodesAired,
+  nextEpisodeAt,
   animeTitle,
   shikiUrl,
   onEpisodeWatched,
@@ -156,13 +163,37 @@ export function AnimePlayer({
     }
   }, [isAniLibriaCdn, iframeSrc])
 
+  const currentEpisodeTitle = (
+    activeHlsEpisode?.title ||
+    activeEpisodeMeta?.title ||
+    ''
+  ).trim()
+
+  const currentEpisodeAired = activeEpisodeMeta?.aired
+    ? (() => {
+        const parsed = Date.parse(activeEpisodeMeta.aired)
+        return Number.isNaN(parsed)
+          ? ''
+          : new Date(parsed).toLocaleDateString('ru-RU', {
+              day: 'numeric',
+              month: 'short',
+              year: 'numeric',
+            })
+      })()
+    : ''
+
   const effectiveEpisode: HlsEpisode | null = isAniLibriaCdn
     ? activeHlsEpisode
+      ? {
+          ...activeHlsEpisode,
+          title: currentEpisodeTitle || null,
+        }
+      : null
     : resolvedSources && resolvedSources.length > 0
       ? {
           id: `resolved-${selectedEpisode}-${selectedDub}-${selectedSource}`,
           ordinal: selectedEpisode,
-          title: activeHlsEpisode?.title || null,
+          title: currentEpisodeTitle || null,
           duration: activeHlsEpisode?.duration || null,
           opening: activeHlsEpisode?.opening || null,
           ending: activeHlsEpisode?.ending || null,
@@ -255,6 +286,22 @@ export function AnimePlayer({
             }}
           >
             <span>Серия {selectedEpisode}</span>
+            {activeEpisodeMeta?.filler && (
+              <span
+                className="mx2-dropdown-badge-amber"
+                title="Филлерная серия (не по первоисточнику)"
+              >
+                Филлер
+              </span>
+            )}
+            {activeEpisodeMeta?.recap && (
+              <span
+                className="mx2-dropdown-badge-violet"
+                title="Рекап (краткий пересказ предыдущих серий)"
+              >
+                Рекап
+              </span>
+            )}
             {selectedDub && (
               <>
                 <span style={{ color: 'rgba(255,255,255,0.25)' }}>•</span>
@@ -347,72 +394,173 @@ export function AnimePlayer({
                 placeholder={loadingStream ? 'Загрузка...' : 'Нет источников'}
               />
             </div>
-
-            {hlsEpisodes.length > 1 && (
-              <button
-                type="button"
-                onClick={() => {
-                  setBatchOpen((v) => !v)
-                  setTorrentsOpen(false)
-                }}
-                title="Пакетное скачивание нескольких серий (AniLibria)"
-                aria-label="Скачать несколько серий"
-                style={{
-                  height: 40,
-                  padding: '0 12px',
-                  borderRadius: 10,
-                  border: `1px solid ${batchOpen ? 'rgba(var(--accent-rgb), 0.5)' : 'var(--card-border)'}`,
-                  background: batchOpen
-                    ? 'rgba(var(--accent-rgb), 0.14)'
-                    : 'rgba(255, 255, 255, 0.04)',
-                  color: batchOpen ? 'var(--accent)' : 'var(--text-primary)',
-                  fontSize: 12.5,
-                  fontWeight: 700,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  cursor: 'pointer',
-                  flexShrink: 0,
-                }}
-              >
-                <i className="ti ti-download" style={{ fontSize: 15 }} />
-                <span>Сезон</span>
-              </button>
-            )}
-
-            {hlsTorrents.length > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  setTorrentsOpen((v) => !v)
-                  setBatchOpen(false)
-                }}
-                title="Торрент-раздачи сезона (AniLiberty)"
-                aria-label="Торренты AniLiberty"
-                aria-expanded={torrentsOpen}
-                style={{
-                  height: 40,
-                  padding: '0 12px',
-                  borderRadius: 10,
-                  border: `1px solid ${torrentsOpen ? 'rgba(var(--accent-rgb), 0.5)' : 'var(--card-border)'}`,
-                  background: torrentsOpen
-                    ? 'rgba(var(--accent-rgb), 0.14)'
-                    : 'rgba(255, 255, 255, 0.04)',
-                  color: torrentsOpen ? 'var(--accent)' : 'var(--text-primary)',
-                  fontSize: 12.5,
-                  fontWeight: 700,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  cursor: 'pointer',
-                  flexShrink: 0,
-                }}
-              >
-                <i className="ti ti-magnet" style={{ fontSize: 15 }} />
-                <span>Торренты ({hlsTorrents.length})</span>
-              </button>
-            )}
           </div>
+
+          {/* Current Episode Metadata Strip (Title, Air Date, Filler/Recap) */}
+          {(currentEpisodeTitle ||
+            currentEpisodeAired ||
+            activeEpisodeMeta?.filler ||
+            activeEpisodeMeta?.recap) && (
+            <div className="mx-episode-meta-bar">
+              <div className="mx-episode-meta-main">
+                <i
+                  className="ti ti-movie"
+                  style={{
+                    fontSize: 14,
+                    color: 'var(--accent)',
+                    flexShrink: 0,
+                  }}
+                />
+                <span className="mx-episode-meta-num">
+                  Серия {selectedEpisode}
+                </span>
+                {currentEpisodeTitle && (
+                  <>
+                    <span className="mx-episode-meta-sep">·</span>
+                    <span
+                      className="mx-episode-meta-title"
+                      title={currentEpisodeTitle}
+                    >
+                      {currentEpisodeTitle}
+                    </span>
+                  </>
+                )}
+                {activeEpisodeMeta?.filler && (
+                  <span
+                    className="mx2-dropdown-badge-amber"
+                    title="Филлерная серия — сюжетное ответвление, не входящее в первоисточник"
+                  >
+                    Филлер
+                  </span>
+                )}
+                {activeEpisodeMeta?.recap && (
+                  <span
+                    className="mx2-dropdown-badge-violet"
+                    title="Рекап — краткий пересказ предыдущих серий"
+                  >
+                    Рекап
+                  </span>
+                )}
+              </div>
+              {currentEpisodeAired && (
+                <span
+                  className="mx-episode-meta-date"
+                  title={`Дата выхода серии: ${currentEpisodeAired}`}
+                >
+                  <i className="ti ti-calendar" style={{ fontSize: 13 }} />
+                  <span>{currentEpisodeAired}</span>
+                </span>
+              )}
+            </div>
+          )}
+
+          {((nextEpisodeAt &&
+            !Number.isNaN(Date.parse(nextEpisodeAt)) &&
+            Date.parse(nextEpisodeAt) > Date.now() - 3600 * 1000) ||
+            hlsEpisodes.length > 1 ||
+            hlsTorrents.length > 0) && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 8,
+                padding: '0 2px',
+              }}
+            >
+              <div>
+                {nextEpisodeAt &&
+                  !Number.isNaN(Date.parse(nextEpisodeAt)) &&
+                  Date.parse(nextEpisodeAt) > Date.now() - 3600 * 1000 && (
+                    <div
+                      className="mx-upcoming-ep-chip"
+                      title={`Выход ${(episodesAired || totalEpisodes || 0) + 1} серии: ${new Date(nextEpisodeAt).toLocaleString('ru-RU')}`}
+                    >
+                      <i className="ti ti-clock" />
+                      <span>
+                        {(episodesAired || totalEpisodes || 0) + 1} серия ·{' '}
+                        {new Date(nextEpisodeAt).toLocaleDateString('ru-RU', {
+                          day: 'numeric',
+                          month: 'short',
+                        })}
+                      </span>
+                    </div>
+                  )}
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                {hlsEpisodes.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBatchOpen((v) => !v)
+                      setTorrentsOpen(false)
+                    }}
+                    title="Пакетное скачивание нескольких серий (AniLibria)"
+                    aria-label="Скачать несколько серий"
+                    style={{
+                      height: 34,
+                      padding: '0 12px',
+                      borderRadius: 9,
+                      border: `1px solid ${batchOpen ? 'rgba(var(--accent-rgb), 0.5)' : 'var(--card-border)'}`,
+                      background: batchOpen
+                        ? 'rgba(var(--accent-rgb), 0.14)'
+                        : 'rgba(255, 255, 255, 0.04)',
+                      color: batchOpen
+                        ? 'var(--accent)'
+                        : 'var(--text-primary)',
+                      fontSize: 12,
+                      fontWeight: 700,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      cursor: 'pointer',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <i className="ti ti-download" style={{ fontSize: 14 }} />
+                    <span>Скачать сезон</span>
+                  </button>
+                )}
+
+                {hlsTorrents.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTorrentsOpen((v) => !v)
+                      setBatchOpen(false)
+                    }}
+                    title="Торрент-раздачи сезона (AniLiberty)"
+                    aria-label="Торренты AniLiberty"
+                    aria-expanded={torrentsOpen}
+                    style={{
+                      height: 34,
+                      padding: '0 12px',
+                      borderRadius: 9,
+                      border: `1px solid ${torrentsOpen ? 'rgba(var(--accent-rgb), 0.5)' : 'var(--card-border)'}`,
+                      background: torrentsOpen
+                        ? 'rgba(var(--accent-rgb), 0.14)'
+                        : 'rgba(255, 255, 255, 0.04)',
+                      color: torrentsOpen
+                        ? 'var(--accent)'
+                        : 'var(--text-primary)',
+                      fontSize: 12,
+                      fontWeight: 700,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      cursor: 'pointer',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <i className="ti ti-magnet" style={{ fontSize: 14 }} />
+                    <span>Торренты ({hlsTorrents.length})</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
 
           {torrentsOpen && hlsTorrents.length > 0 && (
             <div
@@ -529,23 +677,39 @@ export function AnimePlayer({
                         </span>
                       )}
                       {t.episodes && (
-                        <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>
+                        <span
+                          style={{ color: 'var(--text-muted)', fontSize: 12 }}
+                        >
                           Серии {t.episodes}
                         </span>
                       )}
                       {sizeGb && (
-                        <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>
+                        <span
+                          style={{ color: 'var(--text-muted)', fontSize: 12 }}
+                        >
                           · {sizeGb}
                         </span>
                       )}
                       {t.seeders > 0 && (
-                        <span style={{ color: '#4ade80', fontSize: 11.5, fontWeight: 600 }}>
+                        <span
+                          style={{
+                            color: '#4ade80',
+                            fontSize: 11.5,
+                            fontWeight: 600,
+                          }}
+                        >
                           ↑ {t.seeders}
                         </span>
                       )}
                     </div>
 
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <div
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                      }}
+                    >
                       {t.torrent_url && (
                         <a
                           href={t.torrent_url}
@@ -564,7 +728,10 @@ export function AnimePlayer({
                             gap: 5,
                           }}
                         >
-                          <i className="ti ti-file-download" style={{ fontSize: 14 }} />
+                          <i
+                            className="ti ti-file-download"
+                            style={{ fontSize: 14 }}
+                          />
                           <span>.torrent</span>
                         </a>
                       )}
@@ -586,7 +753,10 @@ export function AnimePlayer({
                             gap: 5,
                           }}
                         >
-                          <i className="ti ti-magnet" style={{ fontSize: 14 }} />
+                          <i
+                            className="ti ti-magnet"
+                            style={{ fontSize: 14 }}
+                          />
                           <span>Magnet</span>
                         </a>
                       )}
@@ -613,7 +783,9 @@ export function AnimePlayer({
               }}
             >
               <span style={{ fontWeight: 700 }}>Пакетное скачивание:</span>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <label
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+              >
                 <span>С серии</span>
                 <input
                   type="number"
@@ -632,7 +804,9 @@ export function AnimePlayer({
                   }}
                 />
               </label>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <label
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+              >
                 <span>по</span>
                 <input
                   type="number"
@@ -657,7 +831,12 @@ export function AnimePlayer({
                   const lo = Math.min(batchFrom, batchTo)
                   const hi = Math.max(batchFrom, batchTo)
                   const batchItems = hlsEpisodes
-                    .filter((ep) => ep.ordinal >= lo && ep.ordinal <= hi && ep.sources.length > 0)
+                    .filter(
+                      (ep) =>
+                        ep.ordinal >= lo &&
+                        ep.ordinal <= hi &&
+                        ep.sources.length > 0
+                    )
                     .map((ep) => ({ source: ep.sources[0], episode: ep }))
                   if (batchItems.length > 0) {
                     enqueueBatchDownload(batchItems, animeTitle)
@@ -764,9 +943,7 @@ export function AnimePlayer({
                       ? hlsEpisodes[hlsIdx + 1]?.title || null
                       : null
                   }
-                  hasPrev={
-                    hlsIdx > 0 || (hlsIdx === -1 && selectedEpisode > 1)
-                  }
+                  hasPrev={hlsIdx > 0 || (hlsIdx === -1 && selectedEpisode > 1)}
                   hasNext={
                     (hlsIdx >= 0 && hlsIdx < hlsEpisodes.length - 1) ||
                     selectedEpisode < totalEpisodes

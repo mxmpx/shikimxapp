@@ -6,6 +6,7 @@ import json
 import logging
 import threading
 import requests
+from requests.adapters import HTTPAdapter
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from typing import Optional, Dict, Any, Union
@@ -17,6 +18,7 @@ from services.rates_cache import (
     set_cached_user_rates,
     invalidate_user_rates_mem_cache,
 )
+from services.cache_utils import BoundedDict, background_executor
 
 load_dotenv()
 
@@ -55,6 +57,65 @@ def get_shiki_proxies() -> Optional[Dict[str, str]]:
 
 _API_CACHE_CLEANUP_INTERVAL = 300
 _last_api_cache_cleanup = 0.0
+
+# Pooled HTTP session for TCP/TLS keep-alive reuse with Shikimori
+_HTTP_SESSION = requests.Session()
+_HTTP_ADAPTER = HTTPAdapter(pool_connections=16, pool_maxsize=32)
+_HTTP_SESSION.mount("https://", _HTTP_ADAPTER)
+_HTTP_SESSION.mount("http://", _HTTP_ADAPTER)
+
+# In-flight request deduplication (prevents parallel duplicate calls for the same cache key)
+_INFLIGHT_LOCK = threading.Lock()
+_INFLIGHT_EVENTS: Dict[str, threading.Event] = {}
+_INFLIGHT_RESULTS: Dict[str, Any] = {}
+
+# Fast in-memory L1 cache + Stale-While-Revalidate (SWR) window (24h)
+_API_MEM_CACHE = BoundedDict(maxsize=600)
+_API_MEM_LOCK = threading.Lock()
+_SWR_STALE_WINDOW = 86400
+_SWR_REFRESH_LOCK = threading.Lock()
+_SWR_REFRESHING = set()
+
+
+def _swr_mem_get(cache_key: str, now: float):
+    """Return (hit_state, data) where hit_state is 'fresh' | 'stale' | 'miss'."""
+    with _API_MEM_LOCK:
+        entry = _API_MEM_CACHE.get(cache_key)
+    if not entry:
+        return "miss", None
+    data, expires_at = entry
+    if now < expires_at:
+        return "fresh", data
+    if now < expires_at + _SWR_STALE_WINDOW:
+        return "stale", data
+    return "miss", None
+
+
+def _swr_mem_set(cache_key: str, data: Any, expires_at: float) -> None:
+    with _API_MEM_LOCK:
+        _API_MEM_CACHE[cache_key] = (data, expires_at)
+
+
+def _schedule_swr_refresh(cache_key: str, fn) -> None:
+    with _SWR_REFRESH_LOCK:
+        if cache_key in _SWR_REFRESHING:
+            return
+        _SWR_REFRESHING.add(cache_key)
+
+    def _run():
+        try:
+            fn()
+        except Exception as exc:
+            logger.debug("SWR background refresh failed for %s: %s", cache_key, exc)
+        finally:
+            with _SWR_REFRESH_LOCK:
+                _SWR_REFRESHING.discard(cache_key)
+
+    try:
+        background_executor.submit(_run)
+    except Exception:
+        with _SWR_REFRESH_LOCK:
+            _SWR_REFRESHING.discard(cache_key)
 
 # HTTP statuses where retry is futile
 _NO_RETRY_STATUSES = {401, 403, 404}
@@ -219,36 +280,42 @@ def fetch_with_retry(
     url: str,
     headers: Optional[Dict[str, str]] = None,
     stale_cache_key: Optional[str] = None,
+    max_retries: int = 3,
+    timeout: float = 5.0,
 ) -> Optional[Any]:
     """Execute GET request with 429 rate limit protection, Retry-After handling, and exponential backoff."""
     last_status = None
     start_t = time.monotonic()
+    attempts = max(1, min(int(max_retries), 5))
+    req_timeout = max(2.0, float(timeout))
 
-    for attempt in range(5):
+    for attempt in range(attempts):
         if time.monotonic() - start_t >= _FETCH_MAX_ELAPSED:
             logger.warning("fetch_with_retry: elapsed time exceeded %.0f s for %s", _FETCH_MAX_ELAPSED, url)
             break
 
         shiki_rate_limiter.wait()
         try:
-            r = requests.get(url, headers=headers, timeout=6, proxies=get_shiki_proxies())
+            r = _HTTP_SESSION.get(url, headers=headers, timeout=req_timeout, proxies=get_shiki_proxies())
             if r.status_code == 200:
                 return r.json()
             last_status = r.status_code
             if r.status_code == 429:
                 retry_after = _parse_retry_after(r.headers.get("Retry-After"))
-                backoff = retry_after if retry_after is not None else (1.2 * (2 ** attempt) + random.uniform(0.1, 0.4))
+                backoff = retry_after if retry_after is not None else (1.0 * (2 ** attempt) + random.uniform(0.1, 0.35))
                 shiki_rate_limiter.report_429(backoff)
-                logger.warning("Rate limit 429 for %s (attempt %d/5), paused %.2f s", url, attempt + 1, backoff)
+                logger.warning("Rate limit 429 for %s (attempt %d/%d), paused %.2f s", url, attempt + 1, attempts, backoff)
             elif r.status_code in _NO_RETRY_STATUSES:
                 logger.warning("API %s returned %s — fast-exit without retrying", url, r.status_code)
                 break
             else:
-                logger.warning("API %s returned status %s (attempt %d/5)", url, r.status_code, attempt + 1)
-                time.sleep(0.4 * (attempt + 1))
+                logger.warning("API %s returned status %s (attempt %d/%d)", url, r.status_code, attempt + 1, attempts)
+                if attempt + 1 < attempts:
+                    time.sleep(0.35 * (attempt + 1))
         except requests.RequestException as exc:
-            logger.warning("Network error for %s (attempt %d/5): %s", url, attempt + 1, exc)
-            time.sleep(0.5)
+            logger.warning("Network error for %s (attempt %d/%d): %s", url, attempt + 1, attempts, exc)
+            if attempt + 1 < attempts:
+                time.sleep(0.4)
 
     logger.error("All retry attempts exhausted for %s (last status: %s)", url, last_status)
 
@@ -290,6 +357,85 @@ def fetch_graphql(
     if scope:
         cache_key = f"{cache_key}:auth={scope}"
 
+    def _fetch_and_store_graphql() -> Optional[Any]:
+        req_now = time.time()
+        endpoint = f"{SHIKIMORI_BASE}/api/graphql"
+        local_data = None
+        start_t = time.monotonic()
+        gql_attempts = 3
+
+        for attempt in range(gql_attempts):
+            if time.monotonic() - start_t >= _FETCH_MAX_ELAPSED:
+                logger.warning("fetch_graphql: elapsed time exceeded %.0f s", _FETCH_MAX_ELAPSED)
+                break
+
+            shiki_rate_limiter.wait()
+            try:
+                r = _HTTP_SESSION.post(
+                    endpoint,
+                    json={"query": query, "variables": variables or {}},
+                    headers=req_headers,
+                    timeout=6,
+                    proxies=get_shiki_proxies(),
+                )
+                if r.status_code == 200:
+                    resp_json = r.json()
+                    if resp_json.get("errors"):
+                        logger.warning(
+                            "GraphQL returned errors (attempt %d/%d): %s",
+                            attempt + 1, gql_attempts, str(resp_json.get("errors"))[:200],
+                        )
+                        if resp_json.get("data") is None:
+                            if attempt + 1 < gql_attempts:
+                                time.sleep(0.35 * (attempt + 1))
+                            continue
+                    local_data = resp_json.get("data")
+                    if local_data is not None:
+                        break
+                    break
+                if r.status_code == 429:
+                    retry_after = _parse_retry_after(r.headers.get("Retry-After"))
+                    backoff = retry_after if retry_after is not None else (1.0 * (2 ** attempt) + random.uniform(0.1, 0.35))
+                    shiki_rate_limiter.report_429(backoff)
+                    logger.warning("GraphQL 429 rate limit (attempt %d/%d), paused %.2f s", attempt + 1, gql_attempts, backoff)
+                elif r.status_code in _NO_RETRY_STATUSES:
+                    logger.warning("GraphQL returned %s — fast-exit", r.status_code)
+                    break
+                else:
+                    logger.warning("GraphQL returned %s (attempt %d/%d): %s", r.status_code, attempt + 1, gql_attempts, r.text[:150])
+                    if attempt + 1 < gql_attempts:
+                        time.sleep(0.35 * (attempt + 1))
+            except requests.RequestException as exc:
+                logger.warning("GraphQL network error (attempt %d/%d): %s", attempt + 1, gql_attempts, exc)
+                if attempt + 1 < gql_attempts:
+                    time.sleep(0.4)
+
+        if local_data is not None:
+            exp = req_now + ttl
+            _swr_mem_set(cache_key, local_data, exp)
+            try:
+                conn = get_connection()
+                try:
+                    conn.execute(
+                        "INSERT OR REPLACE INTO api_cache (url, data, expires_at) VALUES (?, ?, ?)",
+                        (cache_key, json.dumps(local_data), exp),
+                    )
+                    conn.commit()
+                finally:
+                    conn.close()
+            except Exception as exc:
+                logger.error("Error writing GraphQL cache: %s", exc)
+        return local_data
+
+    # 1. Fast L1 in-memory cache + SWR
+    mem_state, mem_val = _swr_mem_get(cache_key, now)
+    if mem_state == "fresh":
+        return mem_val
+    if mem_state == "stale":
+        _schedule_swr_refresh(cache_key, _fetch_and_store_graphql)
+        return mem_val
+
+    # 2. L2 SQLite cache + SWR
     try:
         conn = get_connection()
         try:
@@ -297,8 +443,15 @@ def fetch_graphql(
                 "SELECT data, expires_at FROM api_cache WHERE url = ?", (cache_key,)
             ).fetchone()
             if row:
-                if now < row["expires_at"]:
-                    return json.loads(row["data"])
+                parsed = json.loads(row["data"])
+                exp = float(row["expires_at"])
+                if now < exp:
+                    _swr_mem_set(cache_key, parsed, exp)
+                    return parsed
+                if now < exp + _SWR_STALE_WINDOW:
+                    _swr_mem_set(cache_key, parsed, exp)
+                    _schedule_swr_refresh(cache_key, _fetch_and_store_graphql)
+                    return parsed
                 conn.execute("DELETE FROM api_cache WHERE url = ?", (cache_key,))
                 conn.commit()
         finally:
@@ -306,95 +459,100 @@ def fetch_graphql(
     except Exception as exc:
         logger.error("Error reading GraphQL cache: %s", exc)
 
-    endpoint = f"{SHIKIMORI_BASE}/api/graphql"
-    last_status = None
     data = None
-    start_t = time.monotonic()
 
-    for attempt in range(5):
-        if time.monotonic() - start_t >= _FETCH_MAX_ELAPSED:
-            logger.warning("fetch_graphql: elapsed time exceeded %.0f s", _FETCH_MAX_ELAPSED)
-            break
+    with _INFLIGHT_LOCK:
+        existing_event = _INFLIGHT_EVENTS.get(cache_key)
+        if existing_event is None:
+            my_event = threading.Event()
+            _INFLIGHT_EVENTS[cache_key] = my_event
+        else:
+            my_event = None
 
-        shiki_rate_limiter.wait()
-        try:
-            r = requests.post(
-                endpoint,
-                json={"query": query, "variables": variables or {}},
-                headers=req_headers,
-                timeout=8,
-                proxies=get_shiki_proxies(),
-            )
-            if r.status_code == 200:
-                resp_json = r.json()
-                if resp_json.get("errors"):
-                    logger.warning(
-                        "GraphQL returned errors (attempt %d/5): %s",
-                        attempt + 1, str(resp_json.get("errors"))[:200],
-                    )
-                    # Never cache a response that contains only errors.
-                    if resp_json.get("data") is None:
-                        last_status = "graphql_error"
-                        time.sleep(0.4 * (attempt + 1))
-                        continue
-                data = resp_json.get("data")
-                if data is not None:
-                    break
-                last_status = "empty_data"
-                break
-            last_status = r.status_code
-            if r.status_code == 429:
-                retry_after = _parse_retry_after(r.headers.get("Retry-After"))
-                backoff = retry_after if retry_after is not None else (1.2 * (2 ** attempt) + random.uniform(0.1, 0.4))
-                shiki_rate_limiter.report_429(backoff)
-                logger.warning("GraphQL 429 rate limit (attempt %d/5), paused %.2f s", attempt + 1, backoff)
-            elif r.status_code in _NO_RETRY_STATUSES:
-                logger.warning("GraphQL returned %s — fast-exit", r.status_code)
-                break
-            else:
-                logger.warning("GraphQL returned %s (attempt %d/5): %s", r.status_code, attempt + 1, r.text[:150])
-                time.sleep(0.4 * (attempt + 1))
-        except requests.RequestException as exc:
-            logger.warning("GraphQL network error (attempt %d/5): %s", attempt + 1, exc)
-            time.sleep(0.5)
+    if existing_event is not None:
+        existing_event.wait(timeout=15.0)
+        with _INFLIGHT_LOCK:
+            if cache_key in _INFLIGHT_RESULTS:
+                return _INFLIGHT_RESULTS[cache_key]
 
-    if data is not None:
-        try:
-            conn = get_connection()
+    try:
+        data = _fetch_and_store_graphql()
+        if data is None:
             try:
-                conn.execute(
-                    "INSERT OR REPLACE INTO api_cache (url, data, expires_at) VALUES (?, ?, ?)",
-                    (cache_key, json.dumps(data), now + ttl),
-                )
-                conn.commit()
-            finally:
-                conn.close()
-        except Exception as exc:
-            logger.error("Error writing GraphQL cache: %s", exc)
-    else:
-        try:
-            conn = get_connection()
-            try:
-                row = conn.execute("SELECT data FROM api_cache WHERE url = ?", (cache_key,)).fetchone()
-                if row:
-                    logger.warning("Returning stale GraphQL cache data after error")
-                    data = json.loads(row["data"])
-            finally:
-                conn.close()
-        except Exception:
-            pass
+                conn = get_connection()
+                try:
+                    row = conn.execute("SELECT data FROM api_cache WHERE url = ?", (cache_key,)).fetchone()
+                    if row:
+                        logger.warning("Returning stale GraphQL cache data after error")
+                        data = json.loads(row["data"])
+                finally:
+                    conn.close()
+            except Exception as exc:
+                logger.debug("Stale GraphQL cache fallback failed: %s", exc)
+    finally:
+        if my_event is not None:
+            with _INFLIGHT_LOCK:
+                _INFLIGHT_RESULTS[cache_key] = data
+                _INFLIGHT_EVENTS.pop(cache_key, None)
+            my_event.set()
+            with _INFLIGHT_LOCK:
+                if len(_INFLIGHT_RESULTS) > 256:
+                    _INFLIGHT_RESULTS.clear()
 
     return data
 
 
-def fetch_cached_api(url: str, headers: Optional[Dict[str, str]], ttl: int = 1800) -> Optional[Any]:
-    """Fetch HTTP API endpoint with caching in SQLite api_cache table."""
+def fetch_cached_api(
+    url: str,
+    headers: Optional[Dict[str, str]],
+    ttl: int = 1800,
+    max_retries: int = 3,
+    timeout: float = 5.0,
+) -> Optional[Any]:
+    """Fetch HTTP API endpoint with L1 memory + L2 SQLite SWR caching and in-flight deduplication."""
     _cleanup_api_cache()
     now = time.time()
 
     scope = _auth_scope(headers)
     cache_key = f"{url}#auth={scope}" if scope else url
 
+    def _fetch_and_store_rest() -> Optional[Any]:
+        req_now = time.time()
+        fresh = fetch_with_retry(
+            url,
+            headers,
+            stale_cache_key=cache_key,
+            max_retries=max_retries,
+            timeout=timeout,
+        )
+        if fresh is not None:
+            exp = req_now + ttl
+            _swr_mem_set(cache_key, fresh, exp)
+            try:
+                conn = get_connection()
+                try:
+                    conn.execute(
+                        "INSERT OR REPLACE INTO api_cache (url, data, expires_at) VALUES (?, ?, ?)",
+                        (cache_key, json.dumps(fresh), exp),
+                    )
+                    conn.commit()
+                finally:
+                    conn.close()
+            except Exception as exc:
+                logger.error("Error writing API cache: %s", exc)
+        else:
+            logger.warning("Failed to fetch API data: %s", url)
+        return fresh
+
+    # 1. Fast L1 in-memory cache + SWR
+    mem_state, mem_val = _swr_mem_get(cache_key, now)
+    if mem_state == "fresh":
+        return mem_val
+    if mem_state == "stale":
+        _schedule_swr_refresh(cache_key, _fetch_and_store_rest)
+        return mem_val
+
+    # 2. L2 SQLite cache + SWR
     try:
         conn = get_connection()
         try:
@@ -402,8 +560,15 @@ def fetch_cached_api(url: str, headers: Optional[Dict[str, str]], ttl: int = 180
                 "SELECT data, expires_at FROM api_cache WHERE url = ?", (cache_key,)
             ).fetchone()
             if row:
-                if now < row["expires_at"]:
-                    return json.loads(row["data"])
+                parsed = json.loads(row["data"])
+                exp = float(row["expires_at"])
+                if now < exp:
+                    _swr_mem_set(cache_key, parsed, exp)
+                    return parsed
+                if now < exp + _SWR_STALE_WINDOW:
+                    _swr_mem_set(cache_key, parsed, exp)
+                    _schedule_swr_refresh(cache_key, _fetch_and_store_rest)
+                    return parsed
                 conn.execute("DELETE FROM api_cache WHERE url = ?", (cache_key,))
                 conn.commit()
         finally:
@@ -411,22 +576,32 @@ def fetch_cached_api(url: str, headers: Optional[Dict[str, str]], ttl: int = 180
     except Exception as exc:
         logger.error("Error reading API cache: %s", exc)
 
-    data = fetch_with_retry(url, headers, stale_cache_key=cache_key)
-    if data is not None:
-        try:
-            conn = get_connection()
-            try:
-                conn.execute(
-                    "INSERT OR REPLACE INTO api_cache (url, data, expires_at) VALUES (?, ?, ?)",
-                    (cache_key, json.dumps(data), now + ttl),
-                )
-                conn.commit()
-            finally:
-                conn.close()
-        except Exception as exc:
-            logger.error("Error writing API cache: %s", exc)
-    else:
-        logger.warning("Failed to fetch API data: %s", url)
+    with _INFLIGHT_LOCK:
+        existing_event = _INFLIGHT_EVENTS.get(cache_key)
+        if existing_event is None:
+            my_event = threading.Event()
+            _INFLIGHT_EVENTS[cache_key] = my_event
+        else:
+            my_event = None
+
+    if existing_event is not None:
+        existing_event.wait(timeout=15.0)
+        with _INFLIGHT_LOCK:
+            if cache_key in _INFLIGHT_RESULTS:
+                return _INFLIGHT_RESULTS[cache_key]
+
+    data = None
+    try:
+        data = _fetch_and_store_rest()
+    finally:
+        if my_event is not None:
+            with _INFLIGHT_LOCK:
+                _INFLIGHT_RESULTS[cache_key] = data
+                _INFLIGHT_EVENTS.pop(cache_key, None)
+            my_event.set()
+            with _INFLIGHT_LOCK:
+                if len(_INFLIGHT_RESULTS) > 256:
+                    _INFLIGHT_RESULTS.clear()
 
     return data
 
@@ -517,9 +692,9 @@ def invalidate_user_rates_cache():
     try:
         from routes.history import invalidate_user_history_cache
         invalidate_user_history_cache(user_id)
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("Failed to invalidate user history memory cache: %s", exc)
     try:
         invalidate_user_rates_mem_cache(user_id)
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("Failed to invalidate user rates memory cache: %s", exc)

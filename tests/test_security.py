@@ -215,3 +215,21 @@ def test_oauth_state_cross_domain_resilience(client):
         assert res3.status_code == 400
 
 
+def test_session_cookie_security_defaults(app):
+    """Verify session cookies enforce HttpOnly and SameSite=Lax, and Secure is boolean."""
+    assert app.config["SESSION_COOKIE_HTTPONLY"] is True
+    assert app.config["SESSION_COOKIE_SAMESITE"] == "Lax"
+    assert isinstance(app.config["SESSION_COOKIE_SECURE"], bool)
+
+
+def test_ffmpeg_local_path_safety():
+    """Verify FFmpeg local path helper returns absolute paths and rejects option-like paths."""
+    import os
+    from services.video_download import _ensure_safe_local_path
+
+    safe = _ensure_safe_local_path("concat.txt")
+    assert os.path.isabs(safe)
+    assert not safe.startswith("-")
+
+
+

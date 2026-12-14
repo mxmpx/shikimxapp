@@ -18,8 +18,8 @@ if sys.platform == "win32":
             sys.stdout.reconfigure(encoding="utf-8", errors="replace")
         if hasattr(sys.stderr, "reconfigure"):
             sys.stderr.reconfigure(encoding="utf-8", errors="replace")
-    except Exception:
-        pass
+    except Exception as exc:
+        sys.stderr.write(f"Warning: Could not reconfigure Windows stdio encoding: {exc}\n")
 
 
 class JSONFormatter(logging.Formatter):
@@ -65,8 +65,8 @@ class SafeRotatingFileHandler(RotatingFileHandler):
             if not self.stream:
                 try:
                     self.stream = self._open()
-                except Exception:
-                    pass
+                except Exception as exc:
+                    sys.stderr.write(f"Warning: Could not reopen log stream after rollover failure: {exc}\n")
 
 
 def setup_logging(debug=True):

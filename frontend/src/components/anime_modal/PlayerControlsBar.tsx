@@ -48,6 +48,7 @@ interface PlayerControlsBarProps {
   setOpenMenu: React.Dispatch<React.SetStateAction<PlayerOpenMenu>>
   isDownloading: boolean
   triggerDownload: (src: HlsQualitySource) => void
+  onScreenshot?: () => void
   togglePiP: () => void
   theaterMode: boolean
   toggleTheaterMode: () => void
@@ -88,6 +89,7 @@ export const PlayerControlsBar: React.FC<PlayerControlsBarProps> = ({
   setOpenMenu,
   isDownloading,
   triggerDownload,
+  onScreenshot,
   togglePiP,
   theaterMode,
   toggleTheaterMode,
@@ -100,9 +102,7 @@ export const PlayerControlsBar: React.FC<PlayerControlsBarProps> = ({
     if (!tvMode) return
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
     const buttons = Array.from(
-      e.currentTarget.querySelectorAll<HTMLElement>(
-        'button:not([disabled])'
-      )
+      e.currentTarget.querySelectorAll<HTMLElement>('button:not([disabled])')
     )
     if (buttons.length === 0) return
     const idx = buttons.indexOf(document.activeElement as HTMLElement)
@@ -117,6 +117,19 @@ export const PlayerControlsBar: React.FC<PlayerControlsBarProps> = ({
   const nextTitle = nextEpisodeTitle
     ? `Следующая серия: ${nextEpisodeTitle}`
     : 'Следующая серия'
+
+  const activeQualityLabel = (sources[qualityIdx]?.label || '').toLowerCase()
+  const qualityBadge =
+    activeQualityLabel.includes('2160') || activeQualityLabel.includes('4k')
+      ? '4K'
+      : activeQualityLabel.includes('1080')
+        ? 'FHD'
+        : activeQualityLabel.includes('720')
+          ? 'HD'
+          : activeQualityLabel.includes('480') ||
+              activeQualityLabel.includes('360')
+            ? 'SD'
+            : ''
 
   return (
     <div className="sp-bottom-bar" onClick={(e) => e.stopPropagation()}>
@@ -186,7 +199,9 @@ export const PlayerControlsBar: React.FC<PlayerControlsBarProps> = ({
             type="button"
             className="sp-icon-btn sp-play-btn"
             onClick={togglePlay}
-            title={isPlaying ? 'Пауза (Пробел / K)' : 'Воспроизвести (Пробел / K)'}
+            title={
+              isPlaying ? 'Пауза (Пробел / K)' : 'Воспроизвести (Пробел / K)'
+            }
             aria-label={isPlaying ? 'Пауза' : 'Воспроизвести'}
           >
             {isPlaying ? (
@@ -218,12 +233,7 @@ export const PlayerControlsBar: React.FC<PlayerControlsBarProps> = ({
             title="Предыдущая серия"
             aria-label="Предыдущая серия"
           >
-            <svg
-              viewBox="0 0 24 24"
-              width="18"
-              height="18"
-              fill="currentColor"
-            >
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
               <path d="M6 6h2v12H6V6zm3.5 6l8.5 6V6l-8.5 6z" />
             </svg>
           </button>
@@ -276,12 +286,7 @@ export const PlayerControlsBar: React.FC<PlayerControlsBarProps> = ({
             title={nextTitle}
             aria-label={nextTitle}
           >
-            <svg
-              viewBox="0 0 24 24"
-              width="18"
-              height="18"
-              fill="currentColor"
-            >
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
               <path d="M16 6h2v12h-2V6zM6 18l8.5-6L6 6v12z" />
             </svg>
           </button>
@@ -386,10 +391,33 @@ export const PlayerControlsBar: React.FC<PlayerControlsBarProps> = ({
             </div>
           )}
 
+          {!tvMode && onScreenshot && (
+            <button
+              type="button"
+              className="sp-icon-btn"
+              disabled={!episode}
+              onClick={(e) => {
+                e.stopPropagation()
+                onScreenshot()
+              }}
+              title="Скриншот кадра"
+              aria-label="Скриншот кадра"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                fill="currentColor"
+              >
+                <path d="M9 2L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z" />
+              </svg>
+            </button>
+          )}
+
           <div className="sp-menu-anchor">
             <button
               type="button"
-              className={`sp-icon-btn ${openMenu === 'settings' ? 'sp-icon-active' : ''}`}
+              className={`sp-icon-btn sp-settings-btn ${openMenu === 'settings' ? 'sp-icon-active' : ''}`}
               onClick={() =>
                 setOpenMenu((m) => (m === 'settings' ? null : 'settings'))
               }
@@ -405,6 +433,11 @@ export const PlayerControlsBar: React.FC<PlayerControlsBarProps> = ({
               >
                 <path d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.49.49 0 00-.59-.22l-2.39.96a7.02 7.02 0 00-1.62-.94l-.36-2.54a.48.48 0 00-.48-.41h-3.84a.48.48 0 00-.48.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 00-.59.22L2.74 8.87a.48.48 0 00.12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 00-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1112 8.4a3.6 3.6 0 010 7.2z" />
               </svg>
+              {qualityBadge && (
+                <span className="sp-quality-badge" aria-hidden="true">
+                  {qualityBadge}
+                </span>
+              )}
             </button>
             {openMenu === 'settings' && !tvMode && (
               <PlayerSettingsPanel

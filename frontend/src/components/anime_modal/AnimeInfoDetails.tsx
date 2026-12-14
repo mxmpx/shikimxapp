@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react'
 import { AnimeDetail } from '../../types/anime'
+import { useToast } from '../../context/ToastContext'
 import { SectionLabel, Pill } from '../AnimeModalIcons'
 import { sanitizeHtml } from '../../utils/sanitizeHtml'
 import {
@@ -12,16 +13,172 @@ import {
   formatStatus,
 } from '../../utils/formatters'
 
+const GENRE_NAME_TO_ID: Record<string, string> = {
+  экшен: '1',
+  приключения: '2',
+  комедия: '4',
+  тайна: '7',
+  детектив: '7',
+  драма: '8',
+  этти: '9',
+  фэнтези: '10',
+  игры: '11',
+  исторический: '13',
+  ужасы: '14',
+  меха: '18',
+  музыка: '19',
+  пародия: '20',
+  самураи: '21',
+  романтика: '22',
+  школа: '23',
+  фантастика: '24',
+  сёдзё: '25',
+  сёнен: '27',
+  спорт: '30',
+  повседневность: '36',
+  сверхъестественное: '37',
+  военное: '38',
+  психологическое: '40',
+  триллер: '41',
+  сэйнэн: '42',
+  дзёсэй: '43',
+  исэкай: '130',
+  гурман: '543',
+}
+
+function dispatchCatalogFilter(detail: {
+  genre?: string
+  season?: string
+  label?: string
+}) {
+  window.dispatchEvent(new CustomEvent('mx:open-catalog-filter', { detail }))
+}
+
 interface AnimeInfoDetailsProps {
   anime: AnimeDetail
 }
 
+function formatNextEpisodeInfo(
+  iso?: string | null,
+  episodesAired?: number
+): { episodeNum: number; dateLabel: string; relativeLabel: string } | null {
+  if (!iso) return null
+  const ts = Date.parse(iso)
+  if (Number.isNaN(ts)) return null
+  const diffMs = ts - Date.now()
+  if (diffMs < -3600 * 1000) return null
+  const dt = new Date(ts)
+  const dateLabel = dt.toLocaleDateString('ru-RU', {
+    day: 'numeric',
+    month: 'long',
+  })
+  const diffHours = Math.max(0, Math.round(diffMs / 3600000))
+  let relativeLabel = 'скоро'
+  if (diffHours < 1) relativeLabel = 'меньше часа'
+  else if (diffHours < 24) relativeLabel = `через ${diffHours} ч.`
+  else {
+    const days = Math.ceil(diffHours / 24)
+    relativeLabel = `через ${days} дн.`
+  }
+  return {
+    episodeNum: (episodesAired || 0) + 1,
+    dateLabel,
+    relativeLabel,
+  }
+}
+
+const STATUS_DIST_LABELS: Record<string, { label: string; color: string }> = {
+  planned: { label: 'Запланировано', color: '#818cf8' },
+  watching: { label: 'Смотрю', color: '#38bdf8' },
+  completed: { label: 'Просмотрено', color: '#34d399' },
+  on_hold: { label: 'Отложено', color: '#fbbf24' },
+  dropped: { label: 'Брошено', color: '#f87171' },
+  rewatching: { label: 'Пересматриваю', color: '#a78bfa' },
+  Запланировано: { label: 'Запланировано', color: '#818cf8' },
+  Смотрю: { label: 'Смотрю', color: '#38bdf8' },
+  Просмотрено: { label: 'Просмотрено', color: '#34d399' },
+  Отложено: { label: 'Отложено', color: '#fbbf24' },
+  Брошено: { label: 'Брошено', color: '#f87171' },
+}
+
 export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
+  const { showToast } = useToast()
   const [showFullDesc, setShowFullDesc] = useState(false)
+  const [showAllAltNames, setShowAllAltNames] = useState(false)
   const safeDescription = useMemo(
     () => sanitizeHtml(anime.description || ''),
     [anime.description]
   )
+
+  const nextEpInfo = useMemo(
+    () => formatNextEpisodeInfo(anime.next_episode_at, anime.episodes_aired),
+    [anime.next_episode_at, anime.episodes_aired]
+  )
+
+  const altNames = useMemo(() => {
+    const raw: string[] = []
+    const pushVal = (v?: string | string[]) => {
+      if (!v) return
+      if (Array.isArray(v)) {
+        v.forEach((s) => s && s.trim() && raw.push(s.trim()))
+      } else if (v.trim()) {
+        raw.push(v.trim())
+      }
+    }
+    pushVal(anime.english)
+    pushVal(anime.japanese)
+    pushVal(anime.synonyms)
+    const seen = new Set<string>([
+      (anime.russian || '').toLowerCase(),
+      (anime.name || '').toLowerCase(),
+    ])
+    return raw.filter((s) => {
+      const k = s.toLowerCase()
+      if (seen.has(k)) return false
+      seen.add(k)
+      return true
+    })
+  }, [anime.english, anime.japanese, anime.synonyms, anime.russian, anime.name])
+
+  const scoreBars = useMemo(() => {
+    const raw = anime.scores_stats || []
+    const items = raw
+      .map((s) => ({
+        score: Number(s.score ?? 0),
+        count: Number(s.count ?? 0),
+      }))
+      .filter((s) => s.score >= 1 && s.score <= 10 && s.count > 0)
+      .sort((a, b) => b.score - a.score)
+    const total = items.reduce((acc, s) => acc + s.count, 0)
+    const max = items.reduce((acc, s) => Math.max(acc, s.count), 0)
+    return { items, total, max }
+  }, [anime.scores_stats])
+
+  const statusBars = useMemo(() => {
+    const raw = anime.statuses_stats || []
+    const items = raw
+      .map((s) => {
+        const key = String(s.status ?? '')
+        const meta = STATUS_DIST_LABELS[key] || {
+          label: key,
+          color: '#818cf8',
+        }
+        return {
+          key,
+          label: meta.label,
+          color: meta.color,
+          count: Number(s.count ?? 0),
+        }
+      })
+      .filter((s) => s.label && s.count > 0)
+      .sort((a, b) => b.count - a.count)
+    const total = items.reduce((acc, s) => acc + s.count, 0)
+    const max = items.reduce((acc, s) => Math.max(acc, s.count), 0)
+    return { items, total, max }
+  }, [anime.statuses_stats])
+
+  const ageRatingText = formatRating(anime.rating)
+  const isStrictRating = /^(R-17|R\+|Rx|18\+)/i.test(ageRatingText)
 
   return (
     <>
@@ -81,7 +238,9 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             <div className="info-table-row reveal-item">
               <span className="info-key">Тип:</span>
-              <span className="info-val">{formatKind(anime.kind, 'ТВ-сериал')}</span>
+              <span className="info-val">
+                {formatKind(anime.kind, 'ТВ-сериал')}
+              </span>
             </div>
             <div className="info-table-row reveal-item">
               <span className="info-key">Эпизоды:</span>
@@ -97,14 +256,61 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
             {anime.season && (
               <div className="info-table-row reveal-item">
                 <span className="info-key">Сезон:</span>
-                <span className="info-val">{formatSeason(anime.season)}</span>
+                <button
+                  type="button"
+                  className="info-val"
+                  onClick={() =>
+                    dispatchCatalogFilter({
+                      season: anime.season,
+                      label: formatSeason(anime.season),
+                    })
+                  }
+                  title={`Открыть каталог: ${formatSeason(anime.season)}`}
+                  style={{
+                    border: 0,
+                    padding: 0,
+                    background: 'transparent',
+                    color: 'var(--accent)',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                  }}
+                >
+                  {formatSeason(anime.season)}
+                </button>
               </div>
             )}
             <div className="info-table-row reveal-item">
               <span className="info-key">Выпуск:</span>
-              <span className="info-val">
-                {formatReleasePeriod(anime.aired_on, anime.released_on)}
-              </span>
+              {anime.aired_on && /^\d{4}/.test(anime.aired_on) ? (
+                <button
+                  type="button"
+                  className="info-val"
+                  onClick={() => {
+                    const yr = anime.aired_on!.slice(0, 4)
+                    dispatchCatalogFilter({
+                      season: yr,
+                      label: `${yr} год`,
+                    })
+                  }}
+                  title={`Открыть каталог за ${anime.aired_on.slice(0, 4)} год`}
+                  style={{
+                    border: 0,
+                    padding: 0,
+                    background: 'transparent',
+                    color: 'var(--accent)',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                  }}
+                >
+                  {formatReleasePeriod(anime.aired_on, anime.released_on)}
+                </button>
+              ) : (
+                <span className="info-val">
+                  {formatReleasePeriod(anime.aired_on, anime.released_on)}
+                </span>
+              )}
             </div>
           </div>
 
@@ -156,8 +362,10 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
           </div>
         </div>
 
-        {/* Genres & Themes */}
-        {anime.genres && anime.genres.length > 0 && (
+        {/* Visual Tag Hierarchy: Age Caution + Genres + #Themes */}
+        {((anime.genres && anime.genres.length > 0) ||
+          (anime.themes && anime.themes.length > 0) ||
+          (ageRatingText && ageRatingText !== '—')) && (
           <div
             style={{
               marginTop: 16,
@@ -176,13 +384,127 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
               Жанры и тематика
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-              {anime.genres.map((g) => (
-                <Pill key={g}>{g}</Pill>
-              ))}
+              {ageRatingText && ageRatingText !== '—' && (
+                <span
+                  className={`mx-age-badge ${isStrictRating ? 'is-strict' : ''}`}
+                  title="Возрастной рейтинг"
+                >
+                  {ageRatingText}
+                </span>
+              )}
+              {(anime.genres || []).map((g) => {
+                const genreId = GENRE_NAME_TO_ID[g.trim().toLowerCase()]
+                if (genreId) {
+                  return (
+                    <button
+                      key={`g-${g}`}
+                      type="button"
+                      onClick={() =>
+                        dispatchCatalogFilter({ genre: genreId, label: g })
+                      }
+                      title={`Открыть каталог: ${g}`}
+                      style={{
+                        border: 0,
+                        padding: 0,
+                        background: 'transparent',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <Pill>{g}</Pill>
+                    </button>
+                  )
+                }
+                return <Pill key={`g-${g}`}>{g}</Pill>
+              })}
+              {(anime.themes || []).map((t) => {
+                const themeId = GENRE_NAME_TO_ID[t.trim().toLowerCase()]
+                if (themeId) {
+                  return (
+                    <button
+                      key={`t-${t}`}
+                      type="button"
+                      className="mx-theme-pill"
+                      onClick={() =>
+                        dispatchCatalogFilter({ genre: themeId, label: t })
+                      }
+                      title={`Открыть каталог: #${t}`}
+                    >
+                      # {t}
+                    </button>
+                  )
+                }
+                return (
+                  <span key={`t-${t}`} className="mx-theme-pill">
+                    # {t}
+                  </span>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Collapsible Alternative Names with 1-click copy */}
+        {altNames.length > 0 && (
+          <div className="mx-alt-names-box">
+            <div className="mx-alt-names-head">
+              <span>Альтернативные названия</span>
+              {altNames.length > 2 && (
+                <button
+                  type="button"
+                  className="mx-alt-names-toggle"
+                  onClick={() => setShowAllAltNames((v) => !v)}
+                >
+                  {showAllAltNames
+                    ? 'Свернуть'
+                    : `Показать ещё (${altNames.length - 2})`}
+                </button>
+              )}
+            </div>
+            <div className="mx-alt-names-list">
+              {(showAllAltNames ? altNames : altNames.slice(0, 2)).map(
+                (name) => (
+                  <button
+                    key={name}
+                    type="button"
+                    className="mx-alt-name-chip"
+                    title="Нажмите, чтобы скопировать"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(name).catch(() => {})
+                      showToast(`Скопировано: ${name}`, 'success')
+                    }}
+                  >
+                    <span>{name}</span>
+                    <i className="ti ti-copy" />
+                  </button>
+                )
+              )}
             </div>
           </div>
         )}
       </div>
+
+      {/* ── Next Episode Countdown Banner (Ongoing) ── */}
+      {nextEpInfo && (
+        <div className="mx-next-ep-banner reveal-on-scroll">
+          <div className="mx-next-ep-left">
+            <i className="ti ti-calendar-clock" />
+            <div>
+              <div className="mx-next-ep-title">
+                Дата выхода следующей серии
+              </div>
+              <div className="mx-next-ep-sub">По расписанию трансляции</div>
+            </div>
+          </div>
+          <div className="mx-next-ep-right">
+            <span className="mx-next-ep-num">
+              {nextEpInfo.episodeNum} серия
+            </span>
+            <span className="mx-next-ep-date">
+              {nextEpInfo.dateLabel} · {nextEpInfo.relativeLabel}
+            </span>
+          </div>
+        </div>
+      )}
 
       {/* ── Synopsis / Description ── */}
       {anime.description && (
@@ -233,6 +555,93 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
           >
             {showFullDesc ? '▲ Свернуть описание' : '▼ Читать полностью'}
           </button>
+        </div>
+      )}
+
+      {/* ── Dual Analytics Card: Color-Coded Score Histogram + List Distribution ── */}
+      {(scoreBars.items.length > 0 || statusBars.items.length > 0) && (
+        <div className="mx-anime-analytics-grid reveal-on-scroll">
+          {scoreBars.items.length > 0 && (
+            <div className="mx-analytics-card">
+              <SectionLabel icon="ti ti-chart-bar">
+                {`ОЦЕНКИ ПОЛЬЗОВАТЕЛЕЙ (${scoreBars.total.toLocaleString('ru-RU')})`}
+              </SectionLabel>
+              <div className="mx-score-hist">
+                {scoreBars.items.map((s) => {
+                  const pct =
+                    scoreBars.total > 0
+                      ? Math.round((s.count / scoreBars.total) * 100)
+                      : 0
+                  const barPct =
+                    scoreBars.max > 0
+                      ? Math.max(3, Math.round((s.count / scoreBars.max) * 100))
+                      : 0
+                  const tone =
+                    s.score >= 8
+                      ? 'is-high'
+                      : s.score >= 4
+                        ? 'is-mid'
+                        : 'is-low'
+                  return (
+                    <div key={s.score} className="mx-score-hist-row">
+                      <span className="mx-score-hist-num">{s.score}</span>
+                      <div className="mx-score-hist-track">
+                        <div
+                          className={`mx-score-hist-fill ${tone}`}
+                          style={{ width: `${barPct}%` }}
+                        />
+                      </div>
+                      <span className="mx-score-hist-pct">{pct}%</span>
+                      <span className="mx-score-hist-cnt">
+                        {s.count.toLocaleString('ru-RU')}
+                      </span>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
+          {statusBars.items.length > 0 && (
+            <div className="mx-analytics-card">
+              <SectionLabel icon="ti ti-list-check">
+                {`В СПИСКАХ У ${statusBars.total.toLocaleString('ru-RU')} ЧЕЛОВЕК`}
+              </SectionLabel>
+              <div className="mx-status-hist">
+                {statusBars.items.map((s) => {
+                  const pct =
+                    statusBars.total > 0
+                      ? Math.round((s.count / statusBars.total) * 100)
+                      : 0
+                  const barPct =
+                    statusBars.max > 0
+                      ? Math.max(
+                          3,
+                          Math.round((s.count / statusBars.max) * 100)
+                        )
+                      : 0
+                  return (
+                    <div key={s.key} className="mx-status-hist-row">
+                      <span className="mx-status-hist-label">{s.label}</span>
+                      <div className="mx-score-hist-track">
+                        <div
+                          className="mx-score-hist-fill"
+                          style={{
+                            width: `${barPct}%`,
+                            background: s.color,
+                          }}
+                        />
+                      </div>
+                      <span className="mx-score-hist-pct">{pct}%</span>
+                      <span className="mx-score-hist-cnt">
+                        {s.count.toLocaleString('ru-RU')}
+                      </span>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </>

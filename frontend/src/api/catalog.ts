@@ -6,6 +6,20 @@ import {
 } from '../types/anime'
 import { fetchJsonOrThrow } from './http'
 
+const CATALOG_CACHE_TTL_MS = 5 * 60 * 1000
+const _catalogCache = new Map<string, { data: unknown; exp: number }>()
+
+function getCatalogCache<T>(key: string): T | null {
+  const hit = _catalogCache.get(key)
+  if (hit && Date.now() < hit.exp) return hit.data as T
+  return null
+}
+
+function setCatalogCache(key: string, data: unknown): void {
+  if (_catalogCache.size > 150) _catalogCache.clear()
+  _catalogCache.set(key, { data, exp: Date.now() + CATALOG_CACHE_TTL_MS })
+}
+
 export async function searchAnime(
   query: string,
   signal?: AbortSignal
@@ -85,12 +99,18 @@ export async function fetchCatalog(
   if (p.score) params.set('score', p.score)
   if (p.search) params.set('search', p.search)
 
-  const res = await fetch(`/api/catalog?${params.toString()}`)
+  const url = `/api/catalog?${params.toString()}`
+  const cached = getCatalogCache<CatalogItem[]>(url)
+  if (cached) return cached
+
+  const res = await fetch(url)
   if (!res.ok) {
     throw new Error(`Ошибка загрузки каталога (${res.status})`)
   }
   const data = await res.json()
-  return Array.isArray(data) ? data : data.animes || []
+  const list = Array.isArray(data) ? data : data.animes || []
+  setCatalogCache(url, list)
+  return list
 }
 
 let _cachedExplore: { data: ExploreFeed; exp: number } | null = null
@@ -153,16 +173,22 @@ export async function fetchTop100(
   type: Top100Type = 'anime',
   limit = 100
 ): Promise<CatalogItem[]> {
+  const params = new URLSearchParams({ type, limit: String(limit) })
+  const url = `/api/top100?${params.toString()}`
+  const cached = getCatalogCache<CatalogItem[]>(url)
+  if (cached) return cached
+
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), 15000)
   try {
-    const params = new URLSearchParams({ type, limit: String(limit) })
     const data = await fetchJsonOrThrow<CatalogItem[]>(
-      `/api/top100?${params.toString()}`,
+      url,
       'Ошибка загрузки Топ-100',
       { signal: controller.signal }
     )
-    return Array.isArray(data) ? data : []
+    const list = Array.isArray(data) ? data : []
+    setCatalogCache(url, list)
+    return list
   } finally {
     clearTimeout(timer)
   }
@@ -181,11 +207,17 @@ export async function fetchMangaCatalog(
   })
   if (status) params.set('status', status)
   if (query) params.set('search', query)
+  const url = `/api/manga/catalog?${params.toString()}`
+  const cached = getCatalogCache<MangaItem[]>(url)
+  if (cached) return cached
+
   const data = await fetchJsonOrThrow<MangaItem[]>(
-    `/api/manga/catalog?${params.toString()}`,
+    url,
     'Ошибка загрузки каталога манги'
   )
-  return Array.isArray(data) ? data : []
+  const list = Array.isArray(data) ? data : []
+  setCatalogCache(url, list)
+  return list
 }
 
 export async function fetchRanobeCatalog(
@@ -201,15 +233,20 @@ export async function fetchRanobeCatalog(
   })
   if (status) params.set('status', status)
   if (query) params.set('search', query)
+  const url = `/api/ranobe/catalog?${params.toString()}`
+  const cached = getCatalogCache<MangaItem[]>(url)
+  if (cached) return cached
+
   const data = await fetchJsonOrThrow<MangaItem[]>(
-    `/api/ranobe/catalog?${params.toString()}`,
+    url,
     'Ошибка загрузки каталога ранобэ'
   )
-  return Array.isArray(data) ? data : []
+  const list = Array.isArray(data) ? data : []
+  setCatalogCache(url, list)
+  return list
 }
 
 // ─── COMMUNITY TABS (Forum, Clubs, Collections, Critiques, Articles, Users) ───
-
 
 let _cachedCalendar: { data: CalendarEntry[]; exp: number } | null = null
 let _pendingCalendar: Promise<CalendarEntry[]> | null = null
@@ -260,11 +297,15 @@ export async function fetchRecommendations(
   if (page > 1) params.set('page', String(page))
   if (limit) params.set('limit', String(limit))
   const qs = params.toString() ? `?${params.toString()}` : ''
+  const url = `/api/recommendations${qs}`
+  const cached = getCatalogCache<CatalogItem[]>(url)
+  if (cached) return cached
+
   const data = await fetchJsonOrThrow<CatalogItem[]>(
-    `/api/recommendations${qs}`,
+    url,
     'Ошибка загрузки рекомендаций'
   )
-  return Array.isArray(data) ? data : []
+  const list = Array.isArray(data) ? data : []
+  setCatalogCache(url, list)
+  return list
 }
-
-

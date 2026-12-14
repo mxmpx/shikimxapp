@@ -1,4 +1,5 @@
 import { AppConfig } from './appConfigTypes'
+import { AVATAR_PLACEHOLDER, POSTER_PLACEHOLDER } from '../utils/placeholders'
 import {
   ANIME_GENRES,
   ANIME_TYPES,
@@ -715,10 +716,8 @@ export const appConfig: AppConfig = {
     localApiBase: '/api',
     requestTimeoutMs: 12000,
     retryCount: 2,
-    defaultPosterPlaceholder:
-      'https://shikimori.io/assets/globals/missing_original.jpg',
-    defaultAvatarPlaceholder:
-      'https://shikimori.io/assets/globals/missing_avatar.png',
+    defaultPosterPlaceholder: POSTER_PLACEHOLDER,
+    defaultAvatarPlaceholder: AVATAR_PLACEHOLDER,
   },
 
   // ── 32. Общие тексты интерфейса ──

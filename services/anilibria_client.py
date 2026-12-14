@@ -177,8 +177,8 @@ def _read_cache(key: str) -> dict | None:
             with _RAM_LOCK:
                 _RAM_CACHE[key] = {"data": data, "expires_at": row["expires_at"]}
             return data
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("AniLibria SQLite cache read failed for %s: %s", key, exc)
     finally:
         if conn is not None:
             conn.close()
@@ -197,8 +197,8 @@ def _write_cache(key: str, data: dict, ttl: int) -> None:
             (key, json.dumps(data, ensure_ascii=False), expires_at),
         )
         conn.commit()
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("AniLibria SQLite cache write failed for %s: %s", key, exc)
     finally:
         if conn is not None:
             conn.close()

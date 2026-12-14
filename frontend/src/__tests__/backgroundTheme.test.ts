@@ -29,9 +29,9 @@ describe('backgroundTheme', () => {
       'https://example.com/bg.jpg'
     )
     expect(sanitizeBgImage('javascript:alert(1)')).toBe('')
-    expect(sanitizeBgImage('https://example.com/a.jpg");body{display:none}')).toBe(
-      ''
-    )
+    expect(
+      sanitizeBgImage('https://example.com/a.jpg");body{display:none}')
+    ).toBe('')
   })
 
   it('clamps wallpaper dim level to 0..85', () => {

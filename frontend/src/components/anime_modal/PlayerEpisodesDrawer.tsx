@@ -60,8 +60,7 @@ export const PlayerEpisodesDrawer: React.FC<PlayerEpisodesDrawerProps> = ({
       e.stopPropagation()
       const idx = items.indexOf(document.activeElement as HTMLElement)
       const delta = e.key === 'ArrowDown' ? 1 : -1
-      const next =
-        idx === -1 ? 0 : (idx + delta + items.length) % items.length
+      const next = idx === -1 ? 0 : (idx + delta + items.length) % items.length
       items[next]?.focus()
       items[next]?.scrollIntoView({ block: 'nearest' })
     }

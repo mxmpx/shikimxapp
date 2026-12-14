@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react'
 import { fetchFavourites } from '../api/client'
 import { AnimeCard } from '../components/AnimeCard'
+import { SafeImage } from '../components/SafeImage'
+import { useEntityModal } from '../context/ModalStackContext'
 
 interface FavouritesViewProps {
   onOpenAnime: (id: number) => void
@@ -13,6 +15,7 @@ export function FavouritesView({
   onOpenAnime,
   onOpenManga,
 }: FavouritesViewProps) {
+  const { openCharacter, openPerson } = useEntityModal()
   const [data, setData] = useState<{
     animes: any[]
     mangas: any[]
@@ -293,12 +296,15 @@ export function FavouritesView({
             const orig =
               item.name && item.name !== item.russian ? item.name : ''
             return (
-              <a
+              <button
                 key={item.id}
-                href={`https://shikimori.io/${activeTab === 'characters' ? 'characters' : 'people'}/${item.id}`}
-                target="_blank"
-                rel="noreferrer"
-                aria-label={`${title} — открыть на Shikimori`}
+                type="button"
+                onClick={() =>
+                  activeTab === 'characters'
+                    ? openCharacter(item.id)
+                    : openPerson(item.id)
+                }
+                aria-label={`Открыть карточку ${title}`}
                 style={{
                   background: 'var(--card-bg)',
                   border: '1px solid var(--card-border)',
@@ -306,6 +312,9 @@ export function FavouritesView({
                   overflow: 'hidden',
                   textDecoration: 'none',
                   color: 'inherit',
+                  padding: 0,
+                  textAlign: 'left',
+                  cursor: 'pointer',
                   display: 'flex',
                   flexDirection: 'column',
                   transition:
@@ -331,35 +340,24 @@ export function FavouritesView({
                     background: 'var(--sub-bg)',
                   }}
                 >
-                  {img ? (
-                    <img
-                      src={img}
-                      alt={title}
-                      loading="lazy"
-                      decoding="async"
-                      style={{
-                        width: '100%',
-                        height: '100%',
-                        objectFit: 'cover',
-                      }}
-                    />
-                  ) : (
-                    <div
-                      style={{
-                        width: '100%',
-                        height: '100%',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        color: 'var(--text-muted)',
-                      }}
-                    >
-                      <i
-                        className={`ti ${activeTab === 'characters' ? 'ti-sparkles' : 'ti-user'}`}
-                        style={{ fontSize: 36 }}
-                      />
-                    </div>
-                  )}
+                  <SafeImage
+                    src={img || ''}
+                    fallbackSrc={
+                      item.id
+                        ? `/api/poster_fallback/${activeTab === 'characters' ? 'character' : 'person'}/${item.id}`
+                        : undefined
+                    }
+                    alt={title}
+                    fallbackIcon={
+                      activeTab === 'characters' ? 'ti-sparkles' : 'ti-user'
+                    }
+                    fallbackIconSize={36}
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'cover',
+                    }}
+                  />
                 </div>
                 <div style={{ padding: '12px 14px' }}>
                   <div
@@ -389,7 +387,7 @@ export function FavouritesView({
                     </div>
                   )}
                 </div>
-              </a>
+              </button>
             )
           })}
         </div>

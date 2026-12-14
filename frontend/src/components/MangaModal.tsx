@@ -14,12 +14,7 @@ import { MangaChapterItem } from '../api/mangaReader'
 import { AnimeLightbox } from './anime_modal/AnimeLightbox'
 import { AnimeCharacters } from './anime_modal/AnimeCharacters'
 import { AnimeRelatedTimeline } from './anime_modal/AnimeRelatedTimeline'
-import {
-  ShikimoriIcon,
-  MalIcon,
-  SectionLabel,
-  Pill,
-} from './AnimeModalIcons'
+import { ShikimoriIcon, MalIcon, SectionLabel, Pill } from './AnimeModalIcons'
 import { SafeImage } from './SafeImage'
 import { sanitizeHtml } from '../utils/sanitizeHtml'
 
@@ -168,9 +163,7 @@ export function MangaModal({ mangaId, onClose, footer }: MangaModalProps) {
         setSaveError('Не удалось сохранить. Возможно, требуется авторизация.')
       }
     } catch (err: unknown) {
-      setSaveError(
-        err instanceof Error ? err.message : 'Ошибка сохранения'
-      )
+      setSaveError(err instanceof Error ? err.message : 'Ошибка сохранения')
     } finally {
       setSaving(false)
     }
@@ -359,463 +352,464 @@ export function MangaModal({ mangaId, onClose, footer }: MangaModalProps) {
                 gap: 16,
               }}
             >
-                  {/* Poster with fullscreen zoom */}
-                  <div
-                    className="sidebar-poster-box"
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => setLightboxOpen(true)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault()
-                        setLightboxOpen(true)
-                      }
-                    }}
-                    title="Открыть обложку на весь экран"
-                    style={{
-                      position: 'relative',
-                      borderRadius: 18,
-                      overflow: 'hidden',
-                      aspectRatio: '2/3',
-                      background: 'var(--card-bg)',
-                      border: '1px solid var(--card-border)',
-                      boxShadow: '0 8px 30px rgba(0, 0, 0, 0.35)',
-                      cursor: 'zoom-in',
-                    }}
-                  >
-                    <SafeImage
-                      src={posterSrc}
-                      fallbackSrc={posterFallback}
-                      alt={title}
-                      fallbackIcon="ti-book"
-                      fallbackIconSize={44}
-                      loading="eager"
-                      className="sidebar-poster-img"
-                      style={{
-                        width: '100%',
-                        height: '100%',
-                        objectFit: 'cover',
-                        display: 'block',
-                      }}
-                    />
-                    <div
-                      className="poster-zoom-btn"
-                      style={{
-                        position: 'absolute',
-                        top: 10,
-                        right: 10,
-                        zIndex: 3,
-                        padding: '6px 11px',
-                        borderRadius: 999,
-                        background: 'rgba(10, 5, 20, 0.78)',
-                        backdropFilter: 'blur(14px)',
-                        border: '1px solid rgba(255, 255, 255, 0.22)',
-                        color: '#fff',
-                        fontSize: 11,
-                        fontWeight: 600,
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 6,
-                        boxShadow: '0 4px 16px rgba(0, 0, 0, 0.4)',
-                      }}
-                    >
-                      <i
-                        className="ti ti-arrows-maximize"
-                        style={{ fontSize: 13, color: 'var(--accent)' }}
-                      />
-                      <span>На весь экран</span>
-                    </div>
-                  </div>
-
-                  {/* Scores Badges (Shikimori + MAL) */}
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 7,
-                      padding: '2px 0',
-                    }}
-                  >
-                    <a
-                      href={shikiUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      title={`Shikimori: ${shikiScore}`}
-                      style={{
-                        flex: 1,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: 5,
-                        padding: '6px 8px',
-                        borderRadius: 9,
-                        background: '#ffffff',
-                        color: '#111827',
-                        fontSize: 13,
-                        fontWeight: 700,
-                        textDecoration: 'none',
-                        boxShadow: '0 2px 8px rgba(0, 0, 0, 0.25)',
-                      }}
-                    >
-                      <ShikimoriIcon size={16} color="#111827" />
-                      <span>{shikiScore}</span>
-                    </a>
-                    <a
-                      href={malUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      title="Открыть на MyAnimeList"
-                      style={{
-                        flex: 1,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        padding: '6px 8px',
-                        borderRadius: 9,
-                        background: '#2e51a2',
-                        color: '#ffffff',
-                        textDecoration: 'none',
-                        boxShadow: '0 2px 8px rgba(0, 0, 0, 0.25)',
-                      }}
-                    >
-                      <MalIcon width={38} height={16} />
-                    </a>
-                  </div>
-
-                  {/* Quick Links Row */}
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: 14,
-                      fontSize: 12,
-                      color: 'var(--text-muted)',
-                    }}
-                  >
-                    <a
-                      href={shikiUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      style={{
-                        color: 'inherit',
-                        textDecoration: 'none',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 4,
-                      }}
-                    >
-                      <i className="ti ti-arrow-up-right" style={{ fontSize: 13 }} />
-                      <span>Shikimori</span>
-                    </a>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        const shareUrl = `${window.location.origin}/mangas/${mangaId}`
-                        try {
-                          if (navigator.share) {
-                            await navigator.share({ title, url: shareUrl })
-                            return
-                          }
-                        } catch {
-                          // fallback to clipboard
-                        }
-                        try {
-                          await navigator.clipboard.writeText(shareUrl)
-                          showToast('Ссылка скопирована', 'success')
-                        } catch {
-                          showToast('Не удалось скопировать ссылку', 'error')
-                        }
-                      }}
-                      style={{
-                        background: 'none',
-                        border: 'none',
-                        padding: 0,
-                        color: 'inherit',
-                        fontSize: 12,
-                        cursor: 'pointer',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 4,
-                      }}
-                    >
-                      <i className="ti ti-share-3" style={{ fontSize: 13 }} />
-                      <span>Поделиться</span>
-                    </button>
-                  </div>
-
-                  {/* Modern Rate Tracker in sidebar */}
-                  <MangaRateForm
-                    status={status}
-                    setStatus={setStatus}
-                    chapters={chapters}
-                    setChapters={setChapters}
-                    totalChapters={totalChapters}
-                    volumes={volumes}
-                    setVolumes={setVolumes}
-                    totalVolumes={totalVolumes}
-                    score={score}
-                    setScore={setScore}
-                    note={note}
-                    setNote={setNote}
-                    saving={saving}
-                    saved={saved}
-                    saveError={saveError}
-                    hasRate={Boolean(manga.user_rate)}
-                    onSave={handleSave}
-                    onDelete={handleDelete}
-                  />
-                </div>
-
-                {/* ── RIGHT MAIN CONTENT (1-to-1 AnimeModal style) ── */}
-                <div
-                  className="modal-main"
+              {/* Poster with fullscreen zoom */}
+              <div
+                className="sidebar-poster-box"
+                role="button"
+                tabIndex={0}
+                onClick={() => setLightboxOpen(true)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    setLightboxOpen(true)
+                  }
+                }}
+                title="Открыть обложку на весь экран"
+                style={{
+                  position: 'relative',
+                  borderRadius: 18,
+                  overflow: 'hidden',
+                  aspectRatio: '2/3',
+                  background: 'var(--card-bg)',
+                  border: '1px solid var(--card-border)',
+                  boxShadow: '0 8px 30px rgba(0, 0, 0, 0.35)',
+                  cursor: 'zoom-in',
+                }}
+              >
+                <SafeImage
+                  src={posterSrc}
+                  fallbackSrc={posterFallback}
+                  alt={title}
+                  fallbackIcon="ti-book"
+                  fallbackIconSize={44}
+                  loading="eager"
+                  className="sidebar-poster-img"
                   style={{
-                    flex: 1,
-                    minWidth: 0,
+                    width: '100%',
+                    height: '100%',
+                    objectFit: 'cover',
+                    display: 'block',
+                  }}
+                />
+                <div
+                  className="poster-zoom-btn"
+                  style={{
+                    position: 'absolute',
+                    top: 10,
+                    right: 10,
+                    zIndex: 3,
+                    padding: '6px 11px',
+                    borderRadius: 999,
+                    background: 'rgba(10, 5, 20, 0.78)',
+                    backdropFilter: 'blur(14px)',
+                    border: '1px solid rgba(255, 255, 255, 0.22)',
+                    color: '#fff',
+                    fontSize: 11,
+                    fontWeight: 600,
                     display: 'flex',
-                    flexDirection: 'column',
-                    gap: 22,
+                    alignItems: 'center',
+                    gap: 6,
+                    boxShadow: '0 4px 16px rgba(0, 0, 0, 0.4)',
                   }}
                 >
-                  {/* ── Title Header ── */}
-                  <div className="header-spacer">
-                    <h1
-                      id="manga-modal-title"
-                      className="title-main"
+                  <i
+                    className="ti ti-arrows-maximize"
+                    style={{ fontSize: 13, color: 'var(--accent)' }}
+                  />
+                  <span>На весь экран</span>
+                </div>
+              </div>
+
+              {/* Scores Badges (Shikimori + MAL) */}
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 7,
+                  padding: '2px 0',
+                }}
+              >
+                <a
+                  href={shikiUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  title={`Shikimori: ${shikiScore}`}
+                  style={{
+                    flex: 1,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 5,
+                    padding: '6px 8px',
+                    borderRadius: 9,
+                    background: '#ffffff',
+                    color: '#111827',
+                    fontSize: 13,
+                    fontWeight: 700,
+                    textDecoration: 'none',
+                    boxShadow: '0 2px 8px rgba(0, 0, 0, 0.25)',
+                  }}
+                >
+                  <ShikimoriIcon size={16} color="#111827" />
+                  <span>{shikiScore}</span>
+                </a>
+                <a
+                  href={malUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  title="Открыть на MyAnimeList"
+                  style={{
+                    flex: 1,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    padding: '6px 8px',
+                    borderRadius: 9,
+                    background: '#2e51a2',
+                    color: '#ffffff',
+                    textDecoration: 'none',
+                    boxShadow: '0 2px 8px rgba(0, 0, 0, 0.25)',
+                  }}
+                >
+                  <MalIcon width={38} height={16} />
+                </a>
+              </div>
+
+              {/* Quick Links Row */}
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 14,
+                  fontSize: 12,
+                  color: 'var(--text-muted)',
+                }}
+              >
+                <a
+                  href={shikiUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{
+                    color: 'inherit',
+                    textDecoration: 'none',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 4,
+                  }}
+                >
+                  <i
+                    className="ti ti-arrow-up-right"
+                    style={{ fontSize: 13 }}
+                  />
+                  <span>Shikimori</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const shareUrl = `${window.location.origin}/mangas/${mangaId}`
+                    try {
+                      if (navigator.share) {
+                        await navigator.share({ title, url: shareUrl })
+                        return
+                      }
+                    } catch {
+                      // fallback to clipboard
+                    }
+                    try {
+                      await navigator.clipboard.writeText(shareUrl)
+                      showToast('Ссылка скопирована', 'success')
+                    } catch {
+                      showToast('Не удалось скопировать ссылку', 'error')
+                    }
+                  }}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    padding: 0,
+                    color: 'inherit',
+                    fontSize: 12,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 4,
+                  }}
+                >
+                  <i className="ti ti-share-3" style={{ fontSize: 13 }} />
+                  <span>Поделиться</span>
+                </button>
+              </div>
+
+              {/* Modern Rate Tracker in sidebar */}
+              <MangaRateForm
+                status={status}
+                setStatus={setStatus}
+                chapters={chapters}
+                setChapters={setChapters}
+                totalChapters={totalChapters}
+                volumes={volumes}
+                setVolumes={setVolumes}
+                totalVolumes={totalVolumes}
+                score={score}
+                setScore={setScore}
+                note={note}
+                setNote={setNote}
+                saving={saving}
+                saved={saved}
+                saveError={saveError}
+                hasRate={Boolean(manga.user_rate)}
+                onSave={handleSave}
+                onDelete={handleDelete}
+              />
+            </div>
+
+            {/* ── RIGHT MAIN CONTENT (1-to-1 AnimeModal style) ── */}
+            <div
+              className="modal-main"
+              style={{
+                flex: 1,
+                minWidth: 0,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 22,
+              }}
+            >
+              {/* ── Title Header ── */}
+              <div className="header-spacer">
+                <h1
+                  id="manga-modal-title"
+                  className="title-main"
+                  style={{
+                    fontWeight: 600,
+                    fontSize: 'clamp(20px, 3.8vw, 32px)',
+                    lineHeight: 1.16,
+                    margin: 0,
+                    paddingRight: 44,
+                  }}
+                >
+                  {title}
+                </h1>
+                {manga.name &&
+                  manga.russian &&
+                  manga.name !== manga.russian && (
+                    <div
                       style={{
-                        fontWeight: 600,
-                        fontSize: 'clamp(20px, 3.8vw, 32px)',
-                        lineHeight: 1.16,
-                        margin: 0,
-                        paddingRight: 44,
+                        color: 'var(--text-secondary)',
+                        fontSize: 14,
+                        marginTop: 4,
+                        fontWeight: 500,
                       }}
                     >
-                      {title}
-                    </h1>
-                    {manga.name &&
-                      manga.russian &&
-                      manga.name !== manga.russian && (
-                        <div
-                          style={{
-                            color: 'var(--text-secondary)',
-                            fontSize: 14,
-                            marginTop: 4,
-                            fontWeight: 500,
-                          }}
-                        >
-                          {manga.name}
-                        </div>
-                      )}
+                      {manga.name}
+                    </div>
+                  )}
+              </div>
+
+              {/* ── Metadata / Specs Grid (ИНФОРМАЦИЯ О ТАЙТЛЕ) ── */}
+              <div
+                id="info-section"
+                style={{
+                  background: 'var(--card-bg)',
+                  border: '1px solid var(--card-border)',
+                  borderRadius: 16,
+                  padding: 'clamp(14px, 3vw, 20px) clamp(12px, 3vw, 24px)',
+                  maxWidth: '100%',
+                  minWidth: 0,
+                  boxSizing: 'border-box',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    marginBottom: 16,
+                    paddingBottom: 12,
+                    borderBottom: '1px solid rgba(255,255,255,0.06)',
+                    flexWrap: 'wrap',
+                    gap: 12,
+                  }}
+                >
+                  <SectionLabel
+                    icon="ti ti-info-circle"
+                    style={{ marginBottom: 0 }}
+                  >
+                    ИНФОРМАЦИЯ О ТАЙТЛЕ
+                  </SectionLabel>
+                </div>
+
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns:
+                      'repeat(auto-fit, minmax(min(220px, 100%), 1fr))',
+                    gap: '4px 36px',
+                    maxWidth: '100%',
+                    minWidth: 0,
+                  }}
+                >
+                  <div style={{ display: 'flex', flexDirection: 'column' }}>
+                    <div className="info-table-row">
+                      <span className="info-key">Тип:</span>
+                      <span className="info-val">
+                        {formatKind(manga.kind, 'Манга')}
+                      </span>
+                    </div>
+                    <div className="info-table-row">
+                      <span className="info-key">Тома:</span>
+                      <span className="info-val">
+                        {totalVolumes || '?'} том.
+                      </span>
+                    </div>
+                    <div className="info-table-row">
+                      <span className="info-key">Главы:</span>
+                      <span className="info-val">
+                        {totalChapters || '?'} гл.
+                      </span>
+                    </div>
                   </div>
 
-                  {/* ── Metadata / Specs Grid (ИНФОРМАЦИЯ О ТАЙТЛЕ) ── */}
-                  <div
-                    id="info-section"
-                    style={{
-                      background: 'var(--card-bg)',
-                      border: '1px solid var(--card-border)',
-                      borderRadius: 16,
-                      padding: 'clamp(14px, 3vw, 20px) clamp(12px, 3vw, 24px)',
-                      maxWidth: '100%',
-                      minWidth: 0,
-                      boxSizing: 'border-box',
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        marginBottom: 16,
-                        paddingBottom: 12,
-                        borderBottom: '1px solid rgba(255,255,255,0.06)',
-                        flexWrap: 'wrap',
-                        gap: 12,
-                      }}
-                    >
-                      <SectionLabel
-                        icon="ti ti-info-circle"
-                        style={{ marginBottom: 0 }}
-                      >
-                        ИНФОРМАЦИЯ О ТАЙТЛЕ
-                      </SectionLabel>
+                  <div style={{ display: 'flex', flexDirection: 'column' }}>
+                    <div className="info-table-row">
+                      <span className="info-key">Статус:</span>
+                      <span className="info-val">
+                        {formatStatus(manga.status)}
+                      </span>
                     </div>
-
-                    <div
-                      style={{
-                        display: 'grid',
-                        gridTemplateColumns:
-                          'repeat(auto-fit, minmax(min(220px, 100%), 1fr))',
-                        gap: '4px 36px',
-                        maxWidth: '100%',
-                        minWidth: 0,
-                      }}
-                    >
-                      <div style={{ display: 'flex', flexDirection: 'column' }}>
-                        <div className="info-table-row">
-                          <span className="info-key">Тип:</span>
-                          <span className="info-val">
-                            {formatKind(manga.kind, 'Манга')}
-                          </span>
-                        </div>
-                        <div className="info-table-row">
-                          <span className="info-key">Тома:</span>
-                          <span className="info-val">
-                            {totalVolumes || '?'} том.
-                          </span>
-                        </div>
-                        <div className="info-table-row">
-                          <span className="info-key">Главы:</span>
-                          <span className="info-val">
-                            {totalChapters || '?'} гл.
-                          </span>
-                        </div>
-                      </div>
-
-                      <div style={{ display: 'flex', flexDirection: 'column' }}>
-                        <div className="info-table-row">
-                          <span className="info-key">Статус:</span>
-                          <span className="info-val">
-                            {formatStatus(manga.status)}
-                          </span>
-                        </div>
-                        <div className="info-table-row">
-                          <span className="info-key">Выход:</span>
-                          <span className="info-val">
-                            {manga.aired_on_formatted || manga.aired_on || '—'}
-                          </span>
-                        </div>
-                        {manga.publishers && manga.publishers.length > 0 && (
-                          <div className="info-table-row">
-                            <span className="info-key">Издатель:</span>
-                            <span className="info-val">
-                              {manga.publishers.join(', ')}
-                            </span>
-                          </div>
-                        )}
-                      </div>
+                    <div className="info-table-row">
+                      <span className="info-key">Выход:</span>
+                      <span className="info-val">
+                        {manga.aired_on_formatted || manga.aired_on || '—'}
+                      </span>
                     </div>
-
-                    {/* Genres & Themes */}
-                    {manga.genres && manga.genres.length > 0 && (
-                      <div
-                        style={{
-                          marginTop: 16,
-                          paddingTop: 14,
-                          borderTop: '1px solid rgba(255,255,255,0.06)',
-                        }}
-                      >
-                        <div
-                          style={{
-                            color: 'var(--text-dim)',
-                            fontSize: 11,
-                            marginBottom: 8,
-                            fontWeight: 600,
-                          }}
-                        >
-                          Жанры и тематика
-                        </div>
-                        <div
-                          style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}
-                        >
-                          {manga.genres.map((g) => (
-                            <Pill key={g}>{g}</Pill>
-                          ))}
-                        </div>
+                    {manga.publishers && manga.publishers.length > 0 && (
+                      <div className="info-table-row">
+                        <span className="info-key">Издатель:</span>
+                        <span className="info-val">
+                          {manga.publishers.join(', ')}
+                        </span>
                       </div>
                     )}
                   </div>
+                </div>
 
-                  {/* ── Online Manga Reader (kotatsu-parsers-redo) ── */}
-                  <MangaChaptersSection
-                    mangaTitle={title}
-                    altTitle={manga.name}
-                    userChapters={chapters}
-                    onOpenReader={(session) => setReaderSession(session)}
-                  />
-
-                  {/* ── Synopsis / Description ── */}
-                  {plainDescription && (
+                {/* Genres & Themes */}
+                {manga.genres && manga.genres.length > 0 && (
+                  <div
+                    style={{
+                      marginTop: 16,
+                      paddingTop: 14,
+                      borderTop: '1px solid rgba(255,255,255,0.06)',
+                    }}
+                  >
                     <div
                       style={{
-                        background: 'var(--card-bg)',
-                        border: '1px solid var(--card-border)',
-                        borderRadius: 16,
-                        padding: '20px 24px',
+                        color: 'var(--text-dim)',
+                        fontSize: 11,
+                        marginBottom: 8,
+                        fontWeight: 600,
                       }}
                     >
-                      <SectionLabel icon="ti ti-align-left">
-                        ОПИСАНИЕ СЮЖЕТА
-                      </SectionLabel>
-                      <div
-                        style={{
-                          color: 'var(--text-muted)',
-                          fontSize: 14.5,
-                          lineHeight: 1.88,
-                          maxHeight: showFullDesc ? 'none' : 128,
-                          overflow: 'hidden',
-                          position: 'relative',
-                          maskImage: showFullDesc
-                            ? 'none'
-                            : 'linear-gradient(to bottom, #000 52%, transparent 100%)',
-                          WebkitMaskImage: showFullDesc
-                            ? 'none'
-                            : 'linear-gradient(to bottom, #000 52%, transparent 100%)',
-                        }}
-                        dangerouslySetInnerHTML={{ __html: safeDescription }}
-                      />
-                      {plainDescription.length > 260 && (
-                        <button
-                          type="button"
-                          onClick={() => setShowFullDesc(!showFullDesc)}
-                          className="touch-btn"
-                          style={{
-                            marginTop: 10,
-                            background: 'rgba(var(--accent-rgb), 0.08)',
-                            border: '1px solid rgba(var(--accent-rgb), 0.2)',
-                            borderRadius: 8,
-                            color: 'var(--accent)',
-                            fontSize: 12.5,
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                            padding: '7px 14px',
-                            minHeight: 36,
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 6,
-                          }}
-                        >
-                          <i
-                            className={
-                              showFullDesc
-                                ? 'ti ti-chevron-up'
-                                : 'ti ti-chevron-down'
-                            }
-                          />
-                          <span>
-                            {showFullDesc
-                              ? 'Свернуть описание'
-                              : 'Читать полностью'}
-                          </span>
-                        </button>
-                      )}
+                      Жанры и тематика
                     </div>
-                  )}
-
-                  {/* ── Characters Strip (same as AnimeModal) ── */}
-                  <div className="cv-auto-section">
-                    <AnimeCharacters
-                      characters={manga.characters}
-                      title="ПЕРСОНАЖИ"
-                    />
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                      {manga.genres.map((g) => (
+                        <Pill key={g}>{g}</Pill>
+                      ))}
+                    </div>
                   </div>
-
-                  {/* ── Related / Franchise Timeline (same as AnimeModal) ── */}
-                  <div className="cv-auto-section">
-                    <AnimeRelatedTimeline related={manga.related} />
-                  </div>
+                )}
               </div>
+
+              {/* ── Online Manga Reader (kotatsu-parsers-redo) ── */}
+              <MangaChaptersSection
+                mangaTitle={title}
+                altTitle={manga.name}
+                userChapters={chapters}
+                onOpenReader={(session) => setReaderSession(session)}
+              />
+
+              {/* ── Synopsis / Description ── */}
+              {plainDescription && (
+                <div
+                  style={{
+                    background: 'var(--card-bg)',
+                    border: '1px solid var(--card-border)',
+                    borderRadius: 16,
+                    padding: '20px 24px',
+                  }}
+                >
+                  <SectionLabel icon="ti ti-align-left">
+                    ОПИСАНИЕ СЮЖЕТА
+                  </SectionLabel>
+                  <div
+                    style={{
+                      color: 'var(--text-muted)',
+                      fontSize: 14.5,
+                      lineHeight: 1.88,
+                      maxHeight: showFullDesc ? 'none' : 128,
+                      overflow: 'hidden',
+                      position: 'relative',
+                      maskImage: showFullDesc
+                        ? 'none'
+                        : 'linear-gradient(to bottom, #000 52%, transparent 100%)',
+                      WebkitMaskImage: showFullDesc
+                        ? 'none'
+                        : 'linear-gradient(to bottom, #000 52%, transparent 100%)',
+                    }}
+                    dangerouslySetInnerHTML={{ __html: safeDescription }}
+                  />
+                  {plainDescription.length > 260 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowFullDesc(!showFullDesc)}
+                      className="touch-btn"
+                      style={{
+                        marginTop: 10,
+                        background: 'rgba(var(--accent-rgb), 0.08)',
+                        border: '1px solid rgba(var(--accent-rgb), 0.2)',
+                        borderRadius: 8,
+                        color: 'var(--accent)',
+                        fontSize: 12.5,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        padding: '7px 14px',
+                        minHeight: 36,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                      }}
+                    >
+                      <i
+                        className={
+                          showFullDesc
+                            ? 'ti ti-chevron-up'
+                            : 'ti ti-chevron-down'
+                        }
+                      />
+                      <span>
+                        {showFullDesc
+                          ? 'Свернуть описание'
+                          : 'Читать полностью'}
+                      </span>
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {/* ── Characters Strip (same as AnimeModal) ── */}
+              <div className="cv-auto-section">
+                <AnimeCharacters
+                  characters={manga.characters}
+                  title="ПЕРСОНАЖИ"
+                />
+              </div>
+
+              {/* ── Related / Franchise Timeline (same as AnimeModal) ── */}
+              <div className="cv-auto-section">
+                <AnimeRelatedTimeline related={manga.related} />
+              </div>
+            </div>
           </div>
         )}
         {footer}
@@ -831,8 +825,7 @@ export function MangaModal({ mangaId, onClose, footer }: MangaModalProps) {
           onClose={() => setReaderSession(null)}
           onMarkChapterRead={(chapterNum) => {
             const nextChapters = Math.max(chapters, chapterNum)
-            const nextStatus =
-              status === 'planned' ? 'watching' : status
+            const nextStatus = status === 'planned' ? 'watching' : status
             setChapters(nextChapters)
             setStatus(nextStatus)
             void updateUserRate(
@@ -846,10 +839,7 @@ export function MangaModal({ mangaId, onClose, footer }: MangaModalProps) {
               volumes
             ).then((ok) => {
               if (ok) {
-                showToast(
-                  `Прогресс обновлён: глава ${nextChapters}`,
-                  'success'
-                )
+                showToast(`Прогресс обновлён: глава ${nextChapters}`, 'success')
               }
             })
           }}

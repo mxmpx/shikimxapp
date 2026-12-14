@@ -108,8 +108,8 @@ def _is_bridge_healthy(timeout: float = 1.5) -> dict[str, Any] | None:
             data = resp.json()
             if isinstance(data, dict) and data.get("ok"):
                 return data
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("manga-bridge health probe failed: %s", exc)
     return None
 
 
@@ -121,11 +121,12 @@ def _shutdown_bridge() -> None:
         try:
             proc.terminate()
             proc.wait(timeout=3)
-        except Exception:
+        except Exception as exc:
+            logger.debug("Graceful manga-bridge terminate failed, forcing kill: %s", exc)
             try:
                 proc.kill()
-            except Exception:
-                pass
+            except Exception as kill_exc:
+                logger.debug("Failed to force-kill manga-bridge process: %s", kill_exc)
 
 
 atexit.register(_shutdown_bridge)

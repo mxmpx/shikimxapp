@@ -23,7 +23,9 @@ interface MangaChaptersSectionProps {
 
 function formatChapterNum(num: number): string {
   if (!num || num <= 0) return ''
-  return Number.isInteger(num) ? String(num) : num.toFixed(1).replace(/\.0$/, '')
+  return Number.isInteger(num)
+    ? String(num)
+    : num.toFixed(1).replace(/\.0$/, '')
 }
 
 export function MangaChaptersSection({
@@ -93,7 +95,9 @@ export function MangaChaptersSection({
       const list = Array.isArray(res.chapters) ? res.chapters : []
       setChapters(list)
       if (list.length === 0) {
-        setChaptersError('У этого источника нет доступных глав. Попробуйте выбрать другой.')
+        setChaptersError(
+          'У этого источника нет доступных глав. Попробуйте выбрать другой.'
+        )
       }
     } catch (err: unknown) {
       setChaptersError(
@@ -105,7 +109,12 @@ export function MangaChaptersSection({
   }, [])
 
   const runSearch = useCallback(
-    async (opts?: { q?: string; alt?: string; source?: string; lang?: 'ru' | 'en' | 'all' }) => {
+    async (opts?: {
+      q?: string
+      alt?: string
+      source?: string
+      lang?: 'ru' | 'en' | 'all'
+    }) => {
       const q = (opts?.q ?? query).trim()
       const alt = (opts?.alt !== undefined ? opts.alt : altTitle || '').trim()
       if (!q && !alt) return
@@ -153,7 +162,12 @@ export function MangaChaptersSection({
     setQuery(mangaTitle)
     setSelectedSource('')
     setManualSearchOpen(false)
-    void runSearch({ q: mangaTitle, alt: altTitle || '', source: '', lang: 'ru' })
+    void runSearch({
+      q: mangaTitle,
+      alt: altTitle || '',
+      source: '',
+      lang: 'ru',
+    })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mangaTitle, altTitle])
 
@@ -196,18 +210,23 @@ export function MangaChaptersSection({
     const q = chapterFilter.trim().toLowerCase()
     const base = q
       ? chapters.filter((ch) => {
-          const text = `${ch.volume} ${ch.number} ${ch.title || ''} ${ch.name || ''} ${ch.scanlator || ''}`.toLowerCase()
+          const text =
+            `${ch.volume} ${ch.number} ${ch.title || ''} ${ch.name || ''} ${ch.scanlator || ''}`.toLowerCase()
           return text.includes(q)
         })
       : chapters
     return [...base].sort((a, b) =>
-      sortAsc ? (a.number || 0) - (b.number || 0) : (b.number || 0) - (a.number || 0)
+      sortAsc
+        ? (a.number || 0) - (b.number || 0)
+        : (b.number || 0) - (a.number || 0)
     )
   }, [chapters, chapterFilter, sortAsc])
 
   const quickStartChapter = useMemo(() => {
     if (chapters.length === 0) return null
-    const sortedAsc = [...chapters].sort((a, b) => (a.number || 0) - (b.number || 0))
+    const sortedAsc = [...chapters].sort(
+      (a, b) => (a.number || 0) - (b.number || 0)
+    )
     if (userChapters > 0) {
       const nextUnread = sortedAsc.find((c) => (c.number || 0) > userChapters)
       return nextUnread || sortedAsc[sortedAsc.length - 1]
@@ -245,14 +264,23 @@ export function MangaChaptersSection({
               title="Выбрать источник манги"
             >
               <i className="ti ti-world" />
-              <span className="manga-source-trigger-label">{activeSourceLabel}</span>
-              <i className="ti ti-chevron-down" style={{ marginLeft: 'auto', opacity: 0.7 }} />
+              <span className="manga-source-trigger-label">
+                {activeSourceLabel}
+              </span>
+              <i
+                className="ti ti-chevron-down"
+                style={{ marginLeft: 'auto', opacity: 0.7 }}
+              />
             </button>
 
             {sourceDropdownOpen && (
               <div className="manga-source-popover">
                 <div className="manga-source-popover-top">
-                  <div className="manga-lang-tabs" role="group" aria-label="Язык источников">
+                  <div
+                    className="manga-lang-tabs"
+                    role="group"
+                    aria-label="Язык источников"
+                  >
                     {(['ru', 'en', 'all'] as const).map((code) => (
                       <button
                         key={code}
@@ -260,7 +288,11 @@ export function MangaChaptersSection({
                         className={`manga-lang-tab ${lang === code ? 'active' : ''}`}
                         onClick={() => setLang(code)}
                       >
-                        {code === 'ru' ? 'RU' : code === 'en' ? 'EN' : `Все (${sources.length || 991})`}
+                        {code === 'ru'
+                          ? 'RU'
+                          : code === 'en'
+                            ? 'EN'
+                            : `Все (${sources.length || 991})`}
                       </button>
                     ))}
                   </div>
@@ -279,10 +311,13 @@ export function MangaChaptersSection({
                 <div className="manga-source-list">
                   {bestHitPerSource.length > 0 && !sourceSearch.trim() && (
                     <>
-                      <div className="manga-source-group-label">Найдено для этой манги</div>
+                      <div className="manga-source-group-label">
+                        Найдено для этой манги
+                      </div>
                       {bestHitPerSource.map((hit) => {
                         const isActive =
-                          activeHit?.source === hit.source && activeHit?.url === hit.url
+                          activeHit?.source === hit.source &&
+                          activeHit?.url === hit.url
                         return (
                           <button
                             key={`hit-${hit.source}-${hit.url}`}
@@ -296,7 +331,9 @@ export function MangaChaptersSection({
                           >
                             <span className="manga-source-opt-main">
                               <span>{hit.sourceTitle}</span>
-                              <span className="manga-source-opt-sub">{hit.title}</span>
+                              <span className="manga-source-opt-sub">
+                                {hit.title}
+                              </span>
                             </span>
                             <span className="manga-source-locale">
                               {(hit.locale || 'multi').toUpperCase()}
@@ -328,7 +365,9 @@ export function MangaChaptersSection({
                     </button>
                   ))}
                   {filteredSources.length === 0 && (
-                    <div className="manga-source-empty">Источники не найдены</div>
+                    <div className="manga-source-empty">
+                      Источники не найдены
+                    </div>
                   )}
                 </div>
               </div>
@@ -369,13 +408,21 @@ export function MangaChaptersSection({
               className="manga-reader-find-btn"
               disabled={searching || !query.trim()}
             >
-              <i className={searching ? 'ti ti-loader-2 manga-spin' : 'ti ti-search'} />
+              <i
+                className={
+                  searching ? 'ti ti-loader-2 manga-spin' : 'ti ti-search'
+                }
+              />
               <span>Найти</span>
             </button>
           </form>
 
           {hits.length > 1 && (
-            <div className="manga-hits-strip" role="listbox" aria-label="Другие совпадения">
+            <div
+              className="manga-hits-strip"
+              role="listbox"
+              aria-label="Другие совпадения"
+            >
               {hits.slice(0, 12).map((hit, idx) => {
                 const isSelected =
                   activeHit?.source === hit.source && activeHit?.url === hit.url
@@ -401,10 +448,15 @@ export function MangaChaptersSection({
       {!searching && activeHit && (
         <div className="manga-matched-bar">
           <div className="manga-matched-info">
-            <i className="ti ti-circle-check" style={{ color: '#34d399', fontSize: 15 }} />
+            <i
+              className="ti ti-circle-check"
+              style={{ color: '#34d399', fontSize: 15 }}
+            />
             <span className="manga-matched-title">{activeHit.title}</span>
             <span className="manga-matched-sep">·</span>
-            <span className="manga-matched-source">{activeHit.sourceTitle}</span>
+            <span className="manga-matched-source">
+              {activeHit.sourceTitle}
+            </span>
           </div>
           {bestHitPerSource.length > 1 && (
             <div className="manga-quick-sources">
@@ -496,7 +548,11 @@ export function MangaChaptersSection({
                 onClick={() => setSortAsc((v) => !v)}
                 title={sortAsc ? 'Сначала новые' : 'Сначала с 1-й'}
               >
-                <i className={sortAsc ? 'ti ti-sort-ascending' : 'ti ti-sort-descending'} />
+                <i
+                  className={
+                    sortAsc ? 'ti ti-sort-ascending' : 'ti ti-sort-descending'
+                  }
+                />
                 <span>{sortAsc ? '1 → N' : 'N → 1'}</span>
               </button>
             </div>
@@ -504,7 +560,8 @@ export function MangaChaptersSection({
 
           <div className="manga-chapters-list">
             {displayedChapters.map((ch, idx) => {
-              const isRead = userChapters > 0 && ch.number > 0 && ch.number <= userChapters
+              const isRead =
+                userChapters > 0 && ch.number > 0 && ch.number <= userChapters
               const chNum = formatChapterNum(ch.number)
               const chTitle = (ch.title || ch.name || '').trim()
               return (
@@ -525,7 +582,9 @@ export function MangaChaptersSection({
                   </div>
                   <div className="manga-chapter-row-meta">
                     {ch.scanlator && (
-                      <span className="manga-chapter-scanlator">{ch.scanlator}</span>
+                      <span className="manga-chapter-scanlator">
+                        {ch.scanlator}
+                      </span>
                     )}
                     {isRead && (
                       <i

@@ -6,6 +6,8 @@ export interface MxSelectOption {
   sublabel?: string
   badge?: string
   badgeColor?: 'green' | 'accent'
+  secondaryBadge?: string
+  secondaryBadgeColor?: 'amber' | 'violet'
   dotColor?: string
 }
 
@@ -173,6 +175,17 @@ export function MxSelect({
           <span className="mx2-dropdown-trigger-text">
             {selectedOption ? selectedOption.label : placeholder}
           </span>
+          {selectedOption?.secondaryBadge && (
+            <span
+              className={
+                selectedOption.secondaryBadgeColor === 'amber'
+                  ? 'mx2-dropdown-badge-amber'
+                  : 'mx2-dropdown-badge-violet'
+              }
+            >
+              {selectedOption.secondaryBadge}
+            </span>
+          )}
           {selectedOption?.badge && (
             <span
               className={
@@ -282,6 +295,17 @@ export function MxSelect({
                             flexShrink: 0,
                           }}
                         >
+                          {option.secondaryBadge && (
+                            <span
+                              className={
+                                option.secondaryBadgeColor === 'amber'
+                                  ? 'mx2-dropdown-badge-amber'
+                                  : 'mx2-dropdown-badge-violet'
+                              }
+                            >
+                              {option.secondaryBadge}
+                            </span>
+                          )}
                           {option.badge && (
                             <span
                               className={
@@ -362,6 +386,17 @@ export function MxSelect({
                         flexShrink: 0,
                       }}
                     >
+                      {option.secondaryBadge && (
+                        <span
+                          className={
+                            option.secondaryBadgeColor === 'amber'
+                              ? 'mx2-dropdown-badge-amber'
+                              : 'mx2-dropdown-badge-violet'
+                          }
+                        >
+                          {option.secondaryBadge}
+                        </span>
+                      )}
                       {option.badge && (
                         <span
                           className={

@@ -244,27 +244,26 @@ def get_or_create_user(shikimori_id=None, google_id=None, email=None, name=None,
         now = datetime.now(timezone.utc).isoformat()
 
         if user:
-            # Update existing user
-            update_fields = {}
-            if email and email != user["email"]:
-                update_fields["email"] = email
-            if name and name != user["name"]:
-                update_fields["name"] = name
-            if avatar and avatar != user["avatar"]:
-                update_fields["avatar"] = avatar
-            if access_token and access_token != user["access_token"]:
-                update_fields["access_token"] = access_token
-            update_fields["updated_at"] = now
-
-            if update_fields:
-                set_clause = ", ".join(f"{k} = ?" for k in update_fields.keys())
-                values = list(update_fields.values()) + [user["id"]]
-                conn.execute(f"UPDATE users SET {set_clause} WHERE id = ?", values)
-                conn.commit()
-                user = dict(user)
-                user.update(update_fields)
-            else:
-                user = dict(user)
+            # Update existing user with static parameterized SQL (no dynamic column interpolation)
+            new_email = email if email else user["email"]
+            new_name = name if name else user["name"]
+            new_avatar = avatar if avatar else user["avatar"]
+            new_access_token = access_token if access_token else user["access_token"]
+            conn.execute(
+                """UPDATE users
+                   SET email = ?, name = ?, avatar = ?, access_token = ?, updated_at = ?
+                   WHERE id = ?""",
+                (new_email, new_name, new_avatar, new_access_token, now, user["id"]),
+            )
+            conn.commit()
+            user = dict(user)
+            user.update({
+                "email": new_email,
+                "name": new_name,
+                "avatar": new_avatar,
+                "access_token": new_access_token,
+                "updated_at": now,
+            })
         else:
             # Create new user
             cur = conn.execute(

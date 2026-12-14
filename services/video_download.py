@@ -369,6 +369,89 @@ def _stream_direct_file(
     )
 
 
+def _ensure_safe_local_path(path: str) -> str:
+    """Resolve a local path to an absolute path and reject option-like leading dashes."""
+    abs_path = os.path.abspath(path)
+    if abs_path.startswith("-"):
+        raise ValueError(f"Unsafe local path for FFmpeg: {abs_path}")
+    return abs_path
+
+
+def _remux_fmp4_file(ffmpeg_bin: str, combined_path: str, out_path: str, timeout: int = 600) -> None:
+    """Remux a concatenated fMP4 file with faststart using FFmpeg."""
+    safe_in = _ensure_safe_local_path(combined_path)
+    safe_out = _ensure_safe_local_path(out_path)
+    cmd = [
+        ffmpeg_bin,
+        "-y",
+        "-i",
+        safe_in,
+        "-c",
+        "copy",
+        "-movflags",
+        "+faststart",
+        safe_out,
+    ]
+    proc = subprocess.run(cmd, shell=False, capture_output=True, timeout=timeout)
+    if proc.returncode != 0 or not os.path.exists(safe_out):
+        raise RuntimeError(f"ffmpeg fMP4 remux failed (rc={proc.returncode})")
+
+
+def _remux_ts_segments(
+    ffmpeg_bin: str,
+    tmpdir: str,
+    seg_paths: list[str],
+    out_path: str,
+    timeout: int = 600,
+) -> None:
+    """Concatenate and remux MPEG-TS segment files into MP4 using FFmpeg."""
+    list_path = _ensure_safe_local_path(os.path.join(tmpdir, "concat.txt"))
+    safe_out = _ensure_safe_local_path(out_path)
+    with open(list_path, "w", encoding="utf-8") as f_list:
+        for p in seg_paths:
+            safe_p = _ensure_safe_local_path(p).replace("\\", "/").replace("'", "'\\''")
+            f_list.write(f"file '{safe_p}'\n")
+
+    cmd = [
+        ffmpeg_bin,
+        "-y",
+        "-f",
+        "concat",
+        "-safe",
+        "0",
+        "-i",
+        list_path,
+        "-c",
+        "copy",
+        "-bsf:a",
+        "aac_adtstoasc",
+        "-movflags",
+        "+faststart",
+        safe_out,
+    ]
+    proc = subprocess.run(cmd, shell=False, capture_output=True, timeout=timeout)
+    if proc.returncode != 0 or not os.path.exists(safe_out):
+        # Retry without aac_adtstoasc in case audio stream is not ADTS AAC
+        cmd_fallback = [
+            ffmpeg_bin,
+            "-y",
+            "-f",
+            "concat",
+            "-safe",
+            "0",
+            "-i",
+            list_path,
+            "-c",
+            "copy",
+            "-movflags",
+            "+faststart",
+            safe_out,
+        ]
+        proc = subprocess.run(cmd_fallback, shell=False, capture_output=True, timeout=timeout)
+        if proc.returncode != 0 or not os.path.exists(safe_out):
+            raise RuntimeError(f"ffmpeg TS remux failed (rc={proc.returncode})")
+
+
 def _remux_with_ffmpeg(
     ffmpeg_bin: str,
     segments: list[HlsSegment],
@@ -407,24 +490,8 @@ def _remux_with_ffmpeg(
                             shutil.rmtree(tmpdir, ignore_errors=True)
                             return jsonify({"error": "Размер видео превышает допустимый лимит (4 ГБ)"}), 413
                         f_comb.write(data)
-                cmd = [
-                    ffmpeg_bin,
-                    "-y",
-                    "-i",
-                    combined_path,
-                    "-c",
-                    "copy",
-                    "-movflags",
-                    "+faststart",
-                    out_path,
-                ]
-                proc = subprocess.run(cmd, capture_output=True, timeout=600)
-                if proc.returncode != 0 or not os.path.exists(out_path):
-                    raise RuntimeError(
-                        f"ffmpeg fMP4 remux failed (rc={proc.returncode})"
-                    )
+                _remux_fmp4_file(ffmpeg_bin, combined_path, out_path)
             else:
-                list_path = os.path.join(tmpdir, "concat.txt")
                 for idx, fut in enumerate(futures):
                     data = fut.result()
                     total_bytes += len(data)
@@ -436,51 +503,7 @@ def _remux_with_ffmpeg(
                         f_seg.write(data)
                     seg_paths.append(seg_file)
 
-                with open(list_path, "w", encoding="utf-8") as f_list:
-                    for p in seg_paths:
-                        safe_p = p.replace("\\", "/").replace("'", "'\\''")
-                        f_list.write(f"file '{safe_p}'\n")
-
-                cmd = [
-                    ffmpeg_bin,
-                    "-y",
-                    "-f",
-                    "concat",
-                    "-safe",
-                    "0",
-                    "-i",
-                    list_path,
-                    "-c",
-                    "copy",
-                    "-bsf:a",
-                    "aac_adtstoasc",
-                    "-movflags",
-                    "+faststart",
-                    out_path,
-                ]
-                proc = subprocess.run(cmd, capture_output=True, timeout=600)
-                if proc.returncode != 0 or not os.path.exists(out_path):
-                    # Retry without aac_adtstoasc in case audio stream is not ADTS AAC
-                    cmd_fallback = [
-                        ffmpeg_bin,
-                        "-y",
-                        "-f",
-                        "concat",
-                        "-safe",
-                        "0",
-                        "-i",
-                        list_path,
-                        "-c",
-                        "copy",
-                        "-movflags",
-                        "+faststart",
-                        out_path,
-                    ]
-                    proc = subprocess.run(cmd_fallback, capture_output=True, timeout=600)
-                    if proc.returncode != 0 or not os.path.exists(out_path):
-                        raise RuntimeError(
-                            f"ffmpeg TS remux failed (rc={proc.returncode})"
-                        )
+                _remux_ts_segments(ffmpeg_bin, tmpdir, seg_paths, out_path)
 
         file_size = os.path.getsize(out_path)
         filename = sanitize_filename(raw_filename, "mp4")
@@ -996,33 +1019,9 @@ def _run_download_job(job: DownloadJob) -> None:
                     for sp in seg_files:
                         with open(sp, "rb") as f_in:
                             shutil.copyfileobj(f_in, f_comb)
-                cmd = [
-                    ffmpeg_bin, "-y", "-i", combined_path,
-                    "-c", "copy", "-movflags", "+faststart", out_path,
-                ]
-                proc = subprocess.run(cmd, capture_output=True, timeout=600)
-                if proc.returncode != 0 or not os.path.exists(out_path):
-                    raise RuntimeError(f"Ошибка сборки fMP4 (ffmpeg rc={proc.returncode})")
+                _remux_fmp4_file(ffmpeg_bin, combined_path, out_path)
             else:
-                list_path = os.path.join(tmpdir, "concat.txt")
-                with open(list_path, "w", encoding="utf-8") as f_list:
-                    for sp in seg_files:
-                        safe_p = sp.replace("\\", "/").replace("'", "'\\''")
-                        f_list.write(f"file '{safe_p}'\n")
-                cmd = [
-                    ffmpeg_bin, "-y", "-f", "concat", "-safe", "0",
-                    "-i", list_path, "-c", "copy", "-bsf:a", "aac_adtstoasc",
-                    "-movflags", "+faststart", out_path,
-                ]
-                proc = subprocess.run(cmd, capture_output=True, timeout=600)
-                if proc.returncode != 0 or not os.path.exists(out_path):
-                    cmd_fb = [
-                        ffmpeg_bin, "-y", "-f", "concat", "-safe", "0",
-                        "-i", list_path, "-c", "copy", "-movflags", "+faststart", out_path,
-                    ]
-                    proc = subprocess.run(cmd_fb, capture_output=True, timeout=600)
-                    if proc.returncode != 0 or not os.path.exists(out_path):
-                        raise RuntimeError(f"Ошибка сборки MP4 (ffmpeg rc={proc.returncode})")
+                _remux_ts_segments(ffmpeg_bin, tmpdir, seg_files, out_path)
         else:
             with open(out_path, "wb") as f_out:
                 if init_data:

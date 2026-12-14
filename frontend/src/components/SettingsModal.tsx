@@ -12,8 +12,6 @@ import {
   sanitizeBgImageDim,
 } from '../utils/backgroundTheme'
 import {
-  clearEpisodeProgress,
-  clearPreferredDubs,
   getEpisodeProgressCount,
   getPreferredDubCount,
 } from '../utils/playerPreferences'
@@ -22,9 +20,6 @@ import {
   AccentId,
   AllUserSettings,
   CardDensity,
-  StartTabId,
-  clearLocalContinueWatching,
-  clearSeenAlerts,
   getLocalContinueWatchingCount,
   getSeenAlertsCount,
   hydrateSettingsFromServer,
@@ -35,6 +30,10 @@ import {
   savePlayerSettings,
   serializeSettingsForServer,
 } from '../utils/userSettings'
+import { SettingsDataTab } from './settings_modal/SettingsDataTab'
+import { SettingsInterfaceTab } from './settings_modal/SettingsInterfaceTab'
+import { SettingsPlayerTab } from './settings_modal/SettingsPlayerTab'
+import { SwitchRow } from './settings_modal/SettingsSwitchRow'
 
 interface SettingsModalProps {
   onClose: () => void
@@ -86,67 +85,11 @@ const COLOR_PRESETS = [
   { id: 'charcoal', name: 'Уголь', color: '#121318' },
 ]
 
-const QUALITY_OPTIONS = [
-  { value: '', label: 'Авто (лучшее)' },
-  { value: '1080p', label: '1080p Full HD' },
-  { value: '720p', label: '720p HD' },
-  { value: '480p', label: '480p SD' },
-  { value: '360p', label: '360p' },
-]
-
-const SPEED_OPTIONS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5]
-
-const START_TAB_OPTIONS: { value: StartTabId; label: string }[] = [
-  { value: 'profile', label: 'Обзор (главная)' },
-  { value: 'catalog-anime', label: 'Каталог аниме' },
-  { value: 'rates', label: 'Мои списки' },
-  { value: 'calendar', label: 'Календарь онгоингов' },
-  { value: 'top100', label: 'Топ-100' },
-]
-
 const DENSITY_OPTIONS: { value: CardDensity; label: string; hint: string }[] = [
   { value: 'compact', label: 'Компактная', hint: 'Больше постеров в ряду' },
   { value: 'comfortable', label: 'Обычная', hint: 'Баланс по умолчанию' },
   { value: 'large', label: 'Крупная', hint: 'Увеличенные обложки' },
 ]
-
-interface SwitchRowProps {
-  title: string
-  description: string
-  checked: boolean
-  onChange: (next: boolean) => void
-  badge?: string
-}
-
-function SwitchRow({
-  title,
-  description,
-  checked,
-  onChange,
-  badge,
-}: SwitchRowProps) {
-  return (
-    <div className="mx-set-row">
-      <div className="mx-set-row-info">
-        <div className="mx-set-row-title">
-          <span>{title}</span>
-          {badge && <span className="mx-set-badge">{badge}</span>}
-        </div>
-        <div className="mx-set-row-desc">{description}</div>
-      </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        aria-label={title}
-        className={`mx-switch ${checked ? 'is-on' : ''}`}
-        onClick={() => onChange(!checked)}
-      >
-        <span className="mx-switch-thumb" />
-      </button>
-    </div>
-  )
-}
 
 export function SettingsModal({
   onClose,
@@ -437,10 +380,7 @@ export function SettingsModal({
 
         <div className="mx-set-header-right">
           {syncState !== 'idle' && (
-            <span
-              role="status"
-              className={`mx-set-sync-pill is-${syncState}`}
-            >
+            <span role="status" className={`mx-set-sync-pill is-${syncState}`}>
               {syncState === 'saving' && 'Сохранение…'}
               {syncState === 'saved' && 'Сохранено'}
               {syncState === 'local' && 'Сохранено локально'}
@@ -642,8 +582,8 @@ export function SettingsModal({
                           }
                         />
                         <span>
-                          Свой цвет ({settings.background.color || 'по умолчанию'}
-                          )
+                          Свой цвет (
+                          {settings.background.color || 'по умолчанию'})
                         </span>
                       </label>
 
@@ -761,439 +701,35 @@ export function SettingsModal({
 
           {/* ── 2. ПЛЕЕР SHIKIPLAYER ── */}
           {section === 'player' && (
-            <div className="mx-set-stack">
-              <div className="mx-set-card">
-                <SwitchRow
-                  title="Автопереход к следующей серии (Auto-Next)"
-                  description="Запускает 5-секундный таймер перехода к следующему эпизоду в конце серии"
-                  checked={settings.player.autoNext}
-                  onChange={(v) => updatePlayer({ autoNext: v })}
-                />
-
-                <div className="mx-set-divider" />
-
-                <SwitchRow
-                  title="Авто-отметка просмотренной серии в Shikimori"
-                  description="Автоматически увеличивает счётчик серий в списке при просмотре ≥ 85%"
-                  badge="OAuth"
-                  checked={settings.player.autoMarkWatched}
-                  onChange={(v) => updatePlayer({ autoMarkWatched: v })}
-                />
-
-                <div className="mx-set-divider" />
-
-                <SwitchRow
-                  title="Автопропуск опенинга"
-                  description="Мгновенно перематывает вступительную заставку, если доступны таймкоды AniLibria"
-                  checked={settings.player.autoSkipOpening}
-                  onChange={(v) => updatePlayer({ autoSkipOpening: v })}
-                />
-
-                <div className="mx-set-divider" />
-
-                <SwitchRow
-                  title="Автопропуск эндинга"
-                  description="Автоматически пропускает финальные титры при наличии меток эндинга"
-                  checked={settings.player.autoSkipEnding}
-                  onChange={(v) => updatePlayer({ autoSkipEnding: v })}
-                />
-
-                <div className="mx-set-divider" />
-
-                <SwitchRow
-                  title="Режим TV"
-                  description="Крупный интерфейс плеера для пульта и дивана: боковая панель настроек и навигация стрелками"
-                  checked={settings.player.tvMode}
-                  onChange={(v) => updatePlayer({ tvMode: v })}
-                />
-
-                <div className="mx-set-divider" />
-
-                <SwitchRow
-                  title="Заполнить экран"
-                  description="Масштабирует видео на весь кадр без чёрных полос по краям"
-                  checked={settings.player.fillScreen}
-                  onChange={(v) => updatePlayer({ fillScreen: v })}
-                />
-
-                <div className="mx-set-divider" />
-
-                <SwitchRow
-                  title="Сразу на весь экран"
-                  description="Автоматически разворачивает плеер на весь экран при запуске серии"
-                  checked={settings.player.autoFullscreen}
-                  onChange={(v) => updatePlayer({ autoFullscreen: v })}
-                />
-              </div>
-
-              <div className="mx-set-card">
-                <div className="mx-set-row">
-                  <div className="mx-set-row-info">
-                    <div className="mx-set-row-title">
-                      Предпочитаемое качество видео
-                    </div>
-                    <div className="mx-set-row-desc">
-                      Выбирается автоматически при запуске новой серии
-                    </div>
-                  </div>
-                  <select
-                    aria-label="Предпочитаемое качество видео"
-                    className="mx2-input mx-set-select"
-                    value={settings.player.preferredQuality}
-                    onChange={(e) =>
-                      updatePlayer({ preferredQuality: e.target.value })
-                    }
-                  >
-                    {QUALITY_OPTIONS.map((q) => (
-                      <option key={q.value || 'auto'} value={q.value}>
-                        {q.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="mx-set-divider" />
-
-                <div className="mx-set-row">
-                  <div className="mx-set-row-info">
-                    <div className="mx-set-row-title">
-                      Скорость воспроизведения по умолчанию
-                    </div>
-                    <div className="mx-set-row-desc">
-                      Применяется при открытии плеера
-                    </div>
-                  </div>
-                  <div className="mx-set-speed-pills">
-                    {SPEED_OPTIONS.map((sp) => (
-                      <button
-                        key={sp}
-                        type="button"
-                        aria-pressed={settings.player.defaultSpeed === sp}
-                        className={`mx-set-pill ${settings.player.defaultSpeed === sp ? 'active' : ''}`}
-                        onClick={() => updatePlayer({ defaultSpeed: sp })}
-                      >
-                        {sp}×
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="mx-set-divider" />
-
-                <div className="mx-set-slider-row">
-                  <div className="mx-set-slider-head">
-                    <div>
-                      <div className="mx-set-row-title">
-                        Громкость по умолчанию
-                      </div>
-                      <div className="mx-set-row-desc">
-                        Стартовый уровень звука при открытии серии
-                      </div>
-                    </div>
-                    <span className="mx-set-slider-val">
-                      {Math.round(settings.player.defaultVolume * 100)}%
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={100}
-                    step={5}
-                    value={Math.round(settings.player.defaultVolume * 100)}
-                    aria-label="Громкость плеера по умолчанию"
-                    className="mx-set-range"
-                    onChange={(e) =>
-                      updatePlayer({
-                        defaultVolume: Number(e.target.value) / 100,
-                      })
-                    }
-                  />
-                </div>
-              </div>
-            </div>
+            <SettingsPlayerTab
+              player={settings.player}
+              updatePlayer={updatePlayer}
+            />
           )}
 
           {/* ── 3. ИНТЕРФЕЙС И УВЕДОМЛЕНИЯ ── */}
           {section === 'interface' && (
-            <div className="mx-set-stack">
-              <div className="mx-set-card">
-                <div className="mx-set-row">
-                  <div className="mx-set-row-info">
-                    <div className="mx-set-row-title">Стартовая страница</div>
-                    <div className="mx-set-row-desc">
-                      Какой раздел открывать при переходе на главную (/)
-                    </div>
-                  </div>
-                  <select
-                    aria-label="Стартовая страница"
-                    className="mx2-input mx-set-select"
-                    value={settings.interface.startTab}
-                    onChange={(e) =>
-                      updateInterface({
-                        startTab: e.target.value as StartTabId,
-                      })
-                    }
-                  >
-                    {START_TAB_OPTIONS.map((t) => (
-                      <option key={t.value} value={t.value}>
-                        {t.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="mx-set-divider" />
-
-                <SwitchRow
-                  title="Уведомления о новых сериях онгоингов"
-                  description="Показывать колокольчик в шапке при выходе новых серий из вашего списка «Смотрю»"
-                  checked={settings.interface.episodeAlerts}
-                  onChange={(v) => updateInterface({ episodeAlerts: v })}
-                />
-
-                <div className="mx-set-divider" />
-
-                <SwitchRow
-                  title="Блок «Продолжить просмотр» на главной"
-                  description="Отображает последние просмотренные тайтлы в верхней части вкладки Обзор"
-                  checked={settings.interface.showContinueWatching}
-                  onChange={(v) => updateInterface({ showContinueWatching: v })}
-                />
-              </div>
-
-              <div className="mx-set-card">
-                <div className="mx-set-row">
-                  <div className="mx-set-row-info">
-                    <div className="mx-set-row-title">
-                      Командная палитра и горячие клавиши
-                    </div>
-                    <div className="mx-set-row-desc">
-                      Быстрый поиск по разделам и тайтлам —{' '}
-                      <kbd className="mx-kbd">Ctrl</kbd> +{' '}
-                      <kbd className="mx-kbd">K</kbd>, шпаргалка —{' '}
-                      <kbd className="mx-kbd">?</kbd>
-                    </div>
-                  </div>
-                  {onOpenShortcuts && (
-                    <button
-                      type="button"
-                      className="mx-set-btn-secondary"
-                      onClick={() => {
-                        handleCloseClick()
-                        onOpenShortcuts()
-                      }}
-                    >
-                      Открыть список
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
+            <SettingsInterfaceTab
+              interfaceSettings={settings.interface}
+              updateInterface={updateInterface}
+              onOpenShortcuts={onOpenShortcuts}
+              onCloseModal={handleCloseClick}
+            />
           )}
 
           {/* ── 4. ДАННЫЕ И ПАМЯТЬ ── */}
           {section === 'data' && (
-            <div className="mx-set-stack">
-              <div className="mx-set-card">
-                <div className="mx-set-card-head">
-                  <div>
-                    <div className="mx-set-card-title">
-                      Локальная память браузера
-                    </div>
-                    <div className="mx-set-card-desc">
-                      Управление сохранёнными таймкодами, озвучками и историей
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mx-set-storage-list">
-                  <div className="mx-set-storage-row">
-                    <div>
-                      <div className="mx-set-row-title">
-                        Таймкоды серий
-                        <span className="mx-set-count">
-                          {storageStats.progress}
-                        </span>
-                      </div>
-                      <div className="mx-set-row-desc">
-                        Точные позиции паузы для продолжения с того же места
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      className="mx-set-btn-ghost"
-                      disabled={storageStats.progress === 0}
-                      onClick={() => {
-                        clearEpisodeProgress()
-                        refreshStats()
-                        showToast('Таймкоды серий очищены', 'info')
-                      }}
-                    >
-                      Очистить
-                    </button>
-                  </div>
-
-                  <div className="mx-set-storage-row">
-                    <div>
-                      <div className="mx-set-row-title">
-                        Запомненные озвучки
-                        <span className="mx-set-count">
-                          {storageStats.dubs}
-                        </span>
-                      </div>
-                      <div className="mx-set-row-desc">
-                        Выбранные студии озвучки для отдельных тайтлов
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      className="mx-set-btn-ghost"
-                      disabled={storageStats.dubs === 0}
-                      onClick={() => {
-                        clearPreferredDubs()
-                        refreshStats()
-                        showToast('Память озвучек очищена', 'info')
-                      }}
-                    >
-                      Очистить
-                    </button>
-                  </div>
-
-                  <div className="mx-set-storage-row">
-                    <div>
-                      <div className="mx-set-row-title">
-                        Локальное «Продолжить просмотр»
-                        <span className="mx-set-count">
-                          {storageStats.continueWatching}
-                        </span>
-                      </div>
-                      <div className="mx-set-row-desc">
-                        Локальный кэш последних открытых серий
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      className="mx-set-btn-ghost"
-                      disabled={storageStats.continueWatching === 0}
-                      onClick={() => {
-                        clearLocalContinueWatching()
-                        refreshStats()
-                        showToast('Локальная история просмотров очищена', 'info')
-                      }}
-                    >
-                      Очистить
-                    </button>
-                  </div>
-
-                  <div className="mx-set-storage-row">
-                    <div>
-                      <div className="mx-set-row-title">
-                        Просмотренные уведомления
-                        <span className="mx-set-count">
-                          {storageStats.seenAlerts}
-                        </span>
-                      </div>
-                      <div className="mx-set-row-desc">
-                        Метки прочитанных новых серий в колокольчике
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      className="mx-set-btn-ghost"
-                      disabled={storageStats.seenAlerts === 0}
-                      onClick={() => {
-                        clearSeenAlerts()
-                        refreshStats()
-                        showToast('Метки уведомлений сброшены', 'info')
-                      }}
-                    >
-                      Сбросить
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Backup export/import */}
-              <div className="mx-set-card">
-                <div className="mx-set-row">
-                  <div className="mx-set-row-info">
-                    <div className="mx-set-row-title">
-                      Резервная копия настроек
-                    </div>
-                    <div className="mx-set-row-desc">
-                      Перенесите оформление и параметры плеера на другое
-                      устройство
-                    </div>
-                  </div>
-                  <div className="mx-set-actions-inline">
-                    <button
-                      type="button"
-                      className="mx-set-btn-secondary"
-                      onClick={handleExportSettings}
-                    >
-                      <i className="ti ti-download" /> Экспорт
-                    </button>
-                    <button
-                      type="button"
-                      className="mx-set-btn-secondary"
-                      onClick={() => fileInputRef.current?.click()}
-                    >
-                      <i className="ti ti-upload" /> Импорт
-                    </button>
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept="application/json,.json"
-                      className="sr-only"
-                      onChange={handleImportSettings}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Reset all settings */}
-              <div className="mx-set-card mx-set-danger-card">
-                <div className="mx-set-row">
-                  <div className="mx-set-row-info">
-                    <div className="mx-set-row-title">
-                      Сбросить все настройки
-                    </div>
-                    <div className="mx-set-row-desc">
-                      Вернёт оформление, плеер и интерфейс к заводским
-                      значениям (таймкоды и списки Shikimori не затронутся)
-                    </div>
-                  </div>
-                  <div className="mx-set-actions-inline">
-                    {confirmReset ? (
-                      <>
-                        <button
-                          type="button"
-                          className="mx-set-btn-danger"
-                          onClick={handleResetAll}
-                        >
-                          Подтвердить сброс
-                        </button>
-                        <button
-                          type="button"
-                          className="mx-set-btn-ghost"
-                          onClick={() => setConfirmReset(false)}
-                        >
-                          Отмена
-                        </button>
-                      </>
-                    ) : (
-                      <button
-                        type="button"
-                        className="mx-set-btn-danger"
-                        onClick={() => setConfirmReset(true)}
-                      >
-                        <i className="ti ti-refresh" /> Сбросить всё
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
+            <SettingsDataTab
+              storageStats={storageStats}
+              refreshStats={refreshStats}
+              showToast={showToast}
+              fileInputRef={fileInputRef}
+              handleExportSettings={handleExportSettings}
+              handleImportSettings={handleImportSettings}
+              confirmReset={confirmReset}
+              setConfirmReset={setConfirmReset}
+              handleResetAll={handleResetAll}
+            />
           )}
         </div>
       </div>

@@ -1,8 +1,8 @@
-import React from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { CatalogItem } from '../types/anime'
-import { prefetchAnimeDetails } from '../api/client'
 import { formatKind, formatStatus } from '../utils/formatters'
 import { SafeImage } from './SafeImage'
+import { AnimeHoverTooltip } from './AnimeHoverTooltip'
 
 interface AnimeCardProps {
   anime: CatalogItem
@@ -10,22 +10,71 @@ interface AnimeCardProps {
   scheduleBadge?: React.ReactNode
 }
 
-export function AnimeCard({
-  anime,
-  onSelect,
-  scheduleBadge,
-}: AnimeCardProps) {
+export function AnimeCard({ anime, onSelect, scheduleBadge }: AnimeCardProps) {
   const title = anime.russian || anime.name
   const year = anime.year || ''
+  const cardRef = useRef<HTMLDivElement | null>(null)
+  const openTimerRef = useRef<number | null>(null)
+  const closeTimerRef = useRef<number | null>(null)
+  const [tooltipRect, setTooltipRect] = useState<DOMRect | null>(null)
+
+  const clearTimers = () => {
+    if (openTimerRef.current !== null) {
+      window.clearTimeout(openTimerRef.current)
+      openTimerRef.current = null
+    }
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current)
+      closeTimerRef.current = null
+    }
+  }
+
+  const closeTooltipNow = () => {
+    clearTimers()
+    setTooltipRect(null)
+  }
+
+  const scheduleCloseTooltip = () => {
+    if (openTimerRef.current !== null) {
+      window.clearTimeout(openTimerRef.current)
+      openTimerRef.current = null
+    }
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current)
+    }
+    closeTimerRef.current = window.setTimeout(() => {
+      setTooltipRect(null)
+      closeTimerRef.current = null
+    }, 160)
+  }
+
+  useEffect(() => {
+    return () => clearTimers()
+  }, [])
+
+  useEffect(() => {
+    if (!tooltipRect) return
+    const handleScroll = () => setTooltipRect(null)
+    window.addEventListener('scroll', handleScroll, {
+      passive: true,
+      capture: true,
+    })
+    return () => window.removeEventListener('scroll', handleScroll, true)
+  }, [tooltipRect])
 
   return (
     <div
+      ref={cardRef}
       role="button"
       tabIndex={0}
-      onClick={() => onSelect(anime.id)}
+      onClick={() => {
+        closeTooltipNow()
+        onSelect(anime.id)
+      }}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault()
+          closeTooltipNow()
           onSelect(anime.id)
         }
       }}
@@ -46,12 +95,28 @@ export function AnimeCard({
         e.currentTarget.style.transform = 'translateY(-2px)'
         e.currentTarget.style.borderColor = 'var(--card-hover-border)'
         e.currentTarget.style.boxShadow = '0 8px 24px rgba(0, 0, 0, 0.45)'
-        prefetchAnimeDetails(anime.id)
+        if (closeTimerRef.current !== null) {
+          window.clearTimeout(closeTimerRef.current)
+          closeTimerRef.current = null
+        }
+        const canHover =
+          typeof window !== 'undefined' &&
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(hover: hover) and (pointer: fine)').matches
+        if (canHover && anime.id > 0) {
+          openTimerRef.current = window.setTimeout(() => {
+            if (cardRef.current) {
+              setTooltipRect(cardRef.current.getBoundingClientRect())
+            }
+            openTimerRef.current = null
+          }, 420)
+        }
       }}
       onMouseLeave={(e) => {
         e.currentTarget.style.transform = 'none'
         e.currentTarget.style.borderColor = 'var(--card-border)'
         e.currentTarget.style.boxShadow = 'none'
+        scheduleCloseTooltip()
       }}
     >
       {/* Poster with 2/3 aspect ratio */}
@@ -107,14 +172,14 @@ export function AnimeCard({
           </div>
         ) : null}
 
-        {/* Schedule Badge (bottom-left of poster so it never overlaps score) */}
+        {/* Schedule Badge (full bottom width; kind moves to top-right so nothing clips) */}
         {scheduleBadge && (
           <div
             style={{
               position: 'absolute',
               bottom: 8,
               left: 8,
-              display: 'flex',
+              display: 'inline-flex',
               alignItems: 'center',
               gap: 4,
               padding: '2px 7px',
@@ -122,11 +187,11 @@ export function AnimeCard({
               background: 'rgba(10, 11, 15, 0.88)',
               border: '1px solid rgba(255, 255, 255, 0.14)',
               color: '#e2e8f0',
-              fontSize: 12,
+              fontSize: 11.5,
               fontWeight: 600,
               fontFamily: 'ui-monospace, SFMono-Regular, monospace',
               fontVariantNumeric: 'tabular-nums',
-              maxWidth: 'calc(100% - 54px)',
+              maxWidth: 'calc(100% - 16px)',
               whiteSpace: 'nowrap',
               overflow: 'hidden',
               textOverflow: 'ellipsis',
@@ -138,12 +203,12 @@ export function AnimeCard({
           </div>
         )}
 
-        {/* Kind badge */}
+        {/* Kind badge (top-right when scheduleBadge is present so bottom badge never clips) */}
         {anime.kind && (
           <div
             style={{
               position: 'absolute',
-              bottom: 8,
+              ...(scheduleBadge ? { top: 8 } : { bottom: 8 }),
               right: 8,
               padding: '2px 7px',
               borderRadius: 4,
@@ -151,7 +216,7 @@ export function AnimeCard({
               backdropFilter: 'blur(4px)',
               border: '1px solid var(--border-subtle)',
               color: 'var(--text-muted)',
-              fontSize: 12,
+              fontSize: 11.5,
               fontWeight: 600,
               textTransform: 'none',
               fontFamily: 'ui-monospace, SFMono-Regular, monospace',
@@ -201,9 +266,7 @@ export function AnimeCard({
             marginTop: 'auto',
           }}
         >
-          <span>
-            {year || (anime.episodes ? `${anime.episodes} эп.` : '')}
-          </span>
+          <span>{year || (anime.episodes ? `${anime.episodes} эп.` : '')}</span>
           {anime.status && (
             <span
               style={{
@@ -218,6 +281,22 @@ export function AnimeCard({
           )}
         </div>
       </div>
+
+      {tooltipRect && (
+        <AnimeHoverTooltip
+          anime={anime}
+          anchorRect={tooltipRect}
+          onSelect={onSelect}
+          onMouseEnter={() => {
+            if (closeTimerRef.current !== null) {
+              window.clearTimeout(closeTimerRef.current)
+              closeTimerRef.current = null
+            }
+          }}
+          onMouseLeave={scheduleCloseTooltip}
+          onClose={closeTooltipNow}
+        />
+      )}
     </div>
   )
 }

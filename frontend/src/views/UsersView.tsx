@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { UserSearchItem } from '../types/anime'
 import { fetchUsersSearch } from '../api/client'
+import { useEntityModal } from '../context/ModalStackContext'
 
 function UserCard({ user }: { user: UserSearchItem; index: number }) {
+  const { openUser } = useEntityModal()
   const [imgError, setImgError] = useState(false)
   const avatar = user.avatar || ''
   const hasValidAvatar = Boolean(
@@ -11,13 +13,10 @@ function UserCard({ user }: { user: UserSearchItem; index: number }) {
   const initial = (user.nickname || 'U').trim().charAt(0).toUpperCase()
 
   return (
-    <a
-      href={(user.url || `https://shikimori.io/${user.nickname}`).replace(
-        'shikimori.one',
-        'shikimori.io'
-      )}
-      target="_blank"
-      rel="noreferrer"
+    <button
+      type="button"
+      onClick={() => openUser(user.id)}
+      aria-label={`Открыть профиль ${user.nickname}`}
       style={{
         background: 'var(--card-bg)',
         border: '1px solid var(--card-border)',
@@ -27,6 +26,9 @@ function UserCard({ user }: { user: UserSearchItem; index: number }) {
         alignItems: 'center',
         gap: 12,
         textDecoration: 'none',
+        textAlign: 'left',
+        width: '100%',
+        cursor: 'pointer',
         color: 'inherit',
         transition:
           'transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease',
@@ -120,10 +122,10 @@ function UserCard({ user }: { user: UserSearchItem; index: number }) {
       </div>
 
       <i
-        className="ti ti-external-link"
-        style={{ fontSize: 13, color: 'var(--text-dim)' }}
+        className="ti ti-chevron-right"
+        style={{ fontSize: 14, color: 'var(--text-dim)' }}
       />
-    </a>
+    </button>
   )
 }
 

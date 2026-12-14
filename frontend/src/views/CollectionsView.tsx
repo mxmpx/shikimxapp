@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react'
 import { CollectionItem } from '../types/anime'
 import { fetchCollections } from '../api/client'
+import { useEntityModal } from '../context/ModalStackContext'
 
 export function CollectionsView() {
+  const { openTopic } = useEntityModal()
   const [collections, setCollections] = useState<CollectionItem[]>([])
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
@@ -238,6 +240,12 @@ export function CollectionsView() {
                   ).replace('shikimori.one', 'shikimori.io')}
                   target="_blank"
                   rel="noreferrer"
+                  onClick={(e) => {
+                    if (!e.metaKey && !e.ctrlKey && !e.shiftKey) {
+                      e.preventDefault()
+                      openTopic(c.id, 'Коллекция')
+                    }
+                  }}
                   style={{
                     background: 'var(--card-bg)',
                     border: '1px solid var(--card-border)',

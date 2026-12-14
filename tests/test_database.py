@@ -32,6 +32,13 @@ def test_user_creation_and_retrieval():
     assert fetched["name"] == "TestUser"
     assert fetched["email"] == "tester@example.com"
 
+    # Update name only; email and avatar should be preserved via static parameterized UPDATE
+    updated = database.get_or_create_user(shikimori_id=99999, name="RenamedUser")
+    assert updated["id"] == user["id"]
+    assert updated["name"] == "RenamedUser"
+    assert updated["email"] == "tester@example.com"
+    assert updated["avatar"] == "https://example.com/avatar.jpg"
+
 
 def test_user_settings_crud():
     """Test setting, getting, and deleting user preferences."""

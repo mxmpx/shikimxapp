@@ -228,16 +228,16 @@ def get_external_scores(anime_id: int, external_links: list | None = None) -> di
 
         try:
             mal_score = f_mal.result(timeout=7)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("MAL score fetch failed for mal_id=%s: %s", mal_id, exc)
         try:
             kp_score, imdb_score = f_kp.result(timeout=6)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("KP/IMDb score fetch failed for kp_id=%s: %s", kp_id, exc)
         try:
             wa_score = f_wa.result(timeout=4)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("World-Art score fetch failed for wa_url=%s: %s", wa_url, exc)
 
     result = {
         "mal": mal_score,
