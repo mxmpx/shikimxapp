@@ -69,14 +69,18 @@ function isSafeHref(href: string): boolean {
 function resolveSafeImgSrc(rawSrc: string): string | null {
   const trimmed = rawSrc.trim()
   if (!trimmed) return null
-  if (trimmed.startsWith('//')) return `https:${trimmed}`
-  if (trimmed.startsWith('/')) return `https://shikimori.io${trimmed}`
   try {
-    const parsed = new URL(trimmed)
-    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-      return parsed.href
+    const candidate = trimmed.startsWith('//')
+      ? `https:${trimmed}`
+      : trimmed.startsWith('/')
+        ? new URL(trimmed, 'https://shikimori.io').href
+        : trimmed
+    const parsed = new URL(candidate)
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return null
     }
-    return null
+    if (!parsed.hostname) return null
+    return `${parsed.protocol}//${parsed.host}${parsed.pathname}${parsed.search}`
   } catch {
     return null
   }

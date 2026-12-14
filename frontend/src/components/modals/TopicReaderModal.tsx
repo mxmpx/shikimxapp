@@ -41,12 +41,17 @@ const AUTO_STUB_RE =
 
 function isStubTopicBody(html: string): boolean {
   if (!html) return true
-  if (/<img\b/i.test(html)) return false
-  const plain = html
-    .replace(/<[^>]*>/g, '')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
+  if (typeof DOMParser !== 'undefined') {
+    const doc = new DOMParser().parseFromString(html, 'text/html')
+    if (doc.querySelector('img')) return false
+    const plain = (doc.body.textContent || '')
+      .replace(/\u00a0/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+    if (!plain) return true
+    return AUTO_STUB_RE.test(plain)
+  }
+  const plain = html.replace(/\s+/g, ' ').trim()
   if (!plain) return true
   return AUTO_STUB_RE.test(plain)
 }

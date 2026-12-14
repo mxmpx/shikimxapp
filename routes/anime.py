@@ -6,6 +6,7 @@ import threading
 import logging
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+from html.parser import HTMLParser
 from urllib.parse import urlparse
 import requests
 from flask import Blueprint, jsonify, session, request, Response, stream_with_context
@@ -1228,34 +1229,8 @@ def get_anime_tooltip(anime_id):
     })
 
 
-_MAL_EP_ROW_RE = re.compile(
-    r'<tr[^>]*class="[^"]*episode-list-data[^"]*"[^>]*>(.*?)</tr>',
-    re.IGNORECASE | re.DOTALL,
-)
-_MAL_EP_NUM_RE = re.compile(
-    r'class="[^"]*episode-number[^"]*"[^>]*?(?:data-raw="(\d+)"[^>]*>|>(\d+)<)',
-    re.IGNORECASE | re.DOTALL,
-)
-_MAL_EP_TITLE_CELL_RE = re.compile(
-    r'<td[^>]*class="[^"]*episode-title[^"]*"[^>]*>(.*?)</td>',
-    re.IGNORECASE | re.DOTALL,
-)
-_MAL_EP_TITLE_LINK_RE = re.compile(
-    r'<a[^>]*class="[^"]*fw-b[^"]*"[^>]*>(.*?)</a>',
-    re.IGNORECASE | re.DOTALL,
-)
-_MAL_EP_TYPE_BADGE_RE = re.compile(
-    r'<span[^>]*class="[^"]*icon-episode-type-bg[^"]*"[^>]*>(.*?)</span>',
-    re.IGNORECASE | re.DOTALL,
-)
-_MAL_EP_AIRED_RE = re.compile(
-    r'<td[^>]*class="[^"]*episode-aired[^"]*"[^>]*>(.*?)</td>',
-    re.IGNORECASE | re.DOTALL,
-)
-
-
 def _parse_mal_aired_date(raw_aired: str) -> str:
-    text = html_lib.unescape(re.sub(r"<[^>]+>", "", raw_aired or "")).strip()
+    text = html_lib.unescape(raw_aired or "").strip()
     if not text or text.upper() == "N/A":
         return ""
     for fmt in ("%b %d, %Y", "%b %Y", "%Y-%m-%d"):
@@ -1266,45 +1241,105 @@ def _parse_mal_aired_date(raw_aired: str) -> str:
     return ""
 
 
+class _MalEpisodesHTMLParser(HTMLParser):
+    """Линейный O(n) парсер таблицы серий MyAnimeList без полиномиальных regex."""
+
+    def __init__(self):
+        super().__init__()
+        self.episodes: list[dict] = []
+        self._in_row = False
+        self._row_depth = 0
+        self._current: dict | None = None
+        self._capture: str | None = None
+        self._buf: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        tag_l = tag.lower()
+        attr_map = {k.lower(): (v or "") for k, v in attrs}
+        classes = set(attr_map.get("class", "").split())
+
+        if tag_l == "tr" and "episode-list-data" in classes:
+            self._in_row = True
+            self._row_depth = 1
+            self._current = {
+                "number": 0,
+                "title": "",
+                "aired": "",
+                "filler": False,
+                "recap": False,
+            }
+            self._capture = None
+            self._buf = []
+            return
+
+        if not self._in_row or self._current is None:
+            return
+
+        if tag_l == "tr":
+            self._row_depth += 1
+        elif tag_l == "td" and "episode-number" in classes:
+            raw_num = attr_map.get("data-raw", "").strip()
+            if raw_num.isdigit():
+                self._current["number"] = int(raw_num)
+            else:
+                self._capture = "number"
+                self._buf = []
+        elif tag_l == "a" and "fw-b" in classes and not self._current["title"]:
+            self._capture = "title"
+            self._buf = []
+        elif tag_l == "span" and "icon-episode-type-bg" in classes:
+            self._capture = "badge"
+            self._buf = []
+        elif tag_l == "td" and "episode-aired" in classes:
+            self._capture = "aired"
+            self._buf = []
+
+    def handle_data(self, data: str) -> None:
+        if self._capture is not None:
+            self._buf.append(data)
+
+    def handle_endtag(self, tag: str) -> None:
+        if not self._in_row or self._current is None:
+            return
+        tag_l = tag.lower()
+
+        if self._capture == "number" and tag_l == "td":
+            raw = "".join(self._buf).strip()
+            if raw.isdigit():
+                self._current["number"] = int(raw)
+            self._capture = None
+            self._buf = []
+        elif self._capture == "title" and tag_l == "a":
+            self._current["title"] = html_lib.unescape("".join(self._buf)).strip()
+            self._capture = None
+            self._buf = []
+        elif self._capture == "badge" and tag_l == "span":
+            badge_text = html_lib.unescape("".join(self._buf)).strip().lower()
+            if "filler" in badge_text:
+                self._current["filler"] = True
+            if "recap" in badge_text:
+                self._current["recap"] = True
+            self._capture = None
+            self._buf = []
+        elif self._capture == "aired" and tag_l == "td":
+            self._current["aired"] = _parse_mal_aired_date("".join(self._buf))
+            self._capture = None
+            self._buf = []
+        elif tag_l == "tr":
+            self._row_depth -= 1
+            if self._row_depth <= 0:
+                if self._current["number"] > 0:
+                    self.episodes.append(self._current)
+                self._in_row = False
+                self._current = None
+                self._capture = None
+                self._buf = []
+
+
 def _parse_mal_episodes_html(html_text: str) -> list[dict]:
-    parsed: list[dict] = []
-    for row_html in _MAL_EP_ROW_RE.findall(html_text or ""):
-        num_m = _MAL_EP_NUM_RE.search(row_html)
-        if not num_m:
-            continue
-        ep_num = int(num_m.group(1) or num_m.group(2))
-        if ep_num <= 0:
-            continue
-
-        title = ""
-        is_filler = False
-        is_recap = False
-        title_cell_m = _MAL_EP_TITLE_CELL_RE.search(row_html)
-        if title_cell_m:
-            cell_html = title_cell_m.group(1)
-            link_m = _MAL_EP_TITLE_LINK_RE.search(cell_html)
-            if link_m:
-                title = html_lib.unescape(re.sub(r"<[^>]+>", "", link_m.group(1))).strip()
-            for badge_html in _MAL_EP_TYPE_BADGE_RE.findall(cell_html):
-                badge_text = html_lib.unescape(re.sub(r"<[^>]+>", "", badge_html)).strip().lower()
-                if "filler" in badge_text:
-                    is_filler = True
-                if "recap" in badge_text:
-                    is_recap = True
-
-        aired = ""
-        aired_m = _MAL_EP_AIRED_RE.search(row_html)
-        if aired_m:
-            aired = _parse_mal_aired_date(aired_m.group(1))
-
-        parsed.append({
-            "number": ep_num,
-            "title": title,
-            "aired": aired,
-            "filler": is_filler,
-            "recap": is_recap,
-        })
-    return parsed
+    parser = _MalEpisodesHTMLParser()
+    parser.feed(html_text or "")
+    return parser.episodes
 
 
 def _fetch_mal_episodes_direct(anime_id: int, max_pages: int = 6) -> dict[str, dict]:

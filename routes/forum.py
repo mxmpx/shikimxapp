@@ -230,10 +230,25 @@ def get_topic_details(topic_id):
         cover_image = linked["image"]
     if not cover_image and body_html:
         import html
-        import re
-        img_m = re.search(r'<img[^>]+(?:data-original|src)=["\']([^"\']+)["\']', body_html)
-        if img_m:
-            raw_cover = html.unescape(img_m.group(1)).strip()
+        from html.parser import HTMLParser
+
+        class _FirstImgParser(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.src = ""
+
+            def handle_starttag(self, tag, attrs):
+                if self.src or tag.lower() != "img":
+                    return
+                attr_map = {k.lower(): (v or "") for k, v in attrs}
+                raw = attr_map.get("data-original") or attr_map.get("src") or ""
+                if raw:
+                    self.src = raw
+
+        img_parser = _FirstImgParser()
+        img_parser.feed(body_html)
+        if img_parser.src:
+            raw_cover = html.unescape(img_parser.src).strip()
             if raw_cover.startswith("//"):
                 cover_image = f"https:{raw_cover}"
             elif raw_cover.startswith("/"):
