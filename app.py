@@ -72,6 +72,14 @@ app.config['SESSION_COOKIE_SECURE'] = _env_flag("SESSION_COOKIE_SECURE", default
 _env_secret = os.getenv("FLASK_SECRET_KEY")
 if _env_secret and _env_secret.strip() not in ("", "change_this_to_a_random_secret_string"):
     app.secret_key = _env_secret
+elif os.getenv("VERCEL") and os.getenv("SHIKIMORI_CLIENT_SECRET"):
+    # Serverless: every instance must share one key or sessions break on each cold start.
+    # Derive a stable key from a secret that is already configured. Prefer setting FLASK_SECRET_KEY.
+    import hashlib as _hashlib
+    app.secret_key = _hashlib.sha256(
+        ("shikimx-session:" + os.environ["SHIKIMORI_CLIENT_SECRET"]).encode("utf-8")
+    ).hexdigest()
+    logger.warning("FLASK_SECRET_KEY not set on Vercel; deriving session key from SHIKIMORI_CLIENT_SECRET.")
 else:
     # Use/generate a persistent random secret key file to prevent session forgery across restarts.
     # The file is created atomically (O_EXCL) so concurrent Gunicorn workers agree on one key.
