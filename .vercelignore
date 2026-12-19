@@ -1,0 +1,15 @@
+.venv
+node_modules
+frontend/node_modules
+manga-bridge
+tests
+logs
+cache
+.pytest_cache
+__pycache__
+*.db
+*.db-shm
+*.db-wal
+.env
+.flask_secret
+.git

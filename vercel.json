@@ -1,0 +1,19 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "flask",
+  "installCommand": "npm --prefix frontend ci",
+  "buildCommand": "npm --prefix frontend run build",
+  "functions": {
+    "app.py": {
+      "maxDuration": 60,
+      "includeFiles": "{static/dist/**,static/fonts/**,static/*.*}"
+    }
+  },
+  "env": {
+    "FLASK_ENV": "production",
+    "DB_PATH": "/tmp/app.db",
+    "IMG_CACHE_DIR": "/tmp/img_cache",
+    "DISABLE_CUSTOM_LOGGING": "true",
+    "TRUST_PROXY_HEADERS": "true"
+  }
+}

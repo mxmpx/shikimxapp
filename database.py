@@ -14,8 +14,10 @@ except ImportError:
 
 logger = logging.getLogger("shikimxapp.database")
 
-DB_PATH = os.getenv("DB_PATH") or os.path.join(
-    os.path.dirname(os.path.abspath(__file__)), "app.db"
+DB_PATH = os.getenv("DB_PATH") or (
+    "/tmp/app.db"  # Vercel: read-only FS, writable only /tmp (ephemeral)
+    if os.getenv("VERCEL")
+    else os.path.join(os.path.dirname(os.path.abspath(__file__)), "app.db")
 )
 
 
