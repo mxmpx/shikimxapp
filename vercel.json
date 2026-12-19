@@ -1,8 +1,7 @@
-{
+﻿{
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "flask",
-  "installCommand": "npm --prefix frontend ci",
-  "buildCommand": "npm --prefix frontend run build",
+  "buildCommand": "npm --prefix frontend ci && npm --prefix frontend run build",
   "functions": {
     "app.py": {
       "maxDuration": 60,
@@ -17,3 +16,4 @@
     "TRUST_PROXY_HEADERS": "true"
   }
 }
+
