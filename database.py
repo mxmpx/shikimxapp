@@ -45,8 +45,32 @@ class _ConnectionProxy:
         return self._conn.__exit__(exc_type, exc_val, exc_tb)
 
 
+# Optional remote Turso (libSQL) DB. Used only when both vars are set (e.g. on Vercel);
+# otherwise the app keeps using the local SQLite file exactly as before.
+TURSO_URL = os.getenv("TURSO_DATABASE_URL")
+TURSO_TOKEN = os.getenv("TURSO_AUTH_TOKEN")
+USE_TURSO = bool(TURSO_URL and TURSO_TOKEN)
+
+
+def _create_turso_connection():
+    import libsql  # installed only on Linux (see requirements.txt)
+
+    conn = libsql.connect(TURSO_URL, auth_token=TURSO_TOKEN)
+    try:
+        conn.row_factory = sqlite3.Row
+    except Exception:
+        logger.warning("libsql driver does not support row_factory; dict-style row access may fail")
+    try:
+        conn.execute("PRAGMA foreign_keys = ON;")
+    except Exception:
+        pass
+    return conn
+
+
 def _create_raw_connection() -> sqlite3.Connection:
     """Create a new raw database connection with row factory and high performance PRAGMAs."""
+    if USE_TURSO:
+        return _create_turso_connection()
     db_dir = os.path.dirname(os.path.abspath(DB_PATH))
     if db_dir:
         os.makedirs(db_dir, exist_ok=True)
@@ -196,7 +220,12 @@ def run_migrations(conn: sqlite3.Connection):
     for version, name, sql in MIGRATIONS:
         if version not in applied:
             logger.info("Applying database migration %d: %s", version, name)
-            conn.executescript(sql)
+            if hasattr(conn, "executescript"):
+                conn.executescript(sql)
+            else:
+                for stmt in (s.strip() for s in sql.split(";")):
+                    if stmt:
+                        conn.execute(stmt)
             conn.execute(
                 "INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)",
                 (version, name, datetime.now(timezone.utc).isoformat())
@@ -208,10 +237,11 @@ def init_db():
     """Initialize database tables and run migrations."""
     conn = _create_raw_connection()
     try:
-        conn.execute("PRAGMA journal_mode=WAL;")
+        if not USE_TURSO:
+            conn.execute("PRAGMA journal_mode=WAL;")
         run_migrations(conn)
         logger.info("Database initialized successfully at %s", DB_PATH)
-    except sqlite3.Error as exc:
+    except Exception as exc:
         logger.error("Database initialization failed: %s", exc)
         raise
     finally:
