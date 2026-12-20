@@ -10,7 +10,7 @@
 
 ```text
 shikimxapp/
-├── app.py                      # Фабрика Flask, CSP, регистрация 17 Blueprints, инициализация БД
+├── app.py                      # Фабрика Flask, CSP, регистрация 19 Blueprints, инициализация БД
 ├── run.py                      # Локальный запуск сервера (HOST/PORT из .env, по умолчанию 127.0.0.1:5000)
 ├── wsgi.py / gunicorn.conf.py  # Точка входа и конфигурация Gunicorn для production/Docker
 ├── database.py                 # SQLite WAL (таблицы users, user_settings, api_cache)
@@ -22,18 +22,20 @@ shikimxapp/
 ├── translations.txt            # Словарь переводов (раздаётся через /translations.txt)
 ├── package.json                # Корневые npm-алиасы (dev, build, lint, format)
 │
-├── routes/                     # 17 Flask Blueprints
+├── routes/                     # 19 Flask Blueprints
 │   ├── about.py                # /api/about (читает и кэширует app_info.txt)
 │   ├── anime.py                # Карточка аниме, потоки, /api/video/proxy, /api/video/download*
 │   ├── auth.py                 # Shikimori OAuth 2.0 (/login, /auth/callback, /logout)
 │   ├── calendar.py             # Календарь онгоингов
 │   ├── catalog.py              # Каталоги аниме/манги/ранобэ и Топ-100
+│   ├── enrich.py               # OP/ED, AniSkip, сакуга, баннер, тропы, порядок франшизы
 │   ├── explore.py              # Главная витрина (/api/tab/explore)
 │   ├── favourites.py           # Избранное пользователя
 │   ├── forum.py                # Форум, клубы, коллекции, рецензии, статьи, пользователи
 │   ├── friends.py              # Друзья пользователя
 │   ├── history.py              # История активности
 │   ├── manga.py                # Карточки манги и ранобэ (GraphQL + fallback)
+│   ├── manga_reader.py         # Читалка манги: источники, поиск, главы, прокси страниц
 │   ├── media.py                # Кэширование и проксирование изображений (/cache/img)
 │   ├── news.py                 # Новости и ленты
 │   ├── profile.py              # Профиль, статистика и раздача React SPA из static/dist/
@@ -41,12 +43,15 @@ shikimxapp/
 │   ├── search.py               # Быстрый поиск
 │   └── settings.py             # Пользовательские настройки (background, appearance, player, interface, continue_watching)
 │
-├── services/                   # Сервисный слой бэкенда (11 модулей)
+├── services/                   # Сервисный слой бэкенда (14 модулей)
+│   ├── anime_enrich_service.py # Метаданные карточки: Fribb, Ani.zip, AniSkip, Sakugabooru, VNDB
 │   ├── anilibria_client.py     # Клиент AniLibria API v1 (HLS-потоки и таймкоды OP/ED)
 │   ├── api_client.py           # HTTP-клиент Shikimori REST/GraphQL с ретраями и rate limit
 │   ├── cache_utils.py          # Потокобезопасный LRU-кэш BoundedDict
 │   ├── external_scores.py      # Внешние рейтинги тайтлов
 │   ├── formatters.py           # Нормализация данных и дат
+│   ├── manga_bridge.py         # Клиент JVM-моста kotatsu-parsers-redo (127.0.0.1:8091)
+│   ├── op_ed_service.py        # Датасет OP/ED и поиск треков по исполнителю или композитору
 │   ├── poster_resolver.py      # Пакетное обогащение постеров через GraphQL
 │   ├── rates_cache.py          # Кэш пользовательских списков и его инвалидация
 │   ├── stream_resolver.py      # Проверка доступности потоков, SSRF-валидация, прокси-сессия и переписывание m3u8
@@ -134,6 +139,8 @@ Backend и тесты:
 - **Резолвер (`services/stream_resolver.py`):** валидирует публичные URL (защита от SSRF), отсеивает битые качества (404), проксирует и переписывает HLS-плейлисты (`.m3u8`).
 - **Загрузки (`services/video_download.py`):** скачивает сегменты в несколько потоков, расшифровывает AES-128 внутри Python (`cryptography`) и ремуксит локальный файл в `.mp4` через `ffmpeg` (`shell=False`).
 - **Клиент (`ShikiPlayer.tsx` + `playerPreferences.ts`):** запоминает таймкоды, озвучку, качество, скорость и громкость, поддерживает Auto-Next, автопропуск OP/ED, PiP и авто-отметку просмотренных серий в Shikimori (≥ 85%).
+- **Обогащение карточки (`routes/enrich.py`, `services/anime_enrich_service.py`, `services/op_ed_service.py`):** баннер и clearlogo, таймкоды AniSkip, превью серий Ani.zip, сакуга, OP/ED и поиск треков.
+- **Читалка манги (`routes/manga_reader.py`, `services/manga_bridge.py`):** ленивый запуск JVM-моста и прокси источников, поиска, глав и страниц.
 
 ---
 

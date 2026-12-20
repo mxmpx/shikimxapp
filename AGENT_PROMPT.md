@@ -9,7 +9,7 @@
 **Shiki MX App** — современный, быстрый и адаптивный веб-клиент для [Shikimori](https://shikimori.one) с личным кабинетом (OAuth 2.0), каталогами аниме/манги/ранобэ, календарём онгоингов, встроенным HLS/MP4-плеером (`ShikiPlayer`), менеджером загрузок серий (FFmpeg), уведомлениями об онгоингах и 12 разделами сообщества.
 
 ### Стек и архитектура
-- **Backend:** Python 3.13 (venv: `.venv`), Flask 3.x (`app.py`, `run.py`, 17 Blueprints в `routes/`), SQLite (WAL mode, `database.py`), многоуровневый RAM SWR-кэш, Shikimori GraphQL & REST API, агрегатор видеопотоков (Kodik, AnimeGo, AniLibria, YummyAnime), FFmpeg (ремукс HLS → MP4).
+- **Backend:** Python 3.13 (venv: `.venv`), Flask 3.x (`app.py`, `run.py`, 19 Blueprints в `routes/`), SQLite (WAL mode, `database.py`), многоуровневый RAM SWR-кэш, Shikimori GraphQL & REST API, агрегатор видеопотоков (Kodik, AnimeGo, AniLibria, YummyAnime), FFmpeg (ремукс HLS → MP4).
 - **Frontend:** React 19, TypeScript 5.7, Vite 8, Tailwind CSS v4 (`frontend/`), собирается в `static/dist`, который раздаётся Flask напрямую на `http://127.0.0.1:5000/`.
 - **Ветки Git:** основная разработка ведётся в `dev`, стабильные релизы сливаются в `main` и пушатся на GitHub (`mxmpx/shikimxapp`).
 

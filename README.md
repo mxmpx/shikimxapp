@@ -128,7 +128,7 @@ docker-compose up -d --build
 | Слой | Технологии |
 |---|---|
 | **Frontend** | React 19, TypeScript 5.7, Vite 8, Tailwind CSS v4, `hls.js`, Tabler Icons |
-| **Backend** | Python 3.12 / 3.13, Flask 3.x (18 Blueprints), Gunicorn, Shikimori GraphQL & REST |
+| **Backend** | Python 3.12 / 3.13, Flask 3.x (19 Blueprints), Gunicorn, Shikimori GraphQL & REST |
 | **Читалка манги** | Kotlin / JVM 21, Javalin 6, `Kotatsu-Redo/kotatsu-parsers-redo` (991 источник) |
 | **Данные и кэш** | SQLite 3 (WAL mode), многоуровневый RAM SWR-кэш + дисковый кэш |
 | **Медиа** | FFmpeg (ремукс HLS → MP4), проксирование потоков, страниц манги и обложек (AniList / MAL fallback) |
@@ -169,7 +169,7 @@ shikimxapp/
 ├── app.py / run.py / wsgi.py   # Flask-приложение, CSP, точки входа
 ├── database.py / security.py   # SQLite WAL, миграции, валидация
 ├── app_info.txt                # Единый источник версии и истории изменений
-├── routes/                     # 18 Flask Blueprints (auth, anime, manga_reader, catalog, settings...)
+├── routes/                     # 19 Flask Blueprints (auth, anime, enrich, manga_reader, catalog, settings...)
 ├── services/                   # GraphQL/REST клиенты, SWR-кэш, агрегатор потоков, клиент manga-bridge
 ├── manga-bridge/               # Kotlin/JVM-мост для kotatsu-parsers-redo (Gradle + Javalin)
 ├── frontend/src/               # React 19 + TypeScript SPA (components, views, hooks, utils)
