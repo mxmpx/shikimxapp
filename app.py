@@ -144,6 +144,15 @@ def add_security_and_caching_headers(response):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "SAMEORIGIN"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    response.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin-allow-popups")
+
+    # HSTS only over HTTPS so local HTTP development keeps working
+    if (
+        request.is_secure
+        or (request.headers.get("X-Forwarded-Proto") or "").lower() == "https"
+    ):
+        response.headers.setdefault("Strict-Transport-Security", "max-age=86400")
 
     # Content-Security-Policy (CSP) protecting against XSS and injection while supporting embedded video players
     csp_directives = [
@@ -255,33 +264,16 @@ app.register_blueprint(enrich_bp)
 def health():
     """Health check endpoint for monitoring and container readiness probes."""
     db_connected = False
-    cache_count = 0
-    wal_mode = False
     try:
         conn = get_connection()
-        row = conn.execute("PRAGMA journal_mode;").fetchone()
-        if row:
-            wal_mode = (str(row[0]).upper() == "WAL")
-        cache_row = conn.execute("SELECT count(*) FROM api_cache;").fetchone()
-        cache_count = cache_row[0] if cache_row else 0
+        conn.execute("PRAGMA journal_mode;").fetchone()
         db_connected = True
     except Exception as exc:
         logger.error("Health check DB failure: %s", exc)
 
     status = "ok" if db_connected else "degraded"
     code = 200 if db_connected else 503
-    return jsonify({
-        "status": status,
-        "app": "Shiki MX App",
-        "uptime_seconds": round(time.time() - _startup_time, 2),
-        "database": {
-            "connected": db_connected,
-            "path": DB_PATH,
-            "exists": os.path.exists(DB_PATH),
-            "wal_mode": wal_mode,
-            "cached_entries": cache_count
-        }
-    }), code
+    return jsonify({"status": status}), code
 
 
 @app.route('/manifest.json', methods=["GET"])
