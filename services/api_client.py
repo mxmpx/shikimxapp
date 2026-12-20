@@ -317,7 +317,11 @@ def fetch_with_retry(
             if attempt + 1 < attempts:
                 time.sleep(0.4)
 
-    logger.error("All retry attempts exhausted for %s (last status: %s)", url, last_status)
+    if last_status in _NO_RETRY_STATUSES:
+        # Expected upstream answer (e.g. 404 for an anime without franchise) - not an app error.
+        logger.info("Upstream %s answered %s (no data)", url, last_status)
+    else:
+        logger.error("All retry attempts exhausted for %s (last status: %s)", url, last_status)
 
     # Stale-while-error fallback
     lookup_key = stale_cache_key or url

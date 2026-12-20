@@ -473,7 +473,7 @@ def get_anime_community_members(anime_id):
     if not isinstance(cached_community, list):
         cached_community = None
 
-    if not cached_community:
+    if cached_community is None:
         # Fetch real user rates for this anime from Shikimori
         rates_url = f"{SHIKIMORI_BASE}/api/v2/user_rates?target_id={anime_id}&target_type=Anime&limit=40"
         headers = {"User-Agent": APP_NAME}
@@ -535,10 +535,12 @@ def get_anime_community_members(anime_id):
                 logger.debug("Failed resolving community avatars via GraphQL: %s", exc)
 
         cached_community = community_users
+        # Empty result usually means Shikimori timed out: cache it briefly so every page
+        # view does not wait ~8 s on the same failing upstream call.
         with _anime_community_cache_lock:
             _anime_community_cache[anime_id] = {
                 "data": community_users,
-                "expires_at": now + 3600
+                "expires_at": now + (3600 if community_users else 120)
             }
 
     # 2. Check user's real friends if authorized
@@ -1017,7 +1019,7 @@ def proxy_video_stream():
     safe_target_url = f"{parsed_target.scheme}://{target_host}{target_port}{parsed_target.path or '/'}{target_query}"
 
     try:
-        upstream = get_proxy_session().get(safe_target_url, headers=headers, stream=True, timeout=15)
+        upstream = get_proxy_session().get(safe_target_url, headers=headers, stream=True, timeout=(5, 15))
     except requests.RequestException as exc:
         logger.debug("Video proxy upstream error for %s: %s", target_url[:80], exc)
         return Response("Upstream error", status=502)
@@ -1042,7 +1044,8 @@ def proxy_video_stream():
             headers={"Cache-Control": "no-cache"},
         )
 
-    resp_headers = {"Cache-Control": "public, max-age=300"}
+    # X-Accel-Buffering: nginx must stream video instead of spooling it to /var/lib/nginx/tmp.
+    resp_headers = {"Cache-Control": "public, max-age=300", "X-Accel-Buffering": "no"}
     for h in ("Content-Length", "Content-Range", "Accept-Ranges"):
         if upstream.headers.get(h):
             resp_headers[h] = upstream.headers[h]

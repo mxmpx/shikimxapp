@@ -52,7 +52,7 @@ def get_proxy_session() -> requests.Session:
             s = requests.Session()
             retry = Retry(
                 total=2,
-                connect=2,
+                connect=1,
                 read=1,
                 backoff_factor=0.2,
                 status_forcelist=[502, 503, 504],
