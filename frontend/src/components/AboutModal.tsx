@@ -108,7 +108,7 @@ export function AboutModal({ onClose }: AboutModalProps) {
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <img
-              src="/static/icons/icon-192.png"
+              src="/static/icons/icon-192.png?v=2"
               alt="Shiki MX App"
               width={44}
               height={44}

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'shikimx-v11-full-site-turbo';
+const CACHE_NAME = 'shikimx-v12-full-site-turbo';
 const FONT_CACHE_NAME = 'shikimx-fonts-v1';
 const IMAGE_CACHE_NAME = 'shikimx-images-v1';
 const API_CACHE_NAME = 'shikimx-api-v2';
@@ -6,8 +6,8 @@ const API_CACHE_NAME = 'shikimx-api-v2';
 const STATIC_ASSETS = [
   '/',
   '/manifest.json',
-  '/static/icons/icon-192.png',
-  '/static/icons/icon-512.png',
+  '/static/icons/icon-192.png?v=2',
+  '/static/icons/icon-512.png?v=2',
   '/static/css/tabler-icons.min.css',
   '/static/css/fonts.css',
   '/static/fonts/tabler-icons.woff2'
