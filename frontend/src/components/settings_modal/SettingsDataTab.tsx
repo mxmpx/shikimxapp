@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import {
   clearEpisodeProgress,
   clearPreferredDubs,
@@ -7,6 +7,13 @@ import {
   clearLocalContinueWatching,
   clearSeenAlerts,
 } from '../../utils/userSettings'
+import {
+  GoogleIntegrationsStatus,
+  backupToGoogleDrive,
+  disconnectGoogleDrive,
+  fetchGoogleIntegrationsStatus,
+  restoreFromGoogleDrive,
+} from '../../api/googleWorkspace'
 
 export interface StorageStats {
   progress: number
@@ -38,6 +45,113 @@ export function SettingsDataTab({
   setConfirmReset,
   handleResetAll,
 }: SettingsDataTabProps) {
+  const [gStatus, setGStatus] = useState<GoogleIntegrationsStatus | null>(null)
+  const [driveBusy, setDriveBusy] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    fetchGoogleIntegrationsStatus()
+      .then((s) => {
+        if (active) setGStatus(s)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const handleDriveBackup = async () => {
+    if (driveBusy) return
+    setDriveBusy(true)
+    try {
+      const res = await backupToGoogleDrive()
+      if (res.needs_connect && res.connect_url) {
+        window.location.href = res.connect_url
+        return
+      }
+      setGStatus((prev) =>
+        prev
+          ? {
+              ...prev,
+              drive_connected: true,
+              last_drive_backup_at:
+                res.last_drive_backup_at || prev.last_drive_backup_at,
+            }
+          : prev
+      )
+      showToast('Бэкап сохранён в Google Диск!', 'success')
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : 'Ошибка бэкапа в Google Диск',
+        'error'
+      )
+    } finally {
+      setDriveBusy(false)
+    }
+  }
+
+  const handleDriveRestore = async () => {
+    if (driveBusy) return
+    setDriveBusy(true)
+    try {
+      const res = await restoreFromGoogleDrive()
+      if (res.needs_connect && res.connect_url) {
+        window.location.href = res.connect_url
+        return
+      }
+      const c = res.counts
+      showToast(
+        c
+          ? `Восстановлено из Google Диска: списков ${c.rates}, избранного ${c.favourites}, истории ${c.continue_watching}`
+          : 'Данные восстановлены из Google Диска!',
+        'success'
+      )
+      refreshStats()
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : 'Ошибка восстановления из Диска',
+        'error'
+      )
+    } finally {
+      setDriveBusy(false)
+    }
+  }
+
+  const handleDriveDisconnect = async () => {
+    if (driveBusy) return
+    setDriveBusy(true)
+    try {
+      await disconnectGoogleDrive()
+      setGStatus((prev) =>
+        prev
+          ? {
+              ...prev,
+              drive_connected: false,
+              calendar_connected: false,
+              last_drive_backup_at: '',
+            }
+          : prev
+      )
+      showToast('Интеграция Google Диска и Календаря отключена', 'info')
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : 'Не удалось отключить Google',
+        'error'
+      )
+    } finally {
+      setDriveBusy(false)
+    }
+  }
+
+  const lastBackupText = gStatus?.last_drive_backup_at
+    ? new Date(gStatus.last_drive_backup_at).toLocaleString('ru-RU', {
+        day: '2-digit',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : ''
+
   return (
     <div className="mx-set-stack">
       <div className="mx-set-card">
@@ -182,6 +296,79 @@ export function SettingsDataTab({
               className="sr-only"
               onChange={handleImportSettings}
             />
+          </div>
+        </div>
+      </div>
+
+      {/* Google Drive Cloud Backup */}
+      <div className="mx-set-card">
+        <div className="mx-set-row">
+          <div className="mx-set-row-info">
+            <div className="mx-set-row-title">
+              <span>Облачный бэкап в Google Диск</span>
+              {gStatus?.drive_connected && (
+                <span className="mx-set-badge">Подключён</span>
+              )}
+            </div>
+            <div className="mx-set-row-desc">
+              {!gStatus?.enabled
+                ? 'Google OAuth не настроен на сервере'
+                : !gStatus?.authenticated
+                  ? 'Войдите через Shikimori или Google, чтобы сохранять списки, настройки и историю в скрытую папку Google Диска'
+                  : lastBackupText
+                    ? `Списки, избранное, настройки и «Продолжить просмотр» хранятся в скрытой папке приложения. Последний бэкап: ${lastBackupText}`
+                    : 'Сохраняет списки, избранное, настройки и «Продолжить просмотр» в скрытую папку Google Диска (не засоряет ваши файлы)'}
+            </div>
+          </div>
+          <div className="mx-set-actions-inline">
+            {gStatus?.drive_connected ? (
+              <>
+                <button
+                  type="button"
+                  className="mx-set-btn-secondary"
+                  disabled={driveBusy}
+                  onClick={handleDriveBackup}
+                >
+                  <i className="ti ti-cloud-upload" />
+                  <span>{driveBusy ? 'Загрузка…' : 'Сохранить'}</span>
+                </button>
+                <button
+                  type="button"
+                  className="mx-set-btn-ghost"
+                  disabled={driveBusy}
+                  onClick={handleDriveRestore}
+                >
+                  <i className="ti ti-cloud-download" />
+                  <span>Восстановить</span>
+                </button>
+                <button
+                  type="button"
+                  className="mx-set-btn-ghost"
+                  disabled={driveBusy}
+                  title="Отключить Google Диск и Календарь"
+                  onClick={handleDriveDisconnect}
+                >
+                  <i className="ti ti-unlink" />
+                </button>
+              </>
+            ) : (
+              <a
+                href="/auth/google/connect?scope=drive&next=/settings"
+                className="mx-set-btn-secondary"
+                style={{
+                  textDecoration: 'none',
+                  pointerEvents:
+                    !gStatus?.enabled || !gStatus?.authenticated
+                      ? 'none'
+                      : 'auto',
+                  opacity:
+                    !gStatus?.enabled || !gStatus?.authenticated ? 0.45 : 1,
+                }}
+              >
+                <i className="ti ti-brand-google-drive" />
+                <span>Подключить Диск</span>
+              </a>
+            )}
           </div>
         </div>
       </div>

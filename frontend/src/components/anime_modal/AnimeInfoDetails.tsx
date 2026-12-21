@@ -3,6 +3,7 @@ import { AnimeDetail } from '../../types/anime'
 import { useToast } from '../../context/ToastContext'
 import { SectionLabel, Pill } from '../AnimeModalIcons'
 import { sanitizeHtml } from '../../utils/sanitizeHtml'
+import { addEpisodeToGoogleCalendar } from '../../api/googleWorkspace'
 import {
   formatFranchise,
   formatKind,
@@ -76,6 +77,49 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
   const { showToast } = useToast()
   const [showFullDesc, setShowFullDesc] = useState(false)
   const [showAllAltNames, setShowAllAltNames] = useState(false)
+  const [calendarBusy, setCalendarBusy] = useState(false)
+  const [calendarAdded, setCalendarAdded] = useState(false)
+
+  const isOngoingAnime =
+    String(anime.status || '').toLowerCase() === 'ongoing' ||
+    Boolean(anime.next_episode_at)
+
+  const handleAddToGoogleCalendar = async () => {
+    if (calendarBusy) return
+    setCalendarBusy(true)
+    try {
+      const nextEp =
+        typeof anime.episodes_aired === 'number' && anime.episodes_aired > 0
+          ? anime.episodes_aired + 1
+          : undefined
+      const res = await addEpisodeToGoogleCalendar({
+        anime_id: anime.id,
+        title: anime.russian || anime.name || 'Аниме',
+        next_episode_at: anime.next_episode_at || '',
+        episode: nextEp,
+        recurring_weekly: true,
+      })
+      if (res.needs_connect && res.connect_url) {
+        window.location.href = res.connect_url
+        return
+      }
+      if (!res.success && res.html_link) {
+        window.open(res.html_link, '_blank', 'noopener,noreferrer')
+        return
+      }
+      setCalendarAdded(true)
+      showToast('Выход серий добавлен в Google Календарь!', 'success')
+    } catch (err) {
+      showToast(
+        err instanceof Error
+          ? err.message
+          : 'Не удалось добавить в Google Календарь',
+        'error'
+      )
+    } finally {
+      setCalendarBusy(false)
+    }
+  }
   const safeDescription = useMemo(
     () => sanitizeHtml(anime.description || ''),
     [anime.description]
@@ -187,6 +231,26 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
               ИНФОРМАЦИЯ О ТАЙТЛЕ
             </SectionLabel>
           </div>
+          {isOngoingAnime && (
+            <button
+              type="button"
+              className="mx-set-btn-secondary"
+              disabled={calendarBusy}
+              onClick={handleAddToGoogleCalendar}
+              title="Добавить напоминание о выходе новых серий в Google Календарь"
+            >
+              <i
+                className={`ti ${calendarAdded ? 'ti-calendar-check' : 'ti-calendar-plus'}`}
+              />
+              <span>
+                {calendarBusy
+                  ? 'Добавление…'
+                  : calendarAdded
+                    ? 'В календаре'
+                    : 'В Google Календарь'}
+              </span>
+            </button>
+          )}
         </div>
 
         {/* 2-Column Responsive Specs Grid */}

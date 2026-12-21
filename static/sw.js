@@ -81,6 +81,7 @@ self.addEventListener('fetch', event => {
     requestUrl.pathname.startsWith('/api/profile') ||
     requestUrl.pathname.startsWith('/api/settings') ||
     requestUrl.pathname.startsWith('/api/push') ||
+    requestUrl.pathname.startsWith('/api/google') ||
     requestUrl.pathname.startsWith('/api/continue_watching') ||
     requestUrl.pathname.startsWith('/api/tab/rates') ||
     requestUrl.pathname.startsWith('/api/tab/favourites') ||

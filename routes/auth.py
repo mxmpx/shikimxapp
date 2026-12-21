@@ -394,6 +394,24 @@ def google_callback():
     if not access_token:
         raise AppError("Ответ Google не содержит access_token", 502, logging.ERROR)
 
+    # Incremental Google Workspace connect (Drive / Calendar) for an already signed-in user
+    if state and state.startswith("connect_") and session.get("db_user_id"):
+        from services.google_workspace_service import save_google_integration_tokens
+
+        granted_scopes = str(token_payload.get("scope") or session.pop("google_connect_scopes", "") or "")
+        next_url = str(session.pop("google_connect_next", "/") or "/")
+        if not next_url.startswith("/") or next_url.startswith("//"):
+            next_url = "/"
+        save_google_integration_tokens(
+            db_user_id=int(session["db_user_id"]),
+            access_token=access_token,
+            refresh_token=str(token_payload.get("refresh_token") or ""),
+            expires_in=int(token_payload.get("expires_in") or 3600),
+            granted_scopes=granted_scopes,
+        )
+        logger.info("Google Drive/Calendar scopes connected for db_user_id=%s", session["db_user_id"])
+        return redirect(next_url)
+
     try:
         userinfo_res = requests.get(
             GOOGLE_USERINFO_URL,

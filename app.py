@@ -33,6 +33,7 @@ from routes.about import about_bp
 from routes.settings import settings_bp
 from routes.enrich import enrich_bp
 from routes.push import push_bp
+from routes.google_integrations import google_integrations_bp
 
 def _env_flag(name, default=False):
     """Parse a boolean environment variable robustly."""
@@ -259,6 +260,7 @@ app.register_blueprint(about_bp)
 app.register_blueprint(settings_bp)
 app.register_blueprint(enrich_bp)
 app.register_blueprint(push_bp)
+app.register_blueprint(google_integrations_bp)
 
 
 @app.route('/health', methods=["GET"])

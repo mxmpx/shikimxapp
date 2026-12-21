@@ -391,6 +391,18 @@ MIGRATIONS = [
             PRIMARY KEY (user_id, anime_id, episode),
             FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
         );
+    """),
+    (5, "google_workspace_integrations", """
+        CREATE TABLE IF NOT EXISTS google_integrations (
+            user_id INTEGER PRIMARY KEY,
+            access_token TEXT NOT NULL DEFAULT '',
+            refresh_token TEXT NOT NULL DEFAULT '',
+            expires_at REAL NOT NULL DEFAULT 0,
+            scopes TEXT NOT NULL DEFAULT '',
+            last_drive_backup_at TEXT NOT NULL DEFAULT '',
+            updated_at TEXT NOT NULL,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        );
     """)
 ]
 
