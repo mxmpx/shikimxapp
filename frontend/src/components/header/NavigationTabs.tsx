@@ -143,21 +143,20 @@ export function NavigationTabs({
           padding: '4px 6px 4px 2px',
         }}
       >
-        <div
+        <img
+          src="/static/icons/icon-192.png"
+          alt="Shiki MX"
+          width={30}
+          height={30}
           style={{
             width: 30,
             height: 30,
             borderRadius: 8,
-            background: 'var(--accent)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: '#fff',
-            fontSize: 15,
+            display: 'block',
+            objectFit: 'cover',
+            flexShrink: 0,
           }}
-        >
-          <i className={`ti ${appConfig.brand.logoIcon || 'ti-device-tv'}`} />
-        </div>
+        />
         <span
           style={{
             fontSize: 15,

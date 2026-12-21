@@ -107,24 +107,20 @@ export function AboutModal({ onClose }: AboutModalProps) {
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div
+            <img
+              src="/static/icons/icon-192.png"
+              alt="Shiki MX App"
+              width={44}
+              height={44}
               style={{
                 width: 44,
                 height: 44,
                 borderRadius: 12,
-                background: 'var(--accent-btn-bg)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: '#ffffff',
-                fontWeight: 700,
-                fontSize: 16,
-                letterSpacing: '-0.02em',
+                display: 'block',
+                objectFit: 'cover',
                 flexShrink: 0,
               }}
-            >
-              MX
-            </div>
+            />
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <h3
