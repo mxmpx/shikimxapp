@@ -10,6 +10,16 @@ from utils import CLIENT_ID, CLIENT_SECRET, REDIRECT_URI, APP_NAME, AUTH_URL, TO
 from errors import AppError, api_route
 from database import get_or_create_user, get_connection
 from services.local_account_service import is_google_session
+from services.mobile_auth_service import (
+    append_query_params,
+    consume_exchange_code,
+    create_exchange_code,
+    is_allowed_mobile_redirect,
+    issue_api_token,
+    pop_mobile_oauth_context,
+    revoke_bearer_token,
+    store_mobile_oauth_context,
+)
 
 GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
@@ -147,6 +157,7 @@ def auth_status():
         "google_enabled": bool(google_id and google_secret),
         "google_client_id": google_id if (google_id and google_secret) else "",
         "shikimori_enabled": bool(CLIENT_ID),
+        "mobile_token_api": True,
         "user_id": session.get("user_id"),
         "db_user_id": session.get("db_user_id"),
     })
@@ -301,6 +312,20 @@ def callback():
     except Exception as exc:
         logger.error("Failed to save user to DB: %s", exc)
 
+    mobile_ctx = pop_mobile_oauth_context(state)
+    if mobile_ctx and session.get("db_user_id") and is_allowed_mobile_redirect(mobile_ctx.get("redirect_uri", "")):
+        code_val = create_exchange_code(
+            int(session["db_user_id"]),
+            "shikimori",
+            mobile_ctx.get("device_name", ""),
+        )
+        return redirect(
+            append_query_params(
+                mobile_ctx["redirect_uri"],
+                {"code": code_val, "provider": "shikimori"},
+            )
+        )
+
     return redirect("/")
 
 
@@ -451,6 +476,20 @@ def google_callback():
     session["db_user_id"] = user["id"]
     logger.info("User authenticated via Google and saved to DB (db_id=%s)", user["id"])
 
+    mobile_ctx = pop_mobile_oauth_context(state)
+    if mobile_ctx and is_allowed_mobile_redirect(mobile_ctx.get("redirect_uri", "")):
+        code_val = create_exchange_code(
+            int(user["id"]),
+            "google",
+            mobile_ctx.get("device_name", ""),
+        )
+        return redirect(
+            append_query_params(
+                mobile_ctx["redirect_uri"],
+                {"code": code_val, "provider": "google"},
+            )
+        )
+
     return redirect("/")
 
 
@@ -547,3 +586,196 @@ def logout_get_not_allowed():
     """GET /logout is kept only as a safe redirect; it does not clear the session."""
     logger.warning("Rejected state-changing GET /logout; use POST instead")
     return redirect("/")
+
+
+# ── Mobile & Desktop Token API (Android / iOS / Windows / macOS / Linux) ──────
+
+
+@auth_bp.route("/login/mobile", methods=["GET"])
+@auth_bp.route("/api/mobile/auth/start", methods=["GET"])
+def mobile_oauth_start():
+    """Start Google or Shikimori OAuth for a mobile/desktop client and redirect back with a 1-time exchange code."""
+    provider = (request.args.get("provider") or "google").strip().lower()
+    redirect_uri = (request.args.get("redirect_uri") or "").strip()
+    device_name = (request.args.get("device_name") or "Mobile/Desktop App").strip()[:120]
+
+    if not is_allowed_mobile_redirect(redirect_uri):
+        raise AppError(
+            "Недопустимый redirect_uri: разрешены shikimx://, shikimxapp:// или http://127.0.0.1:<port>/...",
+            400,
+        )
+
+    state = f"mob_{secrets.token_urlsafe(28)}"
+    _store_oauth_state(state)
+    store_mobile_oauth_context(state, redirect_uri, device_name)
+
+    if provider == "shikimori":
+        if not CLIENT_ID:
+            raise AppError("Shikimori OAuth не настроен на сервере", 503)
+        session["oauth_state"] = state
+        params = {
+            "client_id": CLIENT_ID,
+            "redirect_uri": REDIRECT_URI,
+            "response_type": "code",
+            "scope": "user_rates",
+            "state": state,
+        }
+        req = requests.Request("GET", AUTH_URL, params=params).prepare()
+        return redirect(req.url)
+
+    if provider == "google":
+        google_client_id, google_client_secret, google_redirect_uri = _get_google_oauth_config()
+        if not google_client_id or not google_client_secret:
+            raise AppError("Google OAuth не настроен на сервере", 503)
+        session["google_oauth_state"] = state
+        params = {
+            "client_id": google_client_id,
+            "redirect_uri": google_redirect_uri,
+            "response_type": "code",
+            "scope": "openid email profile",
+            "state": state,
+            "prompt": "select_account",
+            "access_type": "online",
+        }
+        req = requests.Request("GET", GOOGLE_AUTH_URL, params=params).prepare()
+        return redirect(req.url)
+
+    raise AppError("Неизвестный провайдер: используйте provider=google или provider=shikimori", 400)
+
+
+@auth_bp.route("/api/mobile/auth/exchange", methods=["POST"])
+@api_route
+def mobile_auth_exchange():
+    """Exchange a 1-time mobile OAuth code (mxc_...) for a 90-day Bearer token (smx_...)."""
+    body = request.get_json(silent=True) or {}
+    code = str(body.get("code") or "").strip()
+    device_name = str(body.get("device_name") or "").strip()
+
+    ctx = consume_exchange_code(code)
+    if not ctx:
+        raise AppError("Код обмена недействителен или устарел", 401)
+
+    db_user_id = int(ctx["db_user_id"])
+    provider = str(ctx.get("auth_provider") or "google")
+    final_device = device_name or str(ctx.get("device_name") or "Mobile/Desktop App")
+
+    token_data = issue_api_token(db_user_id, auth_provider=provider, device_name=final_device)
+    conn = get_connection()
+    u = conn.execute(
+        "SELECT id, shikimori_id, google_id, email, name, avatar FROM users WHERE id = ?",
+        (db_user_id,),
+    ).fetchone()
+
+    return jsonify(
+        {
+            **token_data,
+            "user": {
+                "db_user_id": db_user_id,
+                "shikimori_id": u["shikimori_id"] if u else None,
+                "google_id": u["google_id"] if u else None,
+                "email": (u["email"] or "") if u else "",
+                "name": (u["name"] or "") if u else "",
+                "avatar": (u["avatar"] or "") if u else "",
+            },
+        }
+    )
+
+
+@auth_bp.route("/api/mobile/auth/google", methods=["POST"])
+@api_route
+def mobile_auth_google_id_token():
+    """Direct native Google Sign-In for Android/Desktop using a Google ID token."""
+    google_client_id, google_client_secret, _ = _get_google_oauth_config()
+    if not google_client_id or not google_client_secret:
+        raise AppError("Google OAuth не настроен на сервере", 503)
+
+    allowed_audiences = {google_client_id}
+    for env_key in ("GOOGLE_ANDROID_CLIENT_ID", "GOOGLE_DESKTOP_CLIENT_ID", "GOOGLE_IOS_CLIENT_ID"):
+        val = (os.getenv(env_key) or "").strip()
+        if val:
+            allowed_audiences.add(val)
+
+    body = request.get_json(silent=True) or {}
+    id_token = str(body.get("id_token") or body.get("credential") or "").strip()
+    device_name = str(body.get("device_name") or "Android/Desktop App").strip()[:120]
+    if not id_token or len(id_token) < 20:
+        raise AppError("Отсутствует Google id_token", 400)
+
+    try:
+        verify_res = requests.get(GOOGLE_TOKENINFO_URL, params={"id_token": id_token}, timeout=10)
+    except requests.RequestException as exc:
+        logger.error("Mobile Google tokeninfo error: %s", exc)
+        raise AppError("Не удалось проверить токен Google", 502)
+
+    if verify_res.status_code != 200:
+        raise AppError("Недействительный Google id_token", 401)
+
+    info = verify_res.json() or {}
+    aud = str(info.get("aud") or "").strip()
+    iss = str(info.get("iss") or "").strip()
+    google_sub = str(info.get("sub") or "").strip()
+    if aud not in allowed_audiences:
+        raise AppError("Токен Google не предназначен для этого приложения", 401)
+    if iss not in ("https://accounts.google.com", "accounts.google.com"):
+        raise AppError("Неверный издатель токена Google", 401)
+    if not google_sub:
+        raise AppError("Токен Google не содержит sub", 401)
+
+    email = (info.get("email") or "").strip()
+    name = (info.get("name") or info.get("given_name") or (email.split("@")[0] if email else "")).strip()
+    avatar = (info.get("picture") or "").strip()
+
+    user = get_or_create_user(google_id=google_sub, email=email, name=name, avatar=avatar)
+    token_data = issue_api_token(int(user["id"]), auth_provider="google", device_name=device_name)
+    return jsonify(
+        {
+            **token_data,
+            "user": {
+                "db_user_id": int(user["id"]),
+                "google_id": google_sub,
+                "email": email,
+                "name": user.get("name") or name,
+                "avatar": user.get("avatar") or avatar,
+            },
+        }
+    )
+
+
+@auth_bp.route("/api/mobile/auth/me", methods=["GET"])
+@api_route
+def mobile_auth_me():
+    """Return current authenticated account for a Bearer token (or cookie session)."""
+    db_user_id = session.get("db_user_id")
+    if not db_user_id:
+        raise AppError("Требуется авторизация (Authorization: Bearer smx_...)", 401)
+
+    conn = get_connection()
+    u = conn.execute(
+        "SELECT id, shikimori_id, google_id, email, name, avatar FROM users WHERE id = ?",
+        (int(db_user_id),),
+    ).fetchone()
+    return jsonify(
+        {
+            "authenticated": True,
+            "auth_provider": session.get("auth_provider") or ("google" if is_google_session() else "shikimori"),
+            "user": {
+                "db_user_id": int(db_user_id),
+                "shikimori_id": u["shikimori_id"] if u else session.get("user_id"),
+                "google_id": u["google_id"] if u else session.get("google_id"),
+                "email": (u["email"] or "") if u else "",
+                "name": (u["name"] or "") if u else "",
+                "avatar": (u["avatar"] or "") if u else "",
+            },
+        }
+    )
+
+
+@auth_bp.route("/api/mobile/auth/logout", methods=["POST"])
+@api_route
+def mobile_auth_logout():
+    """Revoke the Bearer token sent in Authorization header."""
+    auth_header = (request.headers.get("Authorization") or "").strip()
+    revoked = False
+    if auth_header.startswith("Bearer "):
+        revoked = revoke_bearer_token(auth_header[7:].strip())
+    return jsonify({"success": True, "revoked": revoked})

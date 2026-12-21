@@ -95,7 +95,12 @@ def verify_csrf_protection() -> Tuple[bool, str]:
         return True, ""
 
     # Allow OAuth callback or public auth endpoints
-    if request.path.startswith("/auth/"):
+    if request.path.startswith("/auth/") or request.path.startswith("/api/mobile/auth/"):
+        return True, ""
+
+    # Stateless Bearer token requests (Android / Desktop clients) are immune to cookie CSRF
+    auth_header = (request.headers.get("Authorization") or "").strip()
+    if auth_header.startswith("Bearer ") and len(auth_header) > 15:
         return True, ""
 
     expected_host = (request.host or "").lower()

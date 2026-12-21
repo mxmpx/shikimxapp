@@ -5,7 +5,7 @@ import time
 import logging
 import secrets
 
-from flask import Flask, jsonify, request, send_file, Response
+from flask import Flask, jsonify, request, send_file, Response, session, g
 from flask_compress import Compress
 from utils import parse_shikimori_bbcode, fix_image_url, APP_NAME, CLIENT_ID
 from logging_config import setup_logging
@@ -138,6 +138,28 @@ def security_checks():
     if not csrf_ok:
         logger.warning("CSRF check blocked request to %s: %s", request.path, csrf_reason)
         return jsonify({"error": "Forbidden", "message": csrf_reason}), 403
+
+    # 3. Stateless Bearer token hydration for Android / Desktop clients
+    auth_header = (request.headers.get("Authorization") or "").strip()
+    if auth_header.startswith("Bearer smx_"):
+        from services.mobile_auth_service import resolve_bearer_token
+
+        raw_token = auth_header[7:].strip()
+        resolved = resolve_bearer_token(raw_token)
+        if resolved:
+            g._bearer_auth = True
+            g._bearer_token = raw_token
+            session["db_user_id"] = resolved["db_user_id"]
+            session["auth_provider"] = resolved["auth_provider"]
+            if resolved["auth_provider"] == "google" and resolved["google_id"]:
+                session["google_id"] = resolved["google_id"]
+                session.pop("user_id", None)
+                session.pop("access_token", None)
+            elif resolved["shikimori_id"]:
+                session["user_id"] = resolved["shikimori_id"]
+                if resolved["access_token"]:
+                    session["access_token"] = resolved["access_token"]
+            session.modified = False
 
 
 @app.after_request
