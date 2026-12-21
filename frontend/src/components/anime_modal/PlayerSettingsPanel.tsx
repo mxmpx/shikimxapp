@@ -11,7 +11,8 @@ const VIDEO_ZOOM_OPTIONS: Array<{ key: VideoZoomMode; label: string }> = [
   { key: 'cover', label: 'Заполнить экран' },
 ]
 
-type SubPage = 'main' | 'quality' | 'speed' | 'zoom' | 'extra' | 'hotkeys'
+type SubPage =
+  'main' | 'quality' | 'speed' | 'zoom' | 'extra' | 'hotkeys' | 'sleep'
 
 const PLAYER_HOTKEYS: Array<{ label: string; keys: string[] }> = [
   { label: 'Пауза / старт', keys: ['Пробел', 'K'] },
@@ -26,6 +27,8 @@ const PLAYER_HOTKEYS: Array<{ label: string; keys: string[] }> = [
 
 export interface PlayerSettingsPanelProps {
   tvMode: boolean
+  sleep?: number
+  onSelectSleep?: (value: number) => void
   sources: HlsQualitySource[]
   qualityIdx: number
   onSelectQuality: (idx: number) => void
@@ -49,6 +52,8 @@ export interface PlayerSettingsPanelProps {
 
 export const PlayerSettingsPanel: React.FC<PlayerSettingsPanelProps> = ({
   tvMode,
+  sleep = 0,
+  onSelectSleep,
   sources,
   qualityIdx,
   onSelectQuality,
@@ -161,6 +166,49 @@ export const PlayerSettingsPanel: React.FC<PlayerSettingsPanelProps> = ({
   )
 
   /* ── TV DRAWER MODE ── */
+  const sleepOptions = [
+    { value: 0, label: 'Выключен' },
+    ...[15, 30, 60].map((value) => ({ value, label: `${value} мин` })),
+    { value: -1, label: 'До конца серии' },
+  ]
+  const sleepRow = onSelectSleep && (
+    <button
+      type="button"
+      className={tvMode ? 'sp-tv-item' : 'sp-set-row'}
+      onClick={() => setPage('sleep')}
+    >
+      <span className="sp-set-row-label">Таймер сна</span>
+      <span className="sp-set-row-val">
+        {sleepOptions.find((option) => option.value === sleep)?.label} ›
+      </span>
+    </button>
+  )
+  const sleepPage = (
+    <>
+      {renderSubHeader('Таймер сна')}
+      {sleepOptions.map(({ value, label }) => (
+        <button
+          key={value}
+          type="button"
+          className={tvMode ? 'sp-tv-item' : 'sp-popover-item'}
+          aria-pressed={value === sleep}
+          onClick={() => {
+            onSelectSleep?.(value)
+            onClose()
+          }}
+        >
+          {label}
+          {value === sleep && (
+            <span className="sp-check-mark" aria-hidden="true">
+              {' '}
+              ✓
+            </span>
+          )}
+        </button>
+      ))}
+    </>
+  )
+
   if (tvMode) {
     return (
       <div
@@ -186,7 +234,9 @@ export const PlayerSettingsPanel: React.FC<PlayerSettingsPanelProps> = ({
         </div>
 
         <div className="sp-tv-drawer-body custom-scroll">
-          {page === 'quality' ? (
+          {page === 'sleep' ? (
+            sleepPage
+          ) : page === 'quality' ? (
             <>
               {renderSubHeader('Качество')}
               {sources.map((src, i) => (
@@ -254,6 +304,7 @@ export const PlayerSettingsPanel: React.FC<PlayerSettingsPanelProps> = ({
                 <span className="sp-set-row-val">{speedLabel} ›</span>
               </button>
 
+              {sleepRow}
               <div className="sp-tv-group-label">Картинка</div>
               {renderToggleRow(
                 'Заполнить экран',
@@ -331,6 +382,7 @@ export const PlayerSettingsPanel: React.FC<PlayerSettingsPanelProps> = ({
             <span className="sp-set-row-val">{speedLabel} ›</span>
           </button>
 
+          {sleepRow}
           {onSelectVideoZoom && (
             <button
               type="button"
@@ -362,6 +414,7 @@ export const PlayerSettingsPanel: React.FC<PlayerSettingsPanelProps> = ({
         </>
       )}
 
+      {page === 'sleep' && sleepPage}
       {page === 'quality' && (
         <>
           {renderSubHeader('Качество')}

@@ -1,3 +1,4 @@
+import { historyEntries, weeklyTop } from '../utils/watchHistory'
 import React, { useEffect, useRef } from 'react'
 import { UserProfile } from '../types/anime'
 
@@ -8,6 +9,7 @@ interface StatsModalProps {
 
 export function StatsModal({ userProfile, onClose }: StatsModalProps) {
   const modalRef = useRef<HTMLDivElement>(null)
+  const recent = historyEntries()
   const stats = userProfile?.stats
 
   useEffect(() => {
@@ -229,6 +231,22 @@ export function StatsModal({ userProfile, onClose }: StatsModalProps) {
             gap: 20,
           }}
         >
+          {recent.length > 0 && (
+            <section>
+              <strong>На этом устройстве</strong>
+              <p>
+                {recent.length} серий ·{' '}
+                {Math.round(recent.reduce((sum, x) => sum + x.seconds, 0) / 60)}{' '}
+                мин просмотра
+              </p>
+              <h4>Чаще смотрели за неделю</h4>
+              {weeklyTop(recent).map((x) => (
+                <div key={x.id}>
+                  {x.title} · {Math.round(x.seconds / 60)} мин
+                </div>
+              ))}
+            </section>
+          )}
           {/* Anime Stats */}
           <div
             style={{

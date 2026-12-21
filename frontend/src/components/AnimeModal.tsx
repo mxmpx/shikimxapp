@@ -1,19 +1,13 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react'
+import { useAnimeDetails } from '../hooks/useAnimeDetails'
+import { useAnimeRating } from '../hooks/useAnimeRating'
+import { usePlaybackProgress } from '../hooks/usePlaybackProgress'
+import React, { useState, useEffect, useRef } from 'react'
 import { AnimeLightbox } from './anime_modal/AnimeLightbox'
-import { AnimeDetail, AnimeCommunityData } from '../types/anime'
-import {
-  AnimeEnrichResponse,
-  fetchAnimeDetails,
-  fetchAnimeCommunity,
-  fetchAnimeEnrich,
-  fetchExternalScores,
-  ExternalScoresData,
-  updateUserRate,
-  deleteUserRate,
-} from '../api/client'
+import { ContinueWatchingItem } from '../types/anime'
 import { useEntityModal } from '../context/ModalStackContext'
 import { useAnimeStreams } from '../hooks/useAnimeStreams'
-import { getAutoMarkWatchedEnabled } from '../utils/playerPreferences'
+
+import { isEditableEventTarget } from '../utils/keyboard'
 import { useToast } from '../context/ToastContext'
 import {
   ShikimoriIcon,
@@ -21,7 +15,7 @@ import {
   MalIcon,
   ExternalSiteIcon,
 } from './AnimeModalIcons'
-import { AnimeCommunitySection } from './anime_modal/AnimeCommunitySection'
+import { AnimeCommentsSection } from './anime_modal/AnimeCommentsSection'
 import { AnimeListTracker } from './anime_modal/AnimeListTracker'
 import { AnimePlayer } from './anime_modal/AnimePlayer'
 import { AnimeInfoDetails } from './anime_modal/AnimeInfoDetails'
@@ -30,32 +24,55 @@ import { AnimeEnrichBlocks } from './anime_modal/AnimeEnrichBlocks'
 import { AnimeThemesSection } from './anime_modal/AnimeThemesSection'
 import { AnimeScreenshotsGallery } from './anime_modal/AnimeScreenshotsGallery'
 import { AnimeRelatedTimeline } from './anime_modal/AnimeRelatedTimeline'
+import { formatKind, formatRating, formatStatus } from '../utils/formatters'
+
+type AnimeDetailTab =
+  'overview' | 'characters' | 'screenshots' | 'related' | 'more'
 
 interface AnimeModalProps {
+  mini?: boolean
+  onMini?: (v: boolean) => void
+  authorized?: boolean
+  resume?: ContinueWatchingItem
   animeId: number
   onClose: () => void
   footer?: React.ReactNode
 }
 
-export function AnimeModal({ animeId, onClose, footer }: AnimeModalProps) {
-  const [anime, setAnime] = useState<AnimeDetail | null>(null)
-  const [community, setCommunity] = useState<AnimeCommunityData | null>(null)
-  const [externalScores, setExternalScores] =
-    useState<ExternalScoresData | null>(null)
-  const [enrich, setEnrich] = useState<AnimeEnrichResponse | null>(null)
+export function AnimeModal({
+  mini = false,
+  onMini,
+  authorized = false,
+  resume,
+  animeId,
+  onClose,
+  footer,
+}: AnimeModalProps) {
   const { openAnime, openManga } = useEntityModal()
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-
-  // User Rate state
-  const [userStatus, setUserStatus] = useState('planned')
-  const [userEpisode, setUserEpisode] = useState(0)
-  const [userRating, setUserRating] = useState(0)
-  const [hoverRating, setHoverRating] = useState(0)
-  const [userNote, setUserNote] = useState('')
-  const [savedSuccess, setSavedSuccess] = useState(false)
   const { showToast } = useToast()
-
+  const details = useAnimeDetails(animeId, resume)
+  const {
+    anime,
+    externalScores,
+    artwork,
+    backdropLoaded,
+    setBackdropLoaded,
+    logoLoaded,
+    setLogoLoaded,
+    loading,
+    error,
+    userStatus,
+    setUserStatus,
+    userEpisode,
+    setUserEpisode,
+    userRating,
+    setUserRating,
+    hoverRating,
+    setHoverRating,
+    userNote,
+    setUserNote,
+    savedSuccess,
+  } = details
   // Player & streams state (extracted into useAnimeStreams hook)
   const {
     playerOpen,
@@ -64,7 +81,7 @@ export function AnimeModal({ animeId, onClose, footer }: AnimeModalProps) {
     hlsTorrents,
     loadingStream,
     selectedEpisode,
-    setSelectedEpisode,
+
     selectedDub,
     selectedSource,
     setSelectedSource,
@@ -79,10 +96,35 @@ export function AnimeModal({ animeId, onClose, footer }: AnimeModalProps) {
     iframeSrc,
     handleDubChange,
     handleEpisodeChange,
-  } = useAnimeStreams(animeId, anime, userEpisode)
+  } = useAnimeStreams(animeId, anime, userEpisode, resume)
+  const playback = usePlaybackProgress(
+    anime,
+    selectedEpisode,
+    selectedDub,
+    authorized
+  )
+  const [focusPlayer, setFocusPlayer] = useState(Boolean(resume))
+  useEffect(() => {
+    if (mini) {
+      setFocusPlayer(true)
+      return
+    }
+    if (!focusPlayer || loading || !playerOpen) return
+    const frame = requestAnimationFrame(() => {
+      const viewport = document.querySelector<HTMLElement>(
+        '#player-section .mx-viewport'
+      )
+      if (viewport) {
+        viewport.scrollIntoView({ block: 'center' })
+        if (selectedSource || !loadingStream) setFocusPlayer(false)
+      }
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [mini, focusPlayer, loading, playerOpen, selectedSource, loadingStream])
 
   // UI state
   const [lightbox, setLightbox] = useState<number | null>(null)
+  const [activeTab, setActiveTab] = useState<AnimeDetailTab>('overview')
 
   const scrollRef = useRef<HTMLDivElement>(null)
   const topVignetteRef = useRef<HTMLDivElement>(null)
@@ -105,6 +147,7 @@ export function AnimeModal({ animeId, onClose, footer }: AnimeModalProps) {
   // Keyboard navigation (Esc to close)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (mini || isEditableEventTarget(e)) return
       if (e.key === 'Escape') {
         if (lightbox !== null) {
           setLightbox(null)
@@ -115,81 +158,7 @@ export function AnimeModal({ animeId, onClose, footer }: AnimeModalProps) {
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [lightbox, onClose])
-
-  // Load Anime Data
-  useEffect(() => {
-    let isMounted = true
-    setLoading(true)
-    setError(null)
-
-    fetchAnimeDetails(animeId)
-      .then((data) => {
-        if (!isMounted) return
-        setAnime(data)
-        if (data.user_rate) {
-          setUserStatus(data.user_rate.status || 'planned')
-          setUserEpisode(data.user_rate.episodes || 0)
-          setUserRating(data.user_rate.score || 0)
-          setUserNote(data.user_rate.text || '')
-          setSelectedEpisode(Math.max(1, data.user_rate.episodes || 1))
-        }
-        setLoading(false)
-
-        // Load external ratings (MAL, Kinopoisk, World-Art) asynchronously
-        setExternalScores(null)
-        fetchExternalScores(animeId)
-          .then((scoresData) => {
-            if (!isMounted) return
-            setExternalScores(scoresData)
-            if (
-              scoresData.external_links &&
-              scoresData.external_links.length > 0
-            ) {
-              setAnime((prev) =>
-                prev &&
-                (!prev.external_links || prev.external_links.length === 0)
-                  ? { ...prev, external_links: scoresData.external_links }
-                  : prev
-              )
-            }
-          })
-          .catch(() => {})
-
-        // Load community members & real Shikimori avatars
-        fetchAnimeCommunity(animeId)
-          .then((cData) => {
-            if (!isMounted) return
-            setCommunity(cData)
-          })
-          .catch(() => {})
-      })
-      .catch((err) => {
-        if (isMounted) {
-          setError(err.message)
-          setLoading(false)
-        }
-      })
-
-    return () => {
-      isMounted = false
-    }
-  }, [animeId])
-
-  // Fetch enriched metadata (Fribb/Ani.zip/AniList/MangaUpdates/VNDB/WatchOrder/AnimeSchedule)
-  useEffect(() => {
-    if (!anime || Number(anime.id) !== Number(animeId)) return
-    let active = true
-    setEnrich(null)
-    fetchAnimeEnrich(animeId, anime.name || '', anime.source || '')
-      .then((res) => {
-        if (active) setEnrich(res)
-      })
-      .catch(() => {})
-    return () => {
-      active = false
-    }
-  }, [anime, animeId])
+  }, [lightbox, onClose, mini])
 
   // Scroll reveal observer
   useEffect(() => {
@@ -227,87 +196,10 @@ export function AnimeModal({ animeId, onClose, footer }: AnimeModalProps) {
       clearTimeout(timer)
       observer.disconnect()
     }
-  }, [loading, anime, playerOpen])
+  }, [loading, anime, playerOpen, activeTab])
 
-  // Save / Delete User Rate Handlers
-  const handleSaveRate = async () => {
-    try {
-      const ok = await updateUserRate(
-        animeId,
-        userStatus,
-        userEpisode,
-        userRating,
-        userNote,
-        'Anime'
-      )
-      if (ok) {
-        setSavedSuccess(true)
-        showToast('Изменения в списке сохранены', 'success')
-        setTimeout(() => setSavedSuccess(false), 3000)
-      }
-    } catch (err) {
-      console.error('Ошибка сохранения:', err)
-    }
-  }
-
-  const handleDeleteRate = async () => {
-    try {
-      const ok = await deleteUserRate(animeId, 'Anime', anime?.user_rate?.id)
-      if (ok) {
-        setUserStatus('planned')
-        setUserEpisode(0)
-        setUserRating(0)
-        setUserNote('')
-        setAnime((prev) => (prev ? { ...prev, user_rate: null } : prev))
-      }
-    } catch (err) {
-      console.error('Ошибка удаления из списка:', err)
-    }
-  }
-
-  // Auto-mark episode watched on Shikimori when user finishes >= 85%
-  const handleEpisodeWatched = useCallback(
-    async (episodeOrdinal: number) => {
-      if (!getAutoMarkWatchedEnabled()) return
-      if (!community?.is_authorized) return
-      if (episodeOrdinal <= userEpisode) return
-      const nextStatus =
-        totalEpisodes > 0 && episodeOrdinal >= totalEpisodes
-          ? 'completed'
-          : userStatus === 'planned'
-            ? 'watching'
-            : userStatus
-      try {
-        const ok = await updateUserRate(
-          animeId,
-          nextStatus,
-          episodeOrdinal,
-          userRating,
-          userNote,
-          'Anime'
-        )
-        if (ok) {
-          setUserEpisode(episodeOrdinal)
-          setUserStatus(nextStatus)
-          setSavedSuccess(true)
-          showToast(`Серия ${episodeOrdinal} отмечена просмотренной`, 'success')
-          setTimeout(() => setSavedSuccess(false), 3000)
-        }
-      } catch {
-        // ignore background auto-mark errors
-      }
-    },
-    [
-      animeId,
-      community?.is_authorized,
-      totalEpisodes,
-      userEpisode,
-      userNote,
-      userRating,
-      userStatus,
-    ]
-  )
-
+  const { handleSaveRate, handleDeleteRate, handleEpisodeWatched } =
+    useAnimeRating(animeId, totalEpisodes, authorized, details)
   if (loading) {
     return (
       <div
@@ -608,9 +500,9 @@ export function AnimeModal({ animeId, onClose, footer }: AnimeModalProps) {
 
   return (
     <div
-      className="modal-shell"
-      role="dialog"
-      aria-modal="true"
+      className={mini ? 'modal-shell mx-docked' : 'modal-shell'}
+      role={mini ? 'region' : 'dialog'}
+      aria-modal={!mini}
       aria-labelledby="anime-modal-title"
       style={{
         position: 'fixed',
@@ -695,37 +587,43 @@ export function AnimeModal({ animeId, onClose, footer }: AnimeModalProps) {
           overflowX: 'hidden',
         }}
       >
-        {(enrich?.backdrop_image || enrich?.banner_image) && (
+        {(artwork?.backdrop_image || artwork?.banner_image) && (
           <div className="mx-anime-hero-backdrop" aria-hidden="true">
             <img
-              src={enrich.backdrop_image || enrich.banner_image}
+              src={artwork.backdrop_image || artwork.banner_image}
               alt=""
-              className="mx-anime-hero-backdrop-img"
+              className={`mx-anime-hero-backdrop-img ${backdropLoaded ? 'is-loaded' : ''}`}
               loading="eager"
+              decoding="async"
+              fetchPriority="high"
               referrerPolicy="no-referrer"
+              onLoad={() => setBackdropLoaded(true)}
             />
             <div className="mx-anime-hero-backdrop-fade" />
-            {enrich.clearlogo && (
+            {artwork.clearlogo && (
               <img
-                src={enrich.clearlogo}
+                src={artwork.clearlogo}
                 alt={title}
-                className="mx-anime-hero-clearlogo"
-                loading="lazy"
+                className={`mx-anime-hero-clearlogo ${logoLoaded ? 'is-loaded' : ''}`}
+                loading="eager"
+                decoding="async"
+                fetchPriority="high"
                 referrerPolicy="no-referrer"
+                onLoad={() => setLogoLoaded(true)}
               />
             )}
           </div>
         )}
         <div className="modal-columns-layout">
-          {/* ════════════ LEFT COLUMN (330px SIDEBAR) ════════════ */}
+          {/* ════════════ LEFT COLUMN (COMPACT SIDEBAR) ════════════ */}
           <div
             className="modal-sidebar"
             style={{
-              width: 'var(--anime-sidebar-width, 330px)',
+              width: 'var(--anime-sidebar-width, 310px)',
               flexShrink: 0,
               display: 'flex',
               flexDirection: 'column',
-              gap: 16,
+              gap: 12,
             }}
           >
             <div
@@ -758,6 +656,37 @@ export function AnimeModal({ animeId, onClose, footer }: AnimeModalProps) {
               >
                 <img
                   className="sidebar-poster-img"
+                  onLoad={(e) => {
+                    const img = e.currentTarget
+                    try {
+                      const c = document.createElement('canvas')
+                      c.width = c.height = 8
+                      const ctx = c.getContext('2d')
+                      if (!ctx) return
+                      ctx.drawImage(img, 0, 0, 8, 8)
+                      const data = ctx.getImageData(0, 0, 8, 8).data
+                      let best = 0,
+                        rgb: number[] = []
+                      for (let i = 0; i < data.length; i += 4) {
+                        const color = Array.from(data.slice(i, i + 3))
+                        const score = Math.max(...color) - Math.min(...color)
+                        if (score > best) {
+                          best = score
+                          rgb = color.map((x) => Math.round(85 + x * 0.65))
+                        }
+                      }
+                      const shell = img.closest<HTMLElement>('.modal-shell')
+                      if (shell && best > 24) {
+                        shell.style.setProperty('--accent-rgb', rgb.join(','))
+                        shell.style.setProperty(
+                          '--accent',
+                          'rgb(' + rgb.join(',') + ')'
+                        )
+                      }
+                    } catch {
+                      /* Cross-origin images retain the configured theme. */
+                    }
+                  }}
                   src={
                     !anime.image ||
                     /missing_(?:original|preview)/i.test(anime.image)
@@ -784,31 +713,30 @@ export function AnimeModal({ animeId, onClose, footer }: AnimeModalProps) {
                 />
                 <div
                   className="poster-zoom-btn"
+                  aria-hidden="true"
                   style={{
                     position: 'absolute',
                     top: 10,
                     right: 10,
                     zIndex: 3,
-                    padding: '6px 11px',
-                    borderRadius: 999,
+                    width: 32,
+                    height: 32,
+                    borderRadius: '50%',
                     background: 'rgba(10, 5, 20, 0.78)',
                     backdropFilter: 'blur(14px)',
                     WebkitBackdropFilter: 'blur(14px)',
                     border: '1px solid rgba(255, 255, 255, 0.22)',
                     color: '#fff',
-                    fontSize: 11,
-                    fontWeight: 600,
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 6,
+                    justifyContent: 'center',
                     boxShadow: '0 4px 16px rgba(0,0,0,0.4)',
                   }}
                 >
                   <i
                     className="ti ti-arrows-maximize"
-                    style={{ fontSize: 13, color: 'var(--accent)' }}
+                    style={{ fontSize: 14, color: 'var(--accent)' }}
                   />
-                  <span>На весь экран</span>
                 </div>
               </div>
 
@@ -953,8 +881,12 @@ export function AnimeModal({ animeId, onClose, footer }: AnimeModalProps) {
                     setPlayerOpen(true)
                     setIsPlaying(true)
                     document
-                      .getElementById('player-section')
-                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                      .querySelector<HTMLVideoElement>(
+                        '#player-section .sp-video'
+                      )
+                      ?.play()
+                      ?.catch(() => {})
+                    setFocusPlayer(true)
                   }}
                   style={{
                     width: '100%',
@@ -1020,32 +952,9 @@ export function AnimeModal({ animeId, onClose, footer }: AnimeModalProps) {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    gap: 14,
-                    padding: '6px 0',
+                    padding: '2px 0',
                   }}
                 >
-                  {anime.shikimori_url && (
-                    <a
-                      href={anime.shikimori_url}
-                      target="_blank"
-                      rel="noreferrer"
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 5,
-                        fontSize: 12,
-                        color: 'var(--text-dim)',
-                        textDecoration: 'none',
-                        transition: 'color 0.2s ease',
-                      }}
-                    >
-                      <i
-                        className="ti ti-arrow-up-right"
-                        style={{ fontSize: 13 }}
-                      />
-                      <span>Shikimori</span>
-                    </a>
-                  )}
                   <button
                     type="button"
                     onClick={async () => {
@@ -1068,24 +977,25 @@ export function AnimeModal({ animeId, onClose, footer }: AnimeModalProps) {
                     style={{
                       background: 'none',
                       border: 'none',
-                      padding: 0,
+                      padding: '8px 12px',
+                      minHeight: 38,
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: 5,
-                      fontSize: 12,
+                      fontSize: 12.5,
                       color: 'var(--text-dim)',
                       cursor: 'pointer',
                       transition: 'color 0.2s ease',
                     }}
                   >
                     <i className="ti ti-share-3" style={{ fontSize: 13 }} />
-                    <span>Поделиться</span>
+                    <span>Поделиться ссылкой</span>
                   </button>
                 </div>
               </div>
             </div>
 
-            {/* ── My List Tracker Subcomponent ── */}
+            {/* ── My List Tracker Subcomponent (Compact by default) ── */}
             <AnimeListTracker
               userStatus={userStatus}
               setUserStatus={setUserStatus}
@@ -1103,108 +1013,77 @@ export function AnimeModal({ animeId, onClose, footer }: AnimeModalProps) {
               onDeleteRate={handleDeleteRate}
             />
 
-            {/* ── Friends & Community Avatars Subcomponent ── */}
-            <div className="cv-auto-section">
-              <AnimeCommunitySection community={community} />
-            </div>
-
-            {/* ── External Links (НА ДРУГИХ САЙТАХ) ── */}
+            {/* ── Compact External Links (НА ДРУГИХ САЙТАХ) ── */}
             <div
               className="reveal-on-scroll"
               style={{
                 background: 'var(--card-bg)',
                 border: '1px solid var(--card-border)',
                 borderRadius: 16,
-                padding: '16px 14px',
+                padding: '12px 14px',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: 10,
+                gap: 8,
               }}
             >
               <div
                 style={{
                   color: '#9ca3af',
                   fontWeight: 600,
-                  fontSize: 12.5,
+                  fontSize: 11.5,
                   letterSpacing: '0.04em',
-                  marginBottom: 4,
                 }}
               >
                 НА ДРУГИХ САЙТАХ
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {[
-                  { id: 'shiki', name: 'Shikimori', url: shikiUrl },
-                  { id: 'kp', name: 'КиноПоиск', url: kpUrl },
-                  { id: 'mal', name: 'MyAnimeList', url: malUrl },
-                  officialSite
-                    ? {
-                        id: 'official',
-                        name: 'Официальный сайт',
-                        url: officialSite,
-                      }
-                    : null,
-                  wikiUrl
-                    ? { id: 'wiki', name: 'Википедия', url: wikiUrl }
-                    : null,
-                  aniDbDirect
-                    ? { id: 'anidb', name: 'AniDB', url: aniDbDirect }
-                    : null,
-                  {
-                    id: 'cr',
-                    name: 'Crunchyroll',
-                    url:
-                      crDirect ||
-                      `https://www.crunchyroll.com/search?q=${encodeURIComponent(anime.name || title)}`,
-                  },
-                  { id: 'yt', name: 'YouTube', url: ytUrl },
-                ]
-                  .filter(
-                    (link): link is { id: string; name: string; url: string } =>
-                      Boolean(link && link.url)
+              <div className="mx-ext-links-chips">
+                {(() => {
+                  const seen = new Set<string>()
+                  return [
+                    officialSite
+                      ? {
+                          id: 'official',
+                          name: 'Оф. сайт',
+                          url: officialSite,
+                        }
+                      : null,
+                    wikiUrl
+                      ? { id: 'wiki', name: 'Википедия', url: wikiUrl }
+                      : null,
+                    aniDbDirect
+                      ? { id: 'anidb', name: 'AniDB', url: aniDbDirect }
+                      : null,
+                    {
+                      id: 'cr',
+                      name: 'Crunchyroll',
+                      url:
+                        crDirect ||
+                        `https://www.crunchyroll.com/search?q=${encodeURIComponent(anime.name || title)}`,
+                    },
+                    { id: 'yt', name: 'YouTube', url: ytUrl },
+                  ].filter(
+                    (
+                      link
+                    ): link is { id: string; name: string; url: string } => {
+                      if (!link || !link.url) return false
+                      const key = `${link.id}:${link.url}`
+                      if (seen.has(key)) return false
+                      seen.add(key)
+                      return true
+                    }
                   )
-                  .map((link) => (
-                    <a
-                      key={link.id}
-                      href={link.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="reveal-item"
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 10,
-                        padding: '5px 4px',
-                        borderRadius: 8,
-                        color: 'var(--text-primary)',
-                        textDecoration: 'none',
-                        fontSize: 12.5,
-                        fontWeight: 600,
-                        transition:
-                          'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease',
-                      }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.color = 'var(--accent)'
-                        e.currentTarget.style.background =
-                          'rgba(255,255,255,0.04)'
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.color = 'var(--text-primary)'
-                        e.currentTarget.style.background = 'transparent'
-                      }}
-                    >
-                      <ExternalSiteIcon name={link.name} />
-                      <span style={{ flex: 1 }}>{link.name}</span>
-                      <i
-                        className="ti ti-arrow-up-right"
-                        style={{
-                          fontSize: 11,
-                          color: 'var(--text-dim)',
-                          opacity: 0.6,
-                        }}
-                      />
-                    </a>
-                  ))}
+                })().map((link) => (
+                  <a
+                    key={link.id}
+                    href={link.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mx-ext-link-chip"
+                  >
+                    <ExternalSiteIcon name={link.name} />
+                    <span>{link.name}</span>
+                  </a>
+                ))}
               </div>
             </div>
           </div>
@@ -1217,17 +1096,17 @@ export function AnimeModal({ animeId, onClose, footer }: AnimeModalProps) {
               minWidth: 0,
               display: 'flex',
               flexDirection: 'column',
-              gap: 22,
+              gap: 16,
             }}
           >
-            {/* ── Title Header ── */}
+            {/* ── Title Header + Compact Meta Strip ── */}
             <div className="header-spacer reveal-on-scroll stagger-1">
               <h1
                 id="anime-modal-title"
                 className="title-main"
                 style={{
                   fontWeight: 600,
-                  fontSize: 'clamp(20px, 3.8vw, 32px)',
+                  fontSize: 'clamp(20px, 3.6vw, 30px)',
                   lineHeight: 1.16,
                   margin: 0,
                 }}
@@ -1238,7 +1117,7 @@ export function AnimeModal({ animeId, onClose, footer }: AnimeModalProps) {
                 <div
                   style={{
                     color: 'var(--text-secondary)',
-                    fontSize: 14,
+                    fontSize: 13.5,
                     marginTop: 4,
                     fontWeight: 500,
                   }}
@@ -1246,87 +1125,230 @@ export function AnimeModal({ animeId, onClose, footer }: AnimeModalProps) {
                   {origTitle}
                 </div>
               )}
+              <div className="mx-compact-meta-row">
+                {anime.kind && (
+                  <span className="mx-compact-meta-pill">
+                    {formatKind(anime.kind)}
+                  </span>
+                )}
+                {anime.status && (
+                  <span className="mx-compact-meta-pill">
+                    {formatStatus(anime.status)}
+                  </span>
+                )}
+                {totalEpisodes > 0 && (
+                  <span className="mx-compact-meta-pill">
+                    {anime.episodes_aired &&
+                    anime.episodes_aired < totalEpisodes
+                      ? `${anime.episodes_aired}/${totalEpisodes} эп.`
+                      : `${totalEpisodes} эп.`}
+                  </span>
+                )}
+                {anime.aired_on && (
+                  <span className="mx-compact-meta-pill">
+                    {String(anime.aired_on).slice(0, 4)}
+                  </span>
+                )}
+                {anime.rating && (
+                  <span className="mx-compact-meta-pill">
+                    {formatRating(anime.rating)}
+                  </span>
+                )}
+                {anime.studios && anime.studios.length > 0 && (
+                  <span className="mx-compact-meta-pill is-accent">
+                    {anime.studios[0]}
+                  </span>
+                )}
+              </div>
             </div>
 
             {/* ── Video Player (ShikiPlayer HLS + all dubs/mirrors) ── */}
-            <AnimePlayer
-              animeId={animeId}
-              playerOpen={playerOpen}
-              setPlayerOpen={setPlayerOpen}
-              selectedEpisode={selectedEpisode}
-              onEpisodeChange={handleEpisodeChange}
-              totalEpisodes={totalEpisodes}
-              episodesAired={anime?.episodes_aired}
-              nextEpisodeAt={anime?.next_episode_at}
-              episodeOptions={episodeOptions}
-              selectedDub={selectedDub}
-              onDubChange={handleDubChange}
-              dubGroups={dubGroups}
-              selectedSource={selectedSource}
-              setSelectedSource={setSelectedSource}
-              sourceOptions={sourceOptions}
-              activeHlsEpisode={activeHlsEpisode}
-              activeEpisodeMeta={activeEpisodeMeta}
-              hlsEpisodes={hlsEpisodes}
-              hlsTorrents={hlsTorrents}
-              iframeSrc={iframeSrc}
-              loadingStream={loadingStream}
-              isPlaying={isPlaying}
-              setIsPlaying={setIsPlaying}
-              animeTitle={title}
-              animeOriginalName={
-                Number(anime.id) === Number(animeId) ? anime.name || '' : ''
-              }
-              shikiUrl={shikiUrl}
-              onEpisodeWatched={handleEpisodeWatched}
-            />
-
-            {/* ── Specifications & Description Subcomponent ── */}
-            <AnimeInfoDetails anime={anime} />
-
-            {/* ── Music: Openings & Endings ── */}
-            <div className="cv-auto-section">
-              <AnimeThemesSection
+            <div {...playback} className="mx-player-host">
+              {onMini && playerOpen && (
+                <div className="mx-dock-tools">
+                  <button className="mx-action" onClick={() => onMini(!mini)}>
+                    {mini ? 'Развернуть' : 'Мини-плеер'}
+                  </button>
+                  {mini && (
+                    <button
+                      className="mx-action"
+                      onClick={onClose}
+                      aria-label="Закрыть мини-плеер"
+                    >
+                      ×
+                    </button>
+                  )}
+                </div>
+              )}
+              <AnimePlayer
                 animeId={animeId}
-                animeName={
+                playerOpen={playerOpen}
+                setPlayerOpen={setPlayerOpen}
+                selectedEpisode={selectedEpisode}
+                onEpisodeChange={(ep) => {
+                  handleEpisodeChange(ep)
+                  setFocusPlayer(true)
+                }}
+                totalEpisodes={totalEpisodes}
+                episodesAired={anime?.episodes_aired}
+                nextEpisodeAt={anime?.next_episode_at}
+                episodeOptions={episodeOptions}
+                selectedDub={selectedDub}
+                onDubChange={handleDubChange}
+                dubGroups={dubGroups}
+                selectedSource={selectedSource}
+                setSelectedSource={setSelectedSource}
+                sourceOptions={sourceOptions}
+                activeHlsEpisode={activeHlsEpisode}
+                activeEpisodeMeta={activeEpisodeMeta}
+                hlsEpisodes={hlsEpisodes}
+                hlsTorrents={hlsTorrents}
+                iframeSrc={iframeSrc}
+                loadingStream={loadingStream}
+                isPlaying={isPlaying}
+                setIsPlaying={setIsPlaying}
+                animeTitle={title}
+                animeOriginalName={
                   Number(anime.id) === Number(animeId) ? anime.name || '' : ''
                 }
-                onOpenAnime={openAnime}
+                shikiUrl={shikiUrl}
+                onEpisodeWatched={handleEpisodeWatched}
               />
             </div>
 
-            {/* ── Enriched Metadata (MangaUpdates, VNDB, AniList Tags, Watch Order, Sakugabooru) ── */}
-            <div className="cv-auto-section">
-              <AnimeEnrichBlocks
-                animeId={animeId}
-                animeName={
-                  Number(anime.id) === Number(animeId) ? anime.name || '' : ''
-                }
-                animeKind={anime.kind || ''}
-                enrich={enrich}
-                related={anime.related}
-                onOpenAnime={openAnime}
-                onOpenManga={openManga}
-              />
+            {/* ── Section Tabs (Compact Navigation) ── */}
+            <div
+              className="mx-detail-tabs"
+              role="tablist"
+              aria-label="Разделы карточки аниме"
+            >
+              {(
+                [
+                  { id: 'overview', label: 'Обзор', icon: 'ti-info-circle' },
+                  anime.characters && anime.characters.length > 0
+                    ? {
+                        id: 'characters',
+                        label: 'Персонажи',
+                        icon: 'ti-users',
+                        count: anime.characters.length,
+                      }
+                    : null,
+                  anime.screenshots && anime.screenshots.length > 0
+                    ? {
+                        id: 'screenshots',
+                        label: 'Кадры',
+                        icon: 'ti-photo',
+                        count: anime.screenshots.length,
+                      }
+                    : null,
+                  anime.related && anime.related.length > 0
+                    ? {
+                        id: 'related',
+                        label: 'Связанное',
+                        icon: 'ti-git-fork',
+                        count: anime.related.length,
+                      }
+                    : null,
+                  { id: 'more', label: 'Прочее', icon: 'ti-sparkles' },
+                ] as ({
+                  id: AnimeDetailTab
+                  label: string
+                  icon: string
+                  count?: number
+                } | null)[]
+              )
+                .filter(
+                  (
+                    t
+                  ): t is {
+                    id: AnimeDetailTab
+                    label: string
+                    icon: string
+                    count?: number
+                  } => Boolean(t)
+                )
+                .map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === tab.id}
+                    className={`mx-detail-tab ${activeTab === tab.id ? 'active' : ''}`}
+                    onClick={() => setActiveTab(tab.id)}
+                  >
+                    <i className={`ti ${tab.icon}`} />
+                    <span>{tab.label}</span>
+                    {tab.count !== undefined && (
+                      <span className="mx-detail-tab-count">{tab.count}</span>
+                    )}
+                  </button>
+                ))}
             </div>
 
-            {/* ── Characters & Seiyuu Subcomponent ── */}
-            <div className="cv-auto-section">
-              <AnimeCharacters characters={anime.characters} />
-            </div>
+            {/* ── Active Tab Content ── */}
+            {activeTab === 'overview' && (
+              <div
+                className="mx-detail-tab-panel"
+                style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
+              >
+                <AnimeInfoDetails anime={anime} />
+                <AnimeCommentsSection
+                  animeId={animeId}
+                  isAuthorized={Boolean(authorized)}
+                />
+              </div>
+            )}
 
-            {/* ── Screenshots Gallery Subcomponent ── */}
-            <div className="cv-auto-section">
-              <AnimeScreenshotsGallery
-                screenshots={anime.screenshots}
-                onOpenLightbox={setLightbox}
-              />
-            </div>
+            {activeTab === 'characters' && (
+              <div className="mx-detail-tab-panel">
+                <AnimeCharacters characters={anime.characters} />
+              </div>
+            )}
 
-            {/* ── Related / Franchise Timeline Subcomponent ── */}
-            <div className="cv-auto-section">
-              <AnimeRelatedTimeline related={anime.related} />
-            </div>
+            {activeTab === 'screenshots' && (
+              <div className="mx-detail-tab-panel">
+                <AnimeScreenshotsGallery
+                  screenshots={anime.screenshots}
+                  onOpenLightbox={setLightbox}
+                />
+              </div>
+            )}
+
+            {activeTab === 'related' && (
+              <div className="mx-detail-tab-panel">
+                <AnimeRelatedTimeline
+                  related={anime.related}
+                  onOpenAnime={openAnime}
+                  onOpenManga={openManga}
+                />
+              </div>
+            )}
+
+            {activeTab === 'more' && (
+              <div
+                className="mx-detail-tab-panel"
+                style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
+              >
+                <AnimeThemesSection
+                  animeId={animeId}
+                  animeName={
+                    Number(anime.id) === Number(animeId) ? anime.name || '' : ''
+                  }
+                  onOpenAnime={openAnime}
+                />
+                <AnimeEnrichBlocks
+                  animeId={animeId}
+                  animeName={
+                    Number(anime.id) === Number(animeId) ? anime.name || '' : ''
+                  }
+                  animeKind={anime.kind || ''}
+                  animeSource={anime.source || ''}
+                  related={anime.related}
+                  onOpenAnime={openAnime}
+                  onOpenManga={openManga}
+                />
+              </div>
+            )}
           </div>
         </div>
         {footer}

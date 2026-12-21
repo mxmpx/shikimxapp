@@ -65,7 +65,7 @@ export function saveEpisodeProgress(
   const map = readJson<Record<string, ProgressEntry>>(PROGRESS_KEY, {})
   const key = `${animeId}:${episodeOrdinal}`
 
-  if (currentTime < 5 || (duration > 30 && currentTime / duration > 0.96)) {
+  if (currentTime < 5 || (duration > 30 && currentTime / duration > 0.95)) {
     if (key in map) {
       delete map[key]
       writeJson(PROGRESS_KEY, map)
@@ -311,4 +311,15 @@ export function setAutoFullscreenEnabled(enabled: boolean): void {
   } catch {
     // ignore
   }
+}
+
+export function restoreProgress(
+  item: import('../types/anime').ContinueWatchingItem
+) {
+  if (item.time == null) return
+  const local = readJson<Record<string, ProgressEntry>>(PROGRESS_KEY, {})[
+    `${item.id}:${item.episode}`
+  ]
+  if (local && local.updatedAt > Date.parse(item.updated_at || '')) return
+  saveEpisodeProgress(item.id, item.episode, item.time, item.duration || 0)
 }

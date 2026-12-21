@@ -94,9 +94,14 @@ shikimxapp/
 ```bash
 npm run dev       # Vite dev server с HMR на http://127.0.0.1:5173 (проксирует /api и /static на :5000)
 npm run build     # Production-сборка фронтенда в static/dist/
+npm run test:e2e  # Проверка плеера в Chromium на ширине 390 и 1366 px
 npm run lint      # Проверка типов (tsc --noEmit) + Stylelint для CSS
 npm run format    # Форматирование Prettier (src/**/*.{ts,tsx,css,json})
 ```
+
+Для браузерных тестов установите зависимости в корне и в `frontend`, затем выполните `npx playwright install chromium`. Для установленного Google Chrome можно задать `$env:MX_BROWSER='chrome'` в PowerShell. Тест поднимает временный Vite, подменяет API и события видео. Он проверяет восстановление времени, смену потока после ошибки, сохранение при паузе и переход в каталог с мини-плеером. Для проверки реальных CDN и декодирования нужен отдельный запуск с доступным источником.
+
+Сборка ограничивает размер отдельного JS-файла до сжатия до 280 КиБ, для hls.js действует лимит 700 КиБ. В журнале запросов Shikimori REST и GraphQL поле `elapsed_ms` показывает время получения ответа в миллисекундах.
 
 Дополнительные команды в `frontend/package.json`:
 

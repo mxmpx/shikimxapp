@@ -10,6 +10,7 @@ type ReadMode = 'webtoon' | 'paged'
 type WidthPreset = '720' | '920' | '1120' | 'full'
 
 interface MangaReaderOverlayProps {
+  onChapterChange?: (chapter: MangaChapterItem) => void
   mangaTitle: string
   source: string
   sourceTitle: string
@@ -37,6 +38,7 @@ function formatChapterLabel(ch: MangaChapterItem): string {
 }
 
 export function MangaReaderOverlay({
+  onChapterChange,
   mangaTitle,
   source,
   sourceTitle,
@@ -82,6 +84,11 @@ export function MangaReaderOverlay({
   const scrollRef = useRef<HTMLDivElement | null>(null)
 
   const currentChapter = chapters[chapterIdx] || null
+  const notify = useRef(onChapterChange)
+  notify.current = onChapterChange
+  useEffect(() => {
+    if (currentChapter) notify.current?.(currentChapter)
+  }, [currentChapter])
 
   // Determine ascending/descending ordering so "Next" always moves to the higher chapter number
   const isDescending = useMemo(() => {

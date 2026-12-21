@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { MxSelect } from '../MxSelect'
 import { SectionLabel, StarIcon, STATUS_OPTIONS } from '../AnimeModalIcons'
 
@@ -35,6 +35,8 @@ export function AnimeListTracker({
   onSaveRate,
   onDeleteRate,
 }: AnimeListTrackerProps) {
+  const [expanded, setExpanded] = useState(false)
+
   return (
     <div
       className="reveal-on-scroll stagger-3"
@@ -42,13 +44,41 @@ export function AnimeListTracker({
         background: 'var(--card-bg)',
         border: '1px solid var(--card-border)',
         borderRadius: 16,
-        padding: '18px 16px',
+        padding: '14px 14px',
         display: 'flex',
         flexDirection: 'column',
-        gap: 14,
+        gap: 10,
       }}
     >
-      <SectionLabel icon="ti ti-bookmark">МОЙ СПИСОК</SectionLabel>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 8,
+        }}
+      >
+        <SectionLabel icon="ti ti-bookmark" style={{ marginBottom: 0 }}>
+          МОЙ СПИСОК
+        </SectionLabel>
+        <button
+          type="button"
+          className="mx-tracker-expand-btn"
+          onClick={() => setExpanded((v) => !v)}
+          aria-expanded={expanded}
+          title="Оценка и личная заметка"
+        >
+          {userRating > 0 && (
+            <span style={{ color: '#ffd700', fontWeight: 700 }}>
+              ★ {userRating}
+            </span>
+          )}
+          <span>{expanded ? 'Скрыть' : 'Оценка и заметка'}</span>
+          <i
+            className={`ti ${expanded ? 'ti-chevron-up' : 'ti-chevron-down'}`}
+          />
+        </button>
+      </div>
 
       {/* Status Dropdown */}
       <MxSelect
@@ -142,123 +172,127 @@ export function AnimeListTracker({
         </div>
       </div>
 
-      {/* 10 Stars Rating */}
-      <div>
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: 8,
-          }}
-        >
-          <span
-            style={{
-              color: 'var(--text-dim)',
-              fontSize: 11,
-              fontWeight: 500,
-            }}
-          >
-            Моя оценка
-          </span>
-          <span
-            style={{
-              color: '#ffd700',
-              fontSize: 12,
-              fontWeight: 700,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 5,
-            }}
-          >
-            <StarIcon filled={true} size={14} />
-            {hoverRating || userRating || '—'} / 10
-          </span>
-        </div>
-        <div
-          style={{
-            display: 'flex',
-            gap: 2,
-            justifyContent: 'space-between',
-          }}
-        >
-          {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => {
-            const isStarFilled = n <= (hoverRating || userRating)
-            return (
-              <button
-                key={n}
-                onMouseEnter={() => setHoverRating(n)}
-                onMouseLeave={() => setHoverRating(0)}
-                onClick={() => setUserRating(n === userRating ? 0 : n)}
-                aria-label={`Оценить на ${n} из 10`}
+      {/* 10 Stars Rating & Personal Note (collapsible) */}
+      {expanded && (
+        <>
+          <div>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: 8,
+              }}
+            >
+              <span
                 style={{
-                  flex: 1,
-                  border: 'none',
-                  background: 'none',
-                  cursor: 'pointer',
-                  padding: '4px 0',
-                  transition: 'transform 0.15s ease',
-                  transform:
-                    n === (hoverRating || userRating)
-                      ? 'scale(1.25)'
-                      : 'scale(1)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
+                  color: 'var(--text-dim)',
+                  fontSize: 11,
+                  fontWeight: 500,
                 }}
               >
-                <StarIcon filled={isStarFilled} size={18} />
-              </button>
-            )
-          })}
-        </div>
-      </div>
+                Моя оценка
+              </span>
+              <span
+                style={{
+                  color: '#ffd700',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 5,
+                }}
+              >
+                <StarIcon filled={true} size={14} />
+                {hoverRating || userRating || '—'} / 10
+              </span>
+            </div>
+            <div
+              style={{
+                display: 'flex',
+                gap: 2,
+                justifyContent: 'space-between',
+              }}
+            >
+              {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => {
+                const isStarFilled = n <= (hoverRating || userRating)
+                return (
+                  <button
+                    key={n}
+                    onMouseEnter={() => setHoverRating(n)}
+                    onMouseLeave={() => setHoverRating(0)}
+                    onClick={() => setUserRating(n === userRating ? 0 : n)}
+                    aria-label={`Оценить на ${n} из 10`}
+                    style={{
+                      flex: 1,
+                      border: 'none',
+                      background: 'none',
+                      cursor: 'pointer',
+                      padding: '4px 0',
+                      transition: 'transform 0.15s ease',
+                      transform:
+                        n === (hoverRating || userRating)
+                          ? 'scale(1.25)'
+                          : 'scale(1)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <StarIcon filled={isStarFilled} size={18} />
+                  </button>
+                )
+              })}
+            </div>
+          </div>
 
-      {/* Personal Note */}
-      <div>
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: 6,
-          }}
-        >
-          <span
-            style={{
-              color: 'var(--text-dim)',
-              fontSize: 11,
-              fontWeight: 500,
-            }}
-          >
-            Личная заметка
-          </span>
-          <span style={{ color: 'var(--text-dim)', fontSize: 10 }}>
-            ↕ можно растягивать
-          </span>
-        </div>
-        <textarea
-          value={userNote}
-          onChange={(e) => setUserNote(e.target.value)}
-          rows={3}
-          placeholder="Ваши заметки или черновик отзыва..."
-          style={{
-            width: '100%',
-            minHeight: 68,
-            maxHeight: 240,
-            padding: '10px 12px',
-            borderRadius: 10,
-            fontFamily: 'inherit',
-            fontSize: 12.5,
-            lineHeight: 1.55,
-            background: 'var(--input-bg)',
-            border: '1px solid var(--input-border)',
-            color: 'var(--text-primary)',
-            resize: 'vertical',
-            boxSizing: 'border-box',
-          }}
-        />
-      </div>
+          {/* Personal Note */}
+          <div>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: 6,
+              }}
+            >
+              <span
+                style={{
+                  color: 'var(--text-dim)',
+                  fontSize: 11,
+                  fontWeight: 500,
+                }}
+              >
+                Личная заметка
+              </span>
+              <span style={{ color: 'var(--text-dim)', fontSize: 10 }}>
+                ↕ можно растягивать
+              </span>
+            </div>
+            <textarea
+              value={userNote}
+              onChange={(e) => setUserNote(e.target.value)}
+              rows={3}
+              placeholder="Ваши заметки или черновик отзыва..."
+              style={{
+                width: '100%',
+                minHeight: 68,
+                maxHeight: 240,
+                padding: '10px 12px',
+                borderRadius: 10,
+                fontFamily: 'inherit',
+                fontSize: 12.5,
+                lineHeight: 1.55,
+                background: 'var(--input-bg)',
+                border: '1px solid var(--input-border)',
+                color: 'var(--text-primary)',
+                resize: 'vertical',
+                boxSizing: 'border-box',
+              }}
+            />
+          </div>
+        </>
+      )}
 
       {/* Action Buttons */}
       <div style={{ display: 'flex', gap: 8 }}>

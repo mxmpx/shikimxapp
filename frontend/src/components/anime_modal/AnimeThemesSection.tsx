@@ -46,6 +46,9 @@ export function AnimeThemesSection({
 }: AnimeThemesSectionProps) {
   const { showToast } = useToast()
   const { startClipDownload } = useDownloadManager()
+  const [isOpen, setIsOpen] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [loaded, setLoaded] = useState(false)
   const [data, setData] = useState<AnimeThemesResponse | null>(null)
   const [showAllOp, setShowAllOp] = useState(false)
   const [showAllEd, setShowAllEd] = useState(false)
@@ -57,37 +60,42 @@ export function AnimeThemesSection({
   const [loadingArtist, setLoadingArtist] = useState(false)
 
   useEffect(() => {
-    let active = true
+    setIsOpen(false)
+    setLoading(false)
+    setLoaded(false)
     setData(null)
     setShowAllOp(false)
     setShowAllEd(false)
     setActiveMediaSong(null)
     setArtistQuery('')
     setArtistSongs([])
-    if (!animeId || !animeName) {
-      return () => {
-        active = false
-      }
-    }
+  }, [animeId, animeName])
+
+  useEffect(() => {
+    if (!isOpen || loaded || !animeId || !animeName) return
+    let active = true
+    setLoading(true)
     fetchAnimeThemes(animeId, animeName)
       .then((res) => {
-        if (active) setData(res)
+        if (!active) return
+        setData(res)
+        setLoaded(true)
       })
-      .catch(() => {})
+      .catch(() => {
+        if (active) setLoaded(true)
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
     return () => {
       active = false
     }
-  }, [animeId, animeName])
+  }, [isOpen, loaded, animeId, animeName])
 
   const inserts = data?.inserts || []
-  if (
-    !data ||
-    (data.openings.length === 0 &&
-      data.endings.length === 0 &&
-      inserts.length === 0)
-  ) {
-    return null
-  }
+  const totalCount =
+    (data?.openings.length || 0) + (data?.endings.length || 0) + inserts.length
+  const hasTracks = totalCount > 0
 
   const handleCopy = async (song: AnimeThemeSong) => {
     const text = song.artist ? `${song.title} — ${song.artist}` : song.title
@@ -322,148 +330,207 @@ export function AnimeThemesSection({
 
   return (
     <section
-      className="mx-themes-card reveal-on-scroll"
-      aria-label="Музыка: опенинги и эндинги"
+      className={`mx-themes-card ${isOpen ? 'is-open' : 'is-collapsed'}`}
+      aria-label="Музыка: опенинги, эндинги и OST"
     >
-      <div className="mx-themes-header">
+      <button
+        type="button"
+        className="mx-themes-toggle-btn"
+        onClick={() => setIsOpen((v) => !v)}
+        aria-expanded={isOpen}
+      >
         <div className="mx-themes-heading">
           <i
             className="ti ti-disc"
             style={{ color: 'var(--accent)', fontSize: 16 }}
           />
-          <span>Музыка (Опенинги и эндинги)</span>
+          <span>Опенинги, эндинги и OST</span>
+          {loaded && hasTracks && (
+            <span className="mx-enrich-pill">{totalCount}</span>
+          )}
         </div>
-      </div>
+        <span className="mx-themes-toggle-action">
+          {loading ? (
+            <>
+              <i className="ti ti-loader-2 mx-spin-icon" />
+              <span>Загрузка…</span>
+            </>
+          ) : (
+            <>
+              <span>{isOpen ? 'Свернуть' : 'Открыть список'}</span>
+              <i
+                className={`ti ${isOpen ? 'ti-chevron-up' : 'ti-chevron-down'}`}
+              />
+            </>
+          )}
+        </span>
+      </button>
 
-      {/* Compact ShikiPlayer for Direct WebM/Audio (No YouTube Embed Blocks) */}
-      {activeMediaSong &&
-        (activeMediaSong.direct_video_url ||
-          activeMediaSong.direct_audio_url) &&
-        (activeMediaSong.direct_video_url ? (
-          <MiniShikiPlayer
-            key={activeMediaSong.direct_video_url}
-            src={activeMediaSong.direct_video_url}
-            badge={`${activeMediaSong.type === 'opening' ? 'OP' : activeMediaSong.type === 'ending' ? 'ED' : 'IN'} ${activeMediaSong.number}`}
-            title={`${activeMediaSong.title}${activeMediaSong.artist ? ` — ${activeMediaSong.artist}` : ''}`}
-            onDownload={() => {
-              const pfx =
-                activeMediaSong.type === 'opening'
-                  ? 'OP'
-                  : activeMediaSong.type === 'ending'
-                    ? 'ED'
-                    : 'IN'
-              const fname = `${animeName || 'Anime'} - ${pfx} ${activeMediaSong.number} ${activeMediaSong.title}.webm`
-              void startClipDownload({
-                title: animeName || 'Аниме',
-                subtitle: `${pfx} ${activeMediaSong.number} · ${activeMediaSong.title}`,
-                proxyUrl: buildClipDownloadUrl(
-                  activeMediaSong.direct_video_url || '',
-                  fname
-                ),
-                filename: fname,
-              })
-            }}
-            autoPlay
-            onClose={() => setActiveMediaSong(null)}
-          />
-        ) : (
-          <div className="mx-themes-native-player">
-            <div className="mx-themes-native-bar">
-              <span className="mx-themes-native-label">
-                {activeMediaSong.type === 'opening'
-                  ? 'OP'
-                  : activeMediaSong.type === 'ending'
-                    ? 'ED'
-                    : 'IN'}{' '}
-                {activeMediaSong.number} · {activeMediaSong.title}
-                {activeMediaSong.artist ? ` — ${activeMediaSong.artist}` : ''}
-              </span>
-              <button
-                type="button"
-                className="mx-theme-btn"
-                onClick={() => setActiveMediaSong(null)}
-                title="Закрыть плеер"
-                aria-label="Закрыть плеер"
-              >
-                <i className="ti ti-x" />
-              </button>
-            </div>
-            <audio
-              key={activeMediaSong.direct_audio_url}
-              src={activeMediaSong.direct_audio_url}
-              controls
-              autoPlay
-              style={{ width: '100%' }}
-            />
-          </div>
-        ))}
-
-      <div
-        className={`mx-themes-grid ${data.openings.length === 0 || data.endings.length === 0 ? 'single' : ''}`}
-      >
-        {renderColumn('Опенинги', 'OP', data.openings, showAllOp, setShowAllOp)}
-        {renderColumn('Эндинги', 'ED', data.endings, showAllEd, setShowAllEd)}
-      </div>
-
-      {inserts.length > 0 && (
-        <div style={{ marginTop: 4 }}>
-          {renderColumn('Инсерт-треки', 'IN', inserts, true, () => {})}
+      {isOpen && loading && !loaded && (
+        <div className="mx-ondemand-status">
+          <i className="ti ti-loader-2 mx-spin-icon" />
+          <span>Загружаем опенинги, эндинги и OST…</span>
         </div>
       )}
 
-      {/* AniSongDB Artist / Composer Search Drawer */}
-      {artistQuery && (
-        <div className="mx-artist-drawer">
-          <div className="mx-artist-drawer-head">
-            <span>
-              <i className="ti ti-search" style={{ marginRight: 6 }} />
-              Треки исполнителя: <strong>{artistQuery}</strong>
-            </span>
-            <button
-              type="button"
-              className="mx-theme-btn"
-              onClick={() => {
-                setArtistQuery('')
-                setArtistSongs([])
-              }}
-              aria-label="Закрыть поиск"
-            >
-              <i className="ti ti-x" />
-            </button>
-          </div>
-          {loadingArtist ? (
-            <div className="mx-artist-drawer-empty">Поиск в AniSongDB...</div>
-          ) : artistSongs.length === 0 ? (
-            <div className="mx-artist-drawer-empty">Ничего не найдено</div>
-          ) : (
-            <div className="mx-artist-songs-list">
-              {artistSongs.slice(0, 12).map((item, idx) => (
-                <div
-                  key={`${item.anime_id}-${item.title}-${idx}`}
-                  className="mx-artist-song-item"
-                >
-                  <div className="mx-artist-song-main">
-                    <span className="mx-artist-song-title">{item.title}</span>
-                    <span className="mx-artist-song-sub">
-                      {item.song_type} · {item.anime_name}
-                      {item.vintage ? ` (${item.vintage})` : ''}
-                    </span>
-                  </div>
-                  {item.anime_id > 0 && onOpenAnime && (
-                    <button
-                      type="button"
-                      className="mx-enrich-link"
-                      onClick={() => onOpenAnime(item.anime_id)}
-                    >
-                      <span>Открыть</span>
-                      <i className="ti ti-arrow-right" />
-                    </button>
-                  )}
+      {isOpen && loaded && !hasTracks && (
+        <div className="mx-ondemand-status">
+          <i className="ti ti-music-off" />
+          <span>Опенинги, эндинги и OST для этого аниме не найдены</span>
+        </div>
+      )}
+
+      {isOpen && hasTracks && data && (
+        <>
+          {/* Compact ShikiPlayer for Direct WebM/Audio (No YouTube Embed Blocks) */}
+          {activeMediaSong &&
+            (activeMediaSong.direct_video_url ||
+              activeMediaSong.direct_audio_url) &&
+            (activeMediaSong.direct_video_url ? (
+              <MiniShikiPlayer
+                key={activeMediaSong.direct_video_url}
+                src={activeMediaSong.direct_video_url}
+                badge={`${activeMediaSong.type === 'opening' ? 'OP' : activeMediaSong.type === 'ending' ? 'ED' : 'IN'} ${activeMediaSong.number}`}
+                title={`${activeMediaSong.title}${activeMediaSong.artist ? ` — ${activeMediaSong.artist}` : ''}`}
+                onDownload={() => {
+                  const pfx =
+                    activeMediaSong.type === 'opening'
+                      ? 'OP'
+                      : activeMediaSong.type === 'ending'
+                        ? 'ED'
+                        : 'IN'
+                  const fname = `${animeName || 'Anime'} - ${pfx} ${activeMediaSong.number} ${activeMediaSong.title}.webm`
+                  void startClipDownload({
+                    title: animeName || 'Аниме',
+                    subtitle: `${pfx} ${activeMediaSong.number} · ${activeMediaSong.title}`,
+                    proxyUrl: buildClipDownloadUrl(
+                      activeMediaSong.direct_video_url || '',
+                      fname
+                    ),
+                    filename: fname,
+                  })
+                }}
+                autoPlay
+                onClose={() => setActiveMediaSong(null)}
+              />
+            ) : (
+              <div className="mx-themes-native-player">
+                <div className="mx-themes-native-bar">
+                  <span className="mx-themes-native-label">
+                    {activeMediaSong.type === 'opening'
+                      ? 'OP'
+                      : activeMediaSong.type === 'ending'
+                        ? 'ED'
+                        : 'IN'}{' '}
+                    {activeMediaSong.number} · {activeMediaSong.title}
+                    {activeMediaSong.artist
+                      ? ` — ${activeMediaSong.artist}`
+                      : ''}
+                  </span>
+                  <button
+                    type="button"
+                    className="mx-theme-btn"
+                    onClick={() => setActiveMediaSong(null)}
+                    title="Закрыть плеер"
+                    aria-label="Закрыть плеер"
+                  >
+                    <i className="ti ti-x" />
+                  </button>
                 </div>
-              ))}
+                <audio
+                  key={activeMediaSong.direct_audio_url}
+                  src={activeMediaSong.direct_audio_url}
+                  controls
+                  autoPlay
+                  style={{ width: '100%' }}
+                />
+              </div>
+            ))}
+
+          <div
+            className={`mx-themes-grid ${data.openings.length === 0 || data.endings.length === 0 ? 'single' : ''}`}
+          >
+            {renderColumn(
+              'Опенинги',
+              'OP',
+              data.openings,
+              showAllOp,
+              setShowAllOp
+            )}
+            {renderColumn(
+              'Эндинги',
+              'ED',
+              data.endings,
+              showAllEd,
+              setShowAllEd
+            )}
+          </div>
+
+          {inserts.length > 0 && (
+            <div style={{ marginTop: 4 }}>
+              {renderColumn('Инсерт-треки', 'IN', inserts, true, () => {})}
             </div>
           )}
-        </div>
+
+          {/* AniSongDB Artist / Composer Search Drawer */}
+          {artistQuery && (
+            <div className="mx-artist-drawer">
+              <div className="mx-artist-drawer-head">
+                <span>
+                  <i className="ti ti-search" style={{ marginRight: 6 }} />
+                  Треки исполнителя: <strong>{artistQuery}</strong>
+                </span>
+                <button
+                  type="button"
+                  className="mx-theme-btn"
+                  onClick={() => {
+                    setArtistQuery('')
+                    setArtistSongs([])
+                  }}
+                  aria-label="Закрыть поиск"
+                >
+                  <i className="ti ti-x" />
+                </button>
+              </div>
+              {loadingArtist ? (
+                <div className="mx-artist-drawer-empty">
+                  Поиск в AniSongDB...
+                </div>
+              ) : artistSongs.length === 0 ? (
+                <div className="mx-artist-drawer-empty">Ничего не найдено</div>
+              ) : (
+                <div className="mx-artist-songs-list">
+                  {artistSongs.slice(0, 12).map((item, idx) => (
+                    <div
+                      key={`${item.anime_id}-${item.title}-${idx}`}
+                      className="mx-artist-song-item"
+                    >
+                      <div className="mx-artist-song-main">
+                        <span className="mx-artist-song-title">
+                          {item.title}
+                        </span>
+                        <span className="mx-artist-song-sub">
+                          {item.song_type} · {item.anime_name}
+                          {item.vintage ? ` (${item.vintage})` : ''}
+                        </span>
+                      </div>
+                      {item.anime_id > 0 && onOpenAnime && (
+                        <button
+                          type="button"
+                          className="mx-enrich-link"
+                          onClick={() => onOpenAnime(item.anime_id)}
+                        >
+                          <span>Открыть</span>
+                          <i className="ti ti-arrow-right" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </>
       )}
     </section>
   )

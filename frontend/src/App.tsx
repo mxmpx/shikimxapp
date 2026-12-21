@@ -13,6 +13,7 @@ import { ModalStackProvider } from './context/ModalStackContext'
 import { NotFoundView } from './views/NotFoundView'
 import { UserProfile } from './types/anime'
 import { fetchSettings, fetchUserProfileWithStatus } from './api/client'
+import { isEditableEventTarget } from './utils/keyboard'
 import {
   applyAllLocalSettingsOnBoot,
   hydrateSettingsFromServer,
@@ -247,6 +248,9 @@ export default function App() {
     })
 
   // Modals state initialized synchronously from current URL
+  const [mini, setMini] = useState(false)
+  const [resume, setResume] =
+    useState<import('./types/anime').ContinueWatchingItem>()
   const [modalAnimeId, setModalAnimeId] = useState<number | null>(() => {
     if (typeof window !== 'undefined') {
       const match = window.location.pathname.match(/\/animes\/(\d+)/)
@@ -270,18 +274,15 @@ export default function App() {
   // Global keyboard shortcuts: Ctrl+K (Command Palette), ? (Shortcuts help)
   useEffect(() => {
     const onGlobalKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        (e.code === 'KeyK' || e.key.toLowerCase() === 'k')
+      ) {
         e.preventDefault()
         setShowCommandPalette((v) => !v)
         return
       }
-      const tag = (e.target as HTMLElement)?.tagName
-      if (
-        tag === 'INPUT' ||
-        tag === 'TEXTAREA' ||
-        tag === 'SELECT' ||
-        (e.target as HTMLElement)?.isContentEditable
-      ) {
+      if (isEditableEventTarget(e)) {
         return
       }
       if (e.key === '?' && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -368,6 +369,8 @@ export default function App() {
   // Listen to browser URL for deep linking
   useEffect(() => {
     const syncFromLocation = () => {
+      setMini(false)
+      setResume(undefined)
       const animeMatch = window.location.pathname.match(/\/animes\/(\d+)/)
       const mangaMatch = window.location.pathname.match(/\/mangas\/(\d+)/)
 
@@ -412,7 +415,12 @@ export default function App() {
     }
   }, [])
 
-  const handleOpenAnime = (id: number) => {
+  const handleOpenAnime = (
+    id: number,
+    item?: import('./types/anime').ContinueWatchingItem
+  ) => {
+    setMini(false)
+    setResume(item)
     if (!modalPushedHistoryRef.current && window.location.pathname === '/') {
       preModalUrlRef.current =
         window.location.pathname + window.location.search + window.location.hash
@@ -436,6 +444,7 @@ export default function App() {
   }
 
   const closeModalAndRestoreUrl = () => {
+    setMini(false)
     const wasDirect = isInitialDirectModalOpen
     setIsInitialDirectModalOpen(false)
     setModalAnimeId(null)
@@ -459,11 +468,17 @@ export default function App() {
     }
   }
 
+  const closeSettings = () => {
+    setShowSettingsModal(false)
+    if (normalizePathname(window.location.pathname) === '/settings')
+      window.history.replaceState({ tab: 'profile' }, '', '/')
+  }
   const handleCloseAnime = () => {
     closeModalAndRestoreUrl()
   }
 
   const handleOpenManga = (id: number) => {
+    setMini(false)
     if (!modalPushedHistoryRef.current && window.location.pathname === '/') {
       preModalUrlRef.current =
         window.location.pathname + window.location.search + window.location.hash
@@ -491,7 +506,7 @@ export default function App() {
   }
 
   const isAnyModalOpen =
-    modalAnimeId !== null ||
+    (modalAnimeId !== null && !mini) ||
     modalMangaId !== null ||
     showStatsModal ||
     showSettingsModal ||
@@ -511,11 +526,23 @@ export default function App() {
     }
   }, [isAnyModalOpen])
 
+  const scrollPageToTop = (smooth: boolean) => {
+    const run = () => {
+      window.scrollTo({ top: 0, left: 0, behavior: smooth ? 'smooth' : 'auto' })
+    }
+    if (isAnyModalOpen) {
+      requestAnimationFrame(run)
+    } else {
+      run()
+    }
+  }
+
   const handleTabChange = (tab: TabKey) => {
     const validTab = VALID_TABS.has(tab) ? tab : 'profile'
+    const isSameTab = activeTab === validTab && !isAnyModalOpen
     setIsNotFound(false)
     setIsInitialDirectModalOpen(false)
-    setModalAnimeId(null)
+    if (!mini) setModalAnimeId(null)
     setModalMangaId(null)
     setEntityCloseTick((t) => t + 1)
     setActiveTab(validTab)
@@ -523,12 +550,14 @@ export default function App() {
     if (`${window.location.pathname}${window.location.hash}` !== targetUrl) {
       window.history.pushState({ tab: validTab }, '', targetUrl)
     }
+    scrollPageToTop(isSameTab)
   }
 
   const handleOpenRatesWithType = (type: 'Anime' | 'Manga') => {
+    const isSameTab = activeTab === 'rates' && !isAnyModalOpen
     setIsNotFound(false)
     setIsInitialDirectModalOpen(false)
-    setModalAnimeId(null)
+    if (!mini) setModalAnimeId(null)
     setModalMangaId(null)
     setEntityCloseTick((t) => t + 1)
     setRatesTargetType(type)
@@ -536,6 +565,7 @@ export default function App() {
     if (`${window.location.pathname}${window.location.hash}` !== '/#rates') {
       window.history.pushState({ tab: 'rates' }, '', '/#rates')
     }
+    scrollPageToTop(isSameTab)
   }
 
   const handleNavigateFromExplore = (tab: string) => {
@@ -645,6 +675,7 @@ export default function App() {
                 {/* 1. Главная / Explore */}
                 {activeTab === 'profile' && (
                   <ExploreView
+                    onResume={(item) => handleOpenAnime(item.id, item)}
                     onOpenAnime={handleOpenAnime}
                     userProfile={userProfile}
                     onNavigateTab={handleNavigateFromExplore}
@@ -704,15 +735,42 @@ export default function App() {
                     profileLoading={profileLoading}
                   />
                 )}
-                {activeTab === 'favourites' && (
-                  <FavouritesView
-                    onOpenAnime={handleOpenAnime}
-                    onOpenManga={handleOpenManga}
-                  />
-                )}
-                {activeTab === 'friends' && <FriendsView />}
+                {(activeTab === 'favourites' || activeTab === 'friends') &&
+                  (profileLoading ? (
+                    <ViewSkeleton />
+                  ) : !userProfile ? (
+                    <section className="page-container">
+                      <h2>
+                        {activeTab === 'friends' ? 'Друзья' : 'Избранное'}
+                      </h2>
+                      <p>
+                        Войдите, чтобы увидеть{' '}
+                        {activeTab === 'friends'
+                          ? 'друзей и клубы'
+                          : 'избранное'}{' '}
+                        из Shikimori.
+                      </p>
+                      <a
+                        href="/api/auth/login"
+                        className="mx-action"
+                        style={{ display: 'inline-block', marginTop: 16 }}
+                      >
+                        Войти через Shikimori
+                      </a>
+                    </section>
+                  ) : activeTab === 'friends' ? (
+                    <FriendsView />
+                  ) : (
+                    <FavouritesView
+                      onOpenAnime={handleOpenAnime}
+                      onOpenManga={handleOpenManga}
+                    />
+                  ))}
+
                 {activeTab === 'history' && (
                   <HistoryView
+                    authorized={!!userProfile}
+                    profileLoading={profileLoading}
                     onOpenAnime={handleOpenAnime}
                     onOpenManga={handleOpenManga}
                   />
@@ -722,13 +780,15 @@ export default function App() {
           )}
         </main>
 
-        <AppFooter
-          setActiveTab={handleTabChange}
-          onOpenAnime={handleOpenAnime}
-          onOpenAbout={() => setShowAboutModal(true)}
-          onOpenSettings={() => setShowSettingsModal(true)}
-          onOpenStats={() => setShowStatsModal(true)}
-        />
+        {(modalAnimeId === null || mini) && modalMangaId === null && (
+          <AppFooter
+            setActiveTab={handleTabChange}
+            onOpenAnime={handleOpenAnime}
+            onOpenAbout={() => setShowAboutModal(true)}
+            onOpenSettings={() => setShowSettingsModal(true)}
+            onOpenStats={() => setShowStatsModal(true)}
+          />
+        )}
 
         <TopProgressBar
           triggerKey={`${activeTab}-${modalAnimeId ?? ''}-${modalMangaId ?? ''}`}
@@ -737,6 +797,7 @@ export default function App() {
         <BackToTopButton />
 
         <CommandPalette
+          onOpenManga={handleOpenManga}
           open={showCommandPalette}
           onClose={() => setShowCommandPalette(false)}
           onSelectTab={handleTabChange}
@@ -758,6 +819,24 @@ export default function App() {
           {modalAnimeId !== null && (
             <ErrorBoundary>
               <AnimeModal
+                mini={mini}
+                onMini={(value) => {
+                  setMini(value)
+                  modalPushedHistoryRef.current = false
+                  setIsInitialDirectModalOpen(false)
+                  window.history.replaceState(
+                    { tab: activeTab },
+                    '',
+                    value
+                      ? activeTab === 'profile'
+                        ? '/'
+                        : '/#' + activeTab
+                      : '/animes/' + modalAnimeId
+                  )
+                }}
+                key={modalAnimeId}
+                authorized={!!userProfile}
+                resume={resume?.id === modalAnimeId ? resume : undefined}
                 animeId={modalAnimeId}
                 onClose={handleCloseAnime}
                 footer={
@@ -780,6 +859,7 @@ export default function App() {
           {modalMangaId !== null && (
             <ErrorBoundary>
               <MangaModal
+                key={modalMangaId}
                 mangaId={modalMangaId}
                 onClose={handleCloseManga}
                 onOpenAnime={handleOpenAnime}
@@ -814,13 +894,13 @@ export default function App() {
           {showSettingsModal && (
             <SettingsModal
               userProfile={userProfile}
-              onClose={() => setShowSettingsModal(false)}
+              onClose={closeSettings}
               onOpenAbout={() => {
-                setShowSettingsModal(false)
+                closeSettings()
                 setShowAboutModal(true)
               }}
               onOpenShortcuts={() => {
-                setShowSettingsModal(false)
+                closeSettings()
                 setShowShortcutsModal(true)
               }}
             />

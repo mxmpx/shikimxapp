@@ -381,6 +381,110 @@ export interface SakugaClip {
   post_url: string
 }
 
+export interface AnimeArtworkResponse {
+  anime_id: number
+  banner_image: string
+  backdrop_image: string
+  clearlogo: string
+  accent_color: string
+}
+
+export type AnimeEnrichSection = 'manga' | 'tropes' | 'watch_order'
+
+export interface AnimeEnrichSectionResponse {
+  anime_id: number
+  manga_adaptation?: AnimeMangaAdaptation | null
+  vndb?: AnimeVndbInfo | null
+  tags?: AnimeEnrichTag[]
+  watch_order?: AnimeWatchOrder | null
+}
+
+const _artworkCache = new Map<
+  number,
+  { data: AnimeArtworkResponse; exp: number }
+>()
+const _pendingArtwork = new Map<number, Promise<AnimeArtworkResponse | null>>()
+
+function preloadArtworkImage(url: string): void {
+  if (!url || typeof window === 'undefined') return
+  const img = new Image()
+  img.referrerPolicy = 'no-referrer'
+  img.decoding = 'async'
+  img.src = url
+}
+
+export async function fetchAnimeArtwork(
+  animeId: number
+): Promise<AnimeArtworkResponse | null> {
+  const cached = _artworkCache.get(animeId)
+  if (cached && Date.now() < cached.exp) return cached.data
+  const pending = _pendingArtwork.get(animeId)
+  if (pending) return pending
+
+  const promise = (async () => {
+    try {
+      const res = await fetch(`/api/anime/${animeId}/artwork`)
+      if (!res.ok) return null
+      const data: AnimeArtworkResponse = await res.json()
+      const heroUrl = data.backdrop_image || data.banner_image
+      if (heroUrl) preloadArtworkImage(heroUrl)
+      if (data.clearlogo) preloadArtworkImage(data.clearlogo)
+      _artworkCache.set(animeId, { data, exp: Date.now() + 60 * 60 * 1000 })
+      return data
+    } catch {
+      return null
+    } finally {
+      _pendingArtwork.delete(animeId)
+    }
+  })()
+  _pendingArtwork.set(animeId, promise)
+  return promise
+}
+
+const _enrichSectionCache = new Map<
+  string,
+  { data: AnimeEnrichSectionResponse; exp: number }
+>()
+const _pendingEnrichSection = new Map<
+  string,
+  Promise<AnimeEnrichSectionResponse | null>
+>()
+
+export async function fetchAnimeEnrichSection(
+  animeId: number,
+  section: AnimeEnrichSection,
+  animeName = '',
+  source = ''
+): Promise<AnimeEnrichSectionResponse | null> {
+  const key = `${animeId}:${section}`
+  const cached = _enrichSectionCache.get(key)
+  if (cached && Date.now() < cached.exp) return cached.data
+  const pending = _pendingEnrichSection.get(key)
+  if (pending) return pending
+
+  const params = new URLSearchParams({ section })
+  if (animeName) params.set('name', animeName)
+  if (source) params.set('source', source)
+
+  const promise = (async () => {
+    try {
+      const res = await fetch(
+        `/api/anime/${animeId}/enrich?${params.toString()}`
+      )
+      if (!res.ok) return null
+      const data: AnimeEnrichSectionResponse = await res.json()
+      _enrichSectionCache.set(key, { data, exp: Date.now() + 30 * 60 * 1000 })
+      return data
+    } catch {
+      return null
+    } finally {
+      _pendingEnrichSection.delete(key)
+    }
+  })()
+  _pendingEnrichSection.set(key, promise)
+  return promise
+}
+
 const _enrichCache = new Map<
   number,
   { data: AnimeEnrichResponse; exp: number }
@@ -571,13 +675,16 @@ export interface DirectResolveResult {
 const directResolveCache = new Map<string, DirectResolveResult>()
 
 export async function resolveDirectStream(
-  embedUrl: string
+  embedUrl: string,
+  signal?: AbortSignal
 ): Promise<DirectResolveResult> {
   const key = embedUrl.trim()
   if (!key) return { resolved: false, sources: [] }
   const cached = directResolveCache.get(key)
   if (cached) return cached
-  const res = await fetch(`/api/video/resolve?url=${encodeURIComponent(key)}`)
+  const res = await fetch(`/api/video/resolve?url=${encodeURIComponent(key)}`, {
+    signal,
+  })
   if (!res.ok) {
     return { resolved: false, sources: [] }
   }
@@ -742,17 +849,52 @@ export interface ExternalScoresData {
 const externalScoresCache = new Map<number, ExternalScoresData>()
 
 export async function fetchExternalScores(
-  id: number
+  id: number,
+  signal?: AbortSignal
 ): Promise<ExternalScoresData> {
   const cached = externalScoresCache.get(id)
   if (cached) return cached
-  const res = await fetch(`/api/anime/${id}/external_scores`)
+  const res = await fetch(`/api/anime/${id}/external_scores`, { signal })
   if (!res.ok) {
     return { mal: null, kp: null, wa: null, imdb: null }
   }
   const data: ExternalScoresData = await res.json()
   externalScoresCache.set(id, data)
   return data
+}
+
+export interface AnimeCommentItem {
+  id: number
+  body_html: string
+  created_at: string
+  is_offtopic?: boolean
+  user?: {
+    id: number
+    nickname: string
+    avatar?: string
+  } | null
+}
+
+export interface AnimeCommentsResponse {
+  topic_id: number | null
+  comments: AnimeCommentItem[]
+}
+
+export async function fetchAnimeComments(
+  animeId: number,
+  page = 1,
+  limit = 15,
+  desc = true
+): Promise<AnimeCommentsResponse> {
+  try {
+    const res = await fetch(
+      `/api/anime/${animeId}/comments?page=${page}&limit=${limit}&desc=${desc ? '1' : '0'}`
+    )
+    if (!res.ok) return { topic_id: null, comments: [] }
+    return (await res.json()) as AnimeCommentsResponse
+  } catch {
+    return { topic_id: null, comments: [] }
+  }
 }
 
 export async function fetchAnimeCommunity(

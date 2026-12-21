@@ -1507,3 +1507,52 @@ def get_anime_themes_route(anime_id):
     """Опенинги и эндинги аниме (YouTube-датасет + фоллбэк MAL)."""
     anime_name = (request.args.get("name") or "").strip()
     return jsonify(get_anime_themes(anime_id, anime_name=anime_name))
+
+
+@anime_bp.route('/api/anime/<int:anime_id>/comments')
+@api_route
+def get_anime_comments_route(anime_id):
+    """Комментарии обсуждения аниме на Shikimori (по topic_id тайтла)."""
+    page = max(1, request.args.get("page", 1, type=int) or 1)
+    limit = max(1, min(request.args.get("limit", 15, type=int) or 15, 30))
+    desc = "0" if request.args.get("desc") == "0" else "1"
+
+    headers = {"User-Agent": APP_NAME}
+    anime_rest = fetch_cached_api(f"{SHIKIMORI_BASE}/api/animes/{anime_id}", headers, ttl=3600)
+    topic_id = None
+    if isinstance(anime_rest, dict):
+        raw_tid = anime_rest.get("topic_id") or anime_rest.get("thread_id")
+        if raw_tid:
+            try:
+                topic_id = int(raw_tid)
+            except (TypeError, ValueError):
+                topic_id = None
+
+    if not topic_id:
+        return jsonify({"topic_id": None, "comments": []})
+
+    url = (
+        f"{SHIKIMORI_BASE}/api/comments"
+        f"?commentable_id={topic_id}&commentable_type=Topic&page={page}&limit={limit}&desc={desc}"
+    )
+    raw = fetch_cached_api(url, headers, ttl=180)
+    comments = []
+    if isinstance(raw, list):
+        for c in raw:
+            if not isinstance(c, dict):
+                continue
+            u = c.get("user") if isinstance(c.get("user"), dict) else {}
+            u_img = u.get("image") if isinstance(u.get("image"), dict) else {}
+            comments.append({
+                "id": c.get("id"),
+                "body_html": c.get("html_body") or c.get("body_html") or c.get("body") or "",
+                "created_at": c.get("created_at") or "",
+                "is_offtopic": bool(c.get("is_offtopic")),
+                "user": {
+                    "id": u.get("id"),
+                    "nickname": u.get("nickname") or "Пользователь",
+                    "avatar": fix_image_url(u.get("avatar") or u_img.get("x48") or ""),
+                } if u.get("id") else None,
+            })
+
+    return jsonify({"topic_id": topic_id, "comments": comments})

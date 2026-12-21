@@ -127,15 +127,14 @@ export function SearchBar({ onOpenAnime, onOpenManga }: SearchBarProps) {
         <button
           onClick={() => setMobileSearchOpen(true)}
           aria-label="Поиск аниме и манги"
-          className="touch-btn"
           style={{
-            width: 44,
-            height: 44,
-            borderRadius: 10,
+            width: 34,
+            height: 34,
+            borderRadius: 9,
             background: 'var(--subtle-bg)',
             border: '1px solid var(--subtle-border)',
             color: 'var(--text-primary)',
-            fontSize: 18,
+            fontSize: 16,
             cursor: 'pointer',
             padding: 0,
             display: 'inline-flex',
@@ -302,7 +301,8 @@ export function SearchBar({ onOpenAnime, onOpenManga }: SearchBarProps) {
                   </div>
                 )}
               {searchResults.map((item) => (
-                <div
+                <button
+                  type="button"
                   key={`${item.content_type || 'anime'}_${item.id}`}
                   onClick={() => {
                     handleSelectItem(item)
@@ -311,6 +311,8 @@ export function SearchBar({ onOpenAnime, onOpenManga }: SearchBarProps) {
                   className="touch-btn"
                   style={{
                     display: 'flex',
+                    textAlign: 'left',
+                    width: '100%',
                     alignItems: 'center',
                     gap: 12,
                     padding: '10px 12px',
@@ -319,7 +321,6 @@ export function SearchBar({ onOpenAnime, onOpenManga }: SearchBarProps) {
                     background: 'var(--subtle-bg)',
                     border: '1px solid var(--card-border)',
                     cursor: 'pointer',
-                    width: '100%',
                     boxSizing: 'border-box',
                   }}
                 >
@@ -381,7 +382,7 @@ export function SearchBar({ onOpenAnime, onOpenManga }: SearchBarProps) {
                       ) : null}
                     </div>
                   </div>
-                </div>
+                </button>
               ))}
             </div>
           </div>,
@@ -533,7 +534,8 @@ export function SearchBar({ onOpenAnime, onOpenManga }: SearchBarProps) {
                 </div>
               ) : (
                 searchResults.map((item) => (
-                  <div
+                  <button
+                    type="button"
                     key={`${item.content_type || 'anime'}_${item.id}`}
                     onClick={() => {
                       handleSelectItem(item)
@@ -542,6 +544,8 @@ export function SearchBar({ onOpenAnime, onOpenManga }: SearchBarProps) {
                     className="reveal-item"
                     style={{
                       display: 'flex',
+                      textAlign: 'left',
+                      width: '100%',
                       alignItems: 'center',
                       gap: 10,
                       padding: '8px 10px',
@@ -613,7 +617,7 @@ export function SearchBar({ onOpenAnime, onOpenManga }: SearchBarProps) {
                         ) : null}
                       </div>
                     </div>
-                  </div>
+                  </button>
                 ))
               )}
             </div>

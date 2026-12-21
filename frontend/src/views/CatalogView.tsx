@@ -1,3 +1,4 @@
+import { FilterPresets } from '../components/FilterPresets'
 import React, { useState, useEffect } from 'react'
 import { CatalogItem } from '../types/anime'
 import { fetchCatalog } from '../api/client'
@@ -57,10 +58,12 @@ export function CatalogView({ onOpenAnime, initialFilter }: CatalogViewProps) {
   ])
 
   useEffect(() => {
+    const controller = new AbortController()
     let cancelled = false
     setLoading(true)
     setError(null)
     fetchCatalog({
+      signal: controller.signal,
       page,
       genre: selectedGenre,
       season: selectedSeason,
@@ -79,12 +82,24 @@ export function CatalogView({ onOpenAnime, initialFilter }: CatalogViewProps) {
         if (!cancelled) setLoading(false)
       })
     return () => {
+      controller.abort()
       cancelled = true
     }
   }, [page, selectedGenre, selectedSeason, order, reloadTick])
 
   return (
     <div className="page-container">
+      <FilterPresets
+        id="catalog"
+        values={[selectedGenre, selectedSeason, order]}
+        apply={([g, s, o]) => {
+          setSelectedGenre(g)
+          setSelectedSeason(s)
+          setOrder(o)
+          setPage(1)
+          setCustomFilterLabel('')
+        }}
+      />
       {/* Header and Controls */}
       <div
         style={{

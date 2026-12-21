@@ -1,3 +1,4 @@
+import { bookmark, readLocal, storeLocal } from '../utils/device'
 import React, { useEffect, useMemo, useState } from 'react'
 import { MangaItem, UserRate } from '../types/anime'
 import {
@@ -10,13 +11,17 @@ import { useToast } from '../context/ToastContext'
 import { MangaRateForm } from './manga_modal/MangaRateForm'
 import { MangaChaptersSection } from './manga_modal/MangaChaptersSection'
 import { MangaReaderOverlay } from './manga_modal/MangaReaderOverlay'
-import { MangaChapterItem } from '../api/mangaReader'
+import { MangaChapterItem, fetchMangaChapters } from '../api/mangaReader'
 import { AnimeLightbox } from './anime_modal/AnimeLightbox'
 import { AnimeCharacters } from './anime_modal/AnimeCharacters'
 import { AnimeRelatedTimeline } from './anime_modal/AnimeRelatedTimeline'
 import { ShikimoriIcon, MalIcon, SectionLabel, Pill } from './AnimeModalIcons'
 import { SafeImage } from './SafeImage'
 import { sanitizeHtml } from '../utils/sanitizeHtml'
+import { isEditableEventTarget } from '../utils/keyboard'
+import { useEntityModal } from '../context/ModalStackContext'
+
+type MangaDetailTab = 'main' | 'characters' | 'related'
 
 interface MangaModalProps {
   mangaId: number
@@ -44,12 +49,24 @@ function stripHtml(html?: string): string {
 
 export function MangaModal({ mangaId, onClose, footer }: MangaModalProps) {
   const [manga, setManga] = useState<MangaItem | null>(null)
+  const { openAnime, openManga } = useEntityModal()
   const { showToast } = useToast()
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [showFullDesc, setShowFullDesc] = useState(false)
   const [lightboxOpen, setLightboxOpen] = useState(false)
+  const [activeTab, setActiveTab] = useState<MangaDetailTab>('main')
+  const readKey = 'mx.chapter.' + mangaId
+  const savedChapter = readLocal<{
+    source: string
+    sourceTitle: string
+    bookUrl: string
+    url: string
+    number: number
+  } | null>(readKey, null)
+  const [opening, setOpening] = useState(false)
   const [readerSession, setReaderSession] = useState<{
+    bookUrl: string
     source: string
     sourceTitle: string
     chapters: MangaChapterItem[]
@@ -76,6 +93,7 @@ export function MangaModal({ mangaId, onClose, footer }: MangaModalProps) {
       .then((data) => {
         if (!mounted) return
         setManga(data)
+        setActiveTab('main')
         const rate = data.user_rate as UserRate | null | undefined
         if (rate) {
           setStatus(rate.status || 'planned')
@@ -104,6 +122,7 @@ export function MangaModal({ mangaId, onClose, footer }: MangaModalProps) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (isEditableEventTarget(e)) return
       if (e.key === 'Escape') {
         if (readerSession) return
         if (lightboxOpen) {
@@ -194,7 +213,13 @@ export function MangaModal({ mangaId, onClose, footer }: MangaModalProps) {
 
   const totalChapters = Number(manga?.chapters) || 0
   const totalVolumes = Number(manga?.volumes) || 0
-  const title = manga?.russian || manga?.name || 'Манга'
+  const kindLow = String(manga?.kind || '').toLowerCase()
+  const isRanobe =
+    kindLow === 'light_novel' ||
+    kindLow === 'novel' ||
+    kindLow.includes('новелл') ||
+    kindLow.includes('ранобэ')
+  const title = manga?.russian || manga?.name || (isRanobe ? 'Ранобэ' : 'Манга')
   const posterFallback = `/api/poster_fallback/manga/${mangaId}`
   const posterSrc =
     !manga?.image || /missing_(?:original|preview)/i.test(manga.image)
@@ -233,7 +258,7 @@ export function MangaModal({ mangaId, onClose, footer }: MangaModalProps) {
         type="button"
         className="modal-close-floating"
         onClick={onClose}
-        aria-label="Закрыть окно манги"
+        aria-label={isRanobe ? 'Закрыть окно ранобэ' : 'Закрыть окно манги'}
         title="Закрыть (Esc)"
         style={{
           position: 'absolute',
@@ -341,15 +366,15 @@ export function MangaModal({ mangaId, onClose, footer }: MangaModalProps) {
           </div>
         ) : (
           <div className="modal-columns-layout">
-            {/* ── LEFT SIDEBAR (Poster + Ratings + Actions + List Tracker) ── */}
+            {/* ── LEFT SIDEBAR (Compact) ── */}
             <div
               className="modal-sidebar"
               style={{
-                width: 'var(--anime-sidebar-width, 330px)',
+                width: 'var(--anime-sidebar-width, 310px)',
                 flexShrink: 0,
                 display: 'flex',
                 flexDirection: 'column',
-                gap: 16,
+                gap: 12,
               }}
             >
               {/* Poster with fullscreen zoom */}
@@ -393,30 +418,30 @@ export function MangaModal({ mangaId, onClose, footer }: MangaModalProps) {
                 />
                 <div
                   className="poster-zoom-btn"
+                  aria-hidden="true"
                   style={{
                     position: 'absolute',
                     top: 10,
                     right: 10,
                     zIndex: 3,
-                    padding: '6px 11px',
-                    borderRadius: 999,
+                    width: 32,
+                    height: 32,
+                    borderRadius: '50%',
                     background: 'rgba(10, 5, 20, 0.78)',
                     backdropFilter: 'blur(14px)',
+                    WebkitBackdropFilter: 'blur(14px)',
                     border: '1px solid rgba(255, 255, 255, 0.22)',
                     color: '#fff',
-                    fontSize: 11,
-                    fontWeight: 600,
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 6,
-                    boxShadow: '0 4px 16px rgba(0, 0, 0, 0.4)',
+                    justifyContent: 'center',
+                    boxShadow: '0 4px 16px rgba(0,0,0,0.4)',
                   }}
                 >
                   <i
                     className="ti ti-arrows-maximize"
-                    style={{ fontSize: 13, color: 'var(--accent)' }}
+                    style={{ fontSize: 14, color: 'var(--accent)' }}
                   />
-                  <span>На весь экран</span>
                 </div>
               </div>
 
@@ -475,35 +500,16 @@ export function MangaModal({ mangaId, onClose, footer }: MangaModalProps) {
                 </a>
               </div>
 
-              {/* Quick Links Row */}
+              {/* Quick Share Row (Shikimori already linked on the white badge above) */}
               <div
                 style={{
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: 14,
                   fontSize: 12,
                   color: 'var(--text-muted)',
                 }}
               >
-                <a
-                  href={shikiUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  style={{
-                    color: 'inherit',
-                    textDecoration: 'none',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 4,
-                  }}
-                >
-                  <i
-                    className="ti ti-arrow-up-right"
-                    style={{ fontSize: 13 }}
-                  />
-                  <span>Shikimori</span>
-                </a>
                 <button
                   type="button"
                   onClick={async () => {
@@ -526,21 +532,22 @@ export function MangaModal({ mangaId, onClose, footer }: MangaModalProps) {
                   style={{
                     background: 'none',
                     border: 'none',
-                    padding: 0,
+                    padding: '8px 12px',
+                    minHeight: 38,
                     color: 'inherit',
-                    fontSize: 12,
+                    fontSize: 12.5,
                     cursor: 'pointer',
                     display: 'inline-flex',
                     alignItems: 'center',
-                    gap: 4,
+                    gap: 5,
                   }}
                 >
                   <i className="ti ti-share-3" style={{ fontSize: 13 }} />
-                  <span>Поделиться</span>
+                  <span>Поделиться ссылкой</span>
                 </button>
               </div>
 
-              {/* Modern Rate Tracker in sidebar */}
+              {/* Modern Rate Tracker in sidebar (Compact by default) */}
               <MangaRateForm
                 status={status}
                 setStatus={setStatus}
@@ -558,12 +565,13 @@ export function MangaModal({ mangaId, onClose, footer }: MangaModalProps) {
                 saved={saved}
                 saveError={saveError}
                 hasRate={Boolean(manga.user_rate)}
+                isRanobe={isRanobe}
                 onSave={handleSave}
                 onDelete={handleDelete}
               />
             </div>
 
-            {/* ── RIGHT MAIN CONTENT (1-to-1 AnimeModal style) ── */}
+            {/* ── RIGHT MAIN CONTENT (Compact Tabbed Layout) ── */}
             <div
               className="modal-main"
               style={{
@@ -571,17 +579,17 @@ export function MangaModal({ mangaId, onClose, footer }: MangaModalProps) {
                 minWidth: 0,
                 display: 'flex',
                 flexDirection: 'column',
-                gap: 22,
+                gap: 16,
               }}
             >
-              {/* ── Title Header ── */}
+              {/* ── Title Header + Compact Meta Strip ── */}
               <div className="header-spacer">
                 <h1
                   id="manga-modal-title"
                   className="title-main"
                   style={{
                     fontWeight: 600,
-                    fontSize: 'clamp(20px, 3.8vw, 32px)',
+                    fontSize: 'clamp(20px, 3.6vw, 30px)',
                     lineHeight: 1.16,
                     margin: 0,
                     paddingRight: 44,
@@ -595,7 +603,7 @@ export function MangaModal({ mangaId, onClose, footer }: MangaModalProps) {
                     <div
                       style={{
                         color: 'var(--text-secondary)',
-                        fontSize: 14,
+                        fontSize: 13.5,
                         marginTop: 4,
                         fontWeight: 500,
                       }}
@@ -603,212 +611,342 @@ export function MangaModal({ mangaId, onClose, footer }: MangaModalProps) {
                       {manga.name}
                     </div>
                   )}
-              </div>
-
-              {/* ── Metadata / Specs Grid (ИНФОРМАЦИЯ О ТАЙТЛЕ) ── */}
-              <div
-                id="info-section"
-                style={{
-                  background: 'var(--card-bg)',
-                  border: '1px solid var(--card-border)',
-                  borderRadius: 16,
-                  padding: 'clamp(14px, 3vw, 20px) clamp(12px, 3vw, 24px)',
-                  maxWidth: '100%',
-                  minWidth: 0,
-                  boxSizing: 'border-box',
-                }}
-              >
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    marginBottom: 16,
-                    paddingBottom: 12,
-                    borderBottom: '1px solid rgba(255,255,255,0.06)',
-                    flexWrap: 'wrap',
-                    gap: 12,
-                  }}
-                >
-                  <SectionLabel
-                    icon="ti ti-info-circle"
-                    style={{ marginBottom: 0 }}
-                  >
-                    ИНФОРМАЦИЯ О ТАЙТЛЕ
-                  </SectionLabel>
+                <div className="mx-compact-meta-row">
+                  <span className="mx-compact-meta-pill">
+                    {formatKind(manga.kind, isRanobe ? 'Ранобэ' : 'Манга')}
+                  </span>
+                  {manga.status && (
+                    <span className="mx-compact-meta-pill">
+                      {formatStatus(manga.status)}
+                    </span>
+                  )}
+                  {totalVolumes > 0 && (
+                    <span className="mx-compact-meta-pill">
+                      {totalVolumes} том.
+                    </span>
+                  )}
+                  {totalChapters > 0 && (
+                    <span className="mx-compact-meta-pill">
+                      {totalChapters} гл.
+                    </span>
+                  )}
+                  {(() => {
+                    const rawDate = String(
+                      manga.aired_on_formatted || manga.aired_on || ''
+                    )
+                    const yearMatch = rawDate.match(/\b(19|20)\d{2}\b/)?.[0]
+                    return yearMatch ? (
+                      <span className="mx-compact-meta-pill">{yearMatch}</span>
+                    ) : null
+                  })()}
+                  {manga.publishers && manga.publishers.length > 0 && (
+                    <span className="mx-compact-meta-pill is-accent">
+                      {manga.publishers[0]}
+                    </span>
+                  )}
                 </div>
-
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns:
-                      'repeat(auto-fit, minmax(min(220px, 100%), 1fr))',
-                    gap: '4px 36px',
-                    maxWidth: '100%',
-                    minWidth: 0,
-                  }}
-                >
-                  <div style={{ display: 'flex', flexDirection: 'column' }}>
-                    <div className="info-table-row">
-                      <span className="info-key">Тип:</span>
-                      <span className="info-val">
-                        {formatKind(manga.kind, 'Манга')}
-                      </span>
-                    </div>
-                    <div className="info-table-row">
-                      <span className="info-key">Тома:</span>
-                      <span className="info-val">
-                        {totalVolumes || '?'} том.
-                      </span>
-                    </div>
-                    <div className="info-table-row">
-                      <span className="info-key">Главы:</span>
-                      <span className="info-val">
-                        {totalChapters || '?'} гл.
-                      </span>
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'flex', flexDirection: 'column' }}>
-                    <div className="info-table-row">
-                      <span className="info-key">Статус:</span>
-                      <span className="info-val">
-                        {formatStatus(manga.status)}
-                      </span>
-                    </div>
-                    <div className="info-table-row">
-                      <span className="info-key">Выход:</span>
-                      <span className="info-val">
-                        {manga.aired_on_formatted || manga.aired_on || '—'}
-                      </span>
-                    </div>
-                    {manga.publishers && manga.publishers.length > 0 && (
-                      <div className="info-table-row">
-                        <span className="info-key">Издатель:</span>
-                        <span className="info-val">
-                          {manga.publishers.join(', ')}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Genres & Themes */}
                 {manga.genres && manga.genres.length > 0 && (
                   <div
                     style={{
-                      marginTop: 16,
-                      paddingTop: 14,
-                      borderTop: '1px solid rgba(255,255,255,0.06)',
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      gap: 5,
+                      marginTop: 8,
                     }}
                   >
-                    <div
-                      style={{
-                        color: 'var(--text-dim)',
-                        fontSize: 11,
-                        marginBottom: 8,
-                        fontWeight: 600,
-                      }}
-                    >
-                      Жанры и тематика
-                    </div>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                      {manga.genres.map((g) => (
-                        <Pill key={g}>{g}</Pill>
-                      ))}
-                    </div>
+                    {manga.genres.slice(0, 8).map((g) => (
+                      <Pill key={g}>{g}</Pill>
+                    ))}
                   </div>
                 )}
               </div>
 
-              {/* ── Online Manga Reader (kotatsu-parsers-redo) ── */}
-              <MangaChaptersSection
-                mangaTitle={title}
-                altTitle={manga.name}
-                userChapters={chapters}
-                onOpenReader={(session) => setReaderSession(session)}
-              />
-
-              {/* ── Synopsis / Description ── */}
-              {plainDescription && (
-                <div
-                  style={{
-                    background: 'var(--card-bg)',
-                    border: '1px solid var(--card-border)',
-                    borderRadius: 16,
-                    padding: '20px 24px',
-                  }}
-                >
-                  <SectionLabel icon="ti ti-align-left">
-                    ОПИСАНИЕ СЮЖЕТА
-                  </SectionLabel>
-                  <div
-                    style={{
-                      color: 'var(--text-muted)',
-                      fontSize: 14.5,
-                      lineHeight: 1.88,
-                      maxHeight: showFullDesc ? 'none' : 128,
-                      overflow: 'hidden',
-                      position: 'relative',
-                      maskImage: showFullDesc
-                        ? 'none'
-                        : 'linear-gradient(to bottom, #000 52%, transparent 100%)',
-                      WebkitMaskImage: showFullDesc
-                        ? 'none'
-                        : 'linear-gradient(to bottom, #000 52%, transparent 100%)',
-                    }}
-                    dangerouslySetInnerHTML={{ __html: safeDescription }}
-                  />
-                  {plainDescription.length > 260 && (
+              {/* ── Section Tabs ── */}
+              <div
+                className="mx-detail-tabs"
+                role="tablist"
+                aria-label={
+                  isRanobe
+                    ? 'Разделы карточки ранобэ'
+                    : 'Разделы карточки манги'
+                }
+              >
+                {(
+                  [
+                    {
+                      id: 'main',
+                      label: isRanobe ? 'О ранобэ' : 'Главы',
+                      icon: isRanobe ? 'ti-info-circle' : 'ti-book-2',
+                    },
+                    manga.characters && manga.characters.length > 0
+                      ? {
+                          id: 'characters',
+                          label: 'Персонажи',
+                          icon: 'ti-users',
+                          count: manga.characters.length,
+                        }
+                      : null,
+                    manga.related && manga.related.length > 0
+                      ? {
+                          id: 'related',
+                          label: 'Связанное',
+                          icon: 'ti-git-fork',
+                          count: manga.related.length,
+                        }
+                      : null,
+                  ] as ({
+                    id: MangaDetailTab
+                    label: string
+                    icon: string
+                    count?: number
+                  } | null)[]
+                )
+                  .filter(
+                    (
+                      t
+                    ): t is {
+                      id: MangaDetailTab
+                      label: string
+                      icon: string
+                      count?: number
+                    } => Boolean(t)
+                  )
+                  .map((tab) => (
                     <button
+                      key={tab.id}
                       type="button"
-                      onClick={() => setShowFullDesc(!showFullDesc)}
-                      className="touch-btn"
+                      role="tab"
+                      aria-selected={activeTab === tab.id}
+                      className={`mx-detail-tab ${activeTab === tab.id ? 'active' : ''}`}
+                      onClick={() => setActiveTab(tab.id)}
+                    >
+                      <i className={`ti ${tab.icon}`} />
+                      <span>{tab.label}</span>
+                      {tab.count !== undefined && (
+                        <span className="mx-detail-tab-count">{tab.count}</span>
+                      )}
+                    </button>
+                  ))}
+              </div>
+
+              {/* ── Tab: Main (Chapters for Manga + Synopsis + Info Details) ── */}
+              {activeTab === 'main' && (
+                <div
+                  className="mx-detail-tab-panel"
+                  style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
+                >
+                  {!isRanobe && (
+                    <>
+                      {' '}
+                      {savedChapter && (
+                        <button
+                          className="mx-action"
+                          disabled={opening}
+                          onClick={async () => {
+                            setOpening(true)
+                            try {
+                              const { chapters } = await fetchMangaChapters(
+                                savedChapter.source,
+                                savedChapter.bookUrl,
+                                title
+                              )
+                              const chapterIndex = chapters.findIndex(
+                                (c) => c.url === savedChapter.url
+                              )
+                              if (chapterIndex < 0) throw new Error()
+                              setReaderSession({
+                                ...savedChapter,
+                                chapters,
+                                chapterIndex,
+                              })
+                            } catch {
+                              showToast(
+                                'Глава недоступна. Выберите источник из списка.',
+                                'error'
+                              )
+                            } finally {
+                              setOpening(false)
+                            }
+                          }}
+                        >
+                          Продолжить чтение ·{' '}
+                          {savedChapter.number || savedChapter.sourceTitle}
+                        </button>
+                      )}
+                      <MangaChaptersSection
+                        mangaTitle={title}
+                        altTitle={manga.name}
+                        userChapters={chapters}
+                        onOpenReader={(session) => {
+                          setReaderSession(session)
+                        }}
+                      />
+                    </>
+                  )}
+
+                  {plainDescription && (
+                    <div
                       style={{
-                        marginTop: 10,
-                        background: 'rgba(var(--accent-rgb), 0.08)',
-                        border: '1px solid rgba(var(--accent-rgb), 0.2)',
-                        borderRadius: 8,
-                        color: 'var(--accent)',
-                        fontSize: 12.5,
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        padding: '7px 14px',
-                        minHeight: 36,
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 6,
+                        background: 'var(--card-bg)',
+                        border: '1px solid var(--card-border)',
+                        borderRadius: 16,
+                        padding: '18px 20px',
                       }}
                     >
-                      <i
-                        className={
-                          showFullDesc
-                            ? 'ti ti-chevron-up'
-                            : 'ti ti-chevron-down'
-                        }
+                      <SectionLabel icon="ti ti-align-left">
+                        ОПИСАНИЕ СЮЖЕТА
+                      </SectionLabel>
+                      <div
+                        style={{
+                          color: 'var(--text-muted)',
+                          fontSize: 14.5,
+                          lineHeight: 1.85,
+                          maxHeight: showFullDesc ? 'none' : 148,
+                          overflow: 'hidden',
+                          position: 'relative',
+                          maskImage: showFullDesc
+                            ? 'none'
+                            : 'linear-gradient(to bottom, #000 58%, transparent 100%)',
+                          WebkitMaskImage: showFullDesc
+                            ? 'none'
+                            : 'linear-gradient(to bottom, #000 58%, transparent 100%)',
+                        }}
+                        dangerouslySetInnerHTML={{ __html: safeDescription }}
                       />
-                      <span>
-                        {showFullDesc
-                          ? 'Свернуть описание'
-                          : 'Читать полностью'}
-                      </span>
-                    </button>
+                      {plainDescription.length > 260 && (
+                        <button
+                          type="button"
+                          onClick={() => setShowFullDesc(!showFullDesc)}
+                          className="touch-btn"
+                          style={{
+                            marginTop: 10,
+                            background: 'rgba(var(--accent-rgb), 0.08)',
+                            border: '1px solid rgba(var(--accent-rgb), 0.2)',
+                            borderRadius: 8,
+                            color: 'var(--accent)',
+                            fontSize: 12.5,
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            padding: '7px 14px',
+                            minHeight: 36,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 6,
+                          }}
+                        >
+                          <i
+                            className={
+                              showFullDesc
+                                ? 'ti ti-chevron-up'
+                                : 'ti ti-chevron-down'
+                            }
+                          />
+                          <span>
+                            {showFullDesc
+                              ? 'Свернуть описание'
+                              : 'Читать полностью'}
+                          </span>
+                        </button>
+                      )}
+                    </div>
                   )}
+
+                  <div
+                    id="info-section"
+                    style={{
+                      background: 'var(--card-bg)',
+                      border: '1px solid var(--card-border)',
+                      borderRadius: 16,
+                      padding: 'clamp(14px, 3vw, 18px) clamp(12px, 3vw, 20px)',
+                      maxWidth: '100%',
+                      minWidth: 0,
+                      boxSizing: 'border-box',
+                    }}
+                  >
+                    <SectionLabel icon="ti ti-info-circle">
+                      ИНФОРМАЦИЯ О ТАЙТЛЕ
+                    </SectionLabel>
+                    <div
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns:
+                          'repeat(auto-fit, minmax(min(220px, 100%), 1fr))',
+                        gap: '4px 36px',
+                        maxWidth: '100%',
+                        minWidth: 0,
+                      }}
+                    >
+                      <div style={{ display: 'flex', flexDirection: 'column' }}>
+                        <div className="info-table-row">
+                          <span className="info-key">Тип:</span>
+                          <span className="info-val">
+                            {formatKind(
+                              manga.kind,
+                              isRanobe ? 'Ранобэ' : 'Манга'
+                            )}
+                          </span>
+                        </div>
+                        <div className="info-table-row">
+                          <span className="info-key">Тома:</span>
+                          <span className="info-val">
+                            {totalVolumes || '?'} том.
+                          </span>
+                        </div>
+                        <div className="info-table-row">
+                          <span className="info-key">Главы:</span>
+                          <span className="info-val">
+                            {totalChapters || '?'} гл.
+                          </span>
+                        </div>
+                      </div>
+
+                      <div style={{ display: 'flex', flexDirection: 'column' }}>
+                        <div className="info-table-row">
+                          <span className="info-key">Статус:</span>
+                          <span className="info-val">
+                            {formatStatus(manga.status)}
+                          </span>
+                        </div>
+                        <div className="info-table-row">
+                          <span className="info-key">Выход:</span>
+                          <span className="info-val">
+                            {manga.aired_on_formatted || manga.aired_on || '—'}
+                          </span>
+                        </div>
+                        {manga.publishers && manga.publishers.length > 0 && (
+                          <div className="info-table-row">
+                            <span className="info-key">Издатель:</span>
+                            <span className="info-val">
+                              {manga.publishers.join(', ')}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
                 </div>
               )}
 
-              {/* ── Characters Strip (same as AnimeModal) ── */}
-              <div className="cv-auto-section">
-                <AnimeCharacters
-                  characters={manga.characters}
-                  title="ПЕРСОНАЖИ"
-                />
-              </div>
+              {/* ── Tab: Characters ── */}
+              {activeTab === 'characters' && (
+                <div className="mx-detail-tab-panel">
+                  <AnimeCharacters
+                    characters={manga.characters}
+                    title="ПЕРСОНАЖИ"
+                  />
+                </div>
+              )}
 
-              {/* ── Related / Franchise Timeline (same as AnimeModal) ── */}
-              <div className="cv-auto-section">
-                <AnimeRelatedTimeline related={manga.related} />
-              </div>
+              {/* ── Tab: Related ── */}
+              {activeTab === 'related' && (
+                <div className="mx-detail-tab-panel">
+                  <AnimeRelatedTimeline
+                    related={manga.related}
+                    onOpenAnime={openAnime}
+                    onOpenManga={openManga}
+                  />
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -822,6 +960,20 @@ export function MangaModal({ mangaId, onClose, footer }: MangaModalProps) {
           sourceTitle={readerSession.sourceTitle}
           chapters={readerSession.chapters}
           initialChapterIndex={readerSession.chapterIndex}
+          onChapterChange={(chapter) => {
+            const { source, sourceTitle, bookUrl } = readerSession
+            storeLocal(readKey, {
+              source,
+              sourceTitle,
+              bookUrl,
+              url: chapter.url,
+              number: chapter.number,
+            })
+            bookmark('mx.read', {
+              id: mangaId,
+              title: title + (chapter.number ? ' · гл. ' + chapter.number : ''),
+            })
+          }}
           onClose={() => setReaderSession(null)}
           onMarkChapterRead={(chapterNum) => {
             const nextChapters = Math.max(chapters, chapterNum)

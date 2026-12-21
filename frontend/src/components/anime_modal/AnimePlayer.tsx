@@ -1,3 +1,5 @@
+import { useStreamResolver } from '../../hooks/useStreamResolver'
+import { sourceResult, sourceScore } from '../../utils/sourceHealth'
 import React, {
   Suspense,
   lazy,
@@ -17,8 +19,6 @@ import {
   fetchAnimeSkipTimes,
   fetchAnimeThemes,
   HlsEpisode,
-  HlsQualitySource,
-  resolveDirectStream,
 } from '../../api/client'
 import { matchThemeForEpisode } from '../../utils/themeMatch'
 import { useDownloadManager } from '../../context/DownloadManagerContext'
@@ -89,10 +89,10 @@ export function AnimePlayer({
 }: AnimePlayerProps) {
   const isAniLibriaCdn =
     selectedSource === 'AniLibria CDN' && Boolean(activeHlsEpisode)
-  const [resolvedSources, setResolvedSources] = useState<
-    HlsQualitySource[] | null
-  >(null)
-  const [resolving, setResolving] = useState(false)
+  const { resolvedSources, resolving } = useStreamResolver(
+    isAniLibriaCdn,
+    iframeSrc
+  )
   const [batchOpen, setBatchOpen] = useState(false)
   const [torrentsOpen, setTorrentsOpen] = useState(false)
   const [batchFrom, setBatchFrom] = useState(1)
@@ -106,11 +106,11 @@ export function AnimePlayer({
   const failedSourcesRef = useRef<Set<string>>(new Set())
 
   useEffect(() => {
-    if (!animeId) return
-    let active = true
     setOpenings([])
     setEndings([])
     setRichEpisodes({})
+    if (!animeId || !playerOpen) return
+    let active = true
     if (animeOriginalName) {
       fetchAnimeThemes(animeId, animeOriginalName)
         .then((res) => {
@@ -128,11 +128,11 @@ export function AnimePlayer({
     return () => {
       active = false
     }
-  }, [animeId, animeOriginalName])
+  }, [animeId, animeOriginalName, playerOpen])
 
   // Universal AniSkip OP/ED timestamps fallback when AniLibria doesn't supply them
   useEffect(() => {
-    if (!animeId || !selectedEpisode) return
+    if (!animeId || !selectedEpisode || !playerOpen) return
     if (activeHlsEpisode?.opening && activeHlsEpisode?.ending) {
       setAniSkip(null)
       return
@@ -149,6 +149,7 @@ export function AnimePlayer({
   }, [
     animeId,
     selectedEpisode,
+    playerOpen,
     activeHlsEpisode?.opening,
     activeHlsEpisode?.ending,
   ])
@@ -172,13 +173,19 @@ export function AnimePlayer({
   const tryNextWorkingSource = useCallback(
     (failedSource: string) => {
       if (!failedSource) return false
+      sourceResult(failedSource, false)
       failedSourcesRef.current.add(failedSource)
-      const nextOpt = sourceOptions.find((opt) => {
-        const val = String(opt.value)
-        return val !== failedSource && !failedSourcesRef.current.has(val)
-      })
+      const nextOpt = [...sourceOptions]
+        .sort(
+          (a, b) => sourceScore(String(b.value)) - sourceScore(String(a.value))
+        )
+        .find((opt) => {
+          const val = String(opt.value)
+          return val !== failedSource && !failedSourcesRef.current.has(val)
+        })
       if (nextOpt) {
         const nextVal = String(nextOpt.value)
+        setIsPlaying(true)
         setSelectedSource(nextVal)
         showToast(
           `Источник «${failedSource}» недоступен — переключено на «${nextVal}»`,
@@ -188,46 +195,8 @@ export function AnimePlayer({
       }
       return false
     },
-    [sourceOptions, setSelectedSource, showToast]
+    [sourceOptions, setSelectedSource, showToast, setIsPlaying]
   )
-
-  const tryNextWorkingSourceRef = useRef(tryNextWorkingSource)
-  tryNextWorkingSourceRef.current = tryNextWorkingSource
-  const selectedSourceRef = useRef(selectedSource)
-  selectedSourceRef.current = selectedSource
-
-  // Resolve any embed source (Kodik, AnimeGo CDN, Aksor TV, Sibnet, Aniboom...) into direct streams for ShikiPlayer
-  useEffect(() => {
-    if (isAniLibriaCdn || !iframeSrc) {
-      setResolvedSources(null)
-      setResolving(false)
-      return
-    }
-    let cancelled = false
-    setResolvedSources(null)
-    setResolving(true)
-    resolveDirectStream(iframeSrc)
-      .then((res) => {
-        if (cancelled) return
-        if (res.resolved && res.sources.length > 0) {
-          setResolvedSources(res.sources)
-        } else {
-          // Keep user's chosen source and fall back to its native iframe embed
-          setResolvedSources([])
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setResolvedSources([])
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setResolving(false)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [isAniLibriaCdn, iframeSrc])
 
   const currentEpisodeTitle = (
     activeHlsEpisode?.title ||
@@ -347,51 +316,53 @@ export function AnimePlayer({
             Онлайн просмотр
           </span>
 
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              fontSize: 12,
-              color: 'var(--text-muted)',
-              padding: '4px 10px',
-              borderRadius: 8,
-              background: 'rgba(255,255,255,0.06)',
-              border: '1px solid rgba(255,255,255,0.08)',
-            }}
-          >
-            <span>Серия {selectedEpisode}</span>
-            {activeEpisodeMeta?.filler && (
-              <span
-                className="mx2-dropdown-badge-amber"
-                title="Филлерная серия (не по первоисточнику)"
-              >
-                Филлер
-              </span>
-            )}
-            {activeEpisodeMeta?.recap && (
-              <span
-                className="mx2-dropdown-badge-violet"
-                title="Рекап (краткий пересказ предыдущих серий)"
-              >
-                Рекап
-              </span>
-            )}
-            {selectedDub && (
-              <>
-                <span style={{ color: 'rgba(255,255,255,0.25)' }}>•</span>
-                <span style={{ color: 'var(--accent)', fontWeight: 600 }}>
-                  {selectedDub}
+          {!playerOpen && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                fontSize: 12,
+                color: 'var(--text-muted)',
+                padding: '4px 10px',
+                borderRadius: 8,
+                background: 'rgba(255,255,255,0.06)',
+                border: '1px solid rgba(255,255,255,0.08)',
+              }}
+            >
+              <span>Серия {selectedEpisode}</span>
+              {activeEpisodeMeta?.filler && (
+                <span
+                  className="mx2-dropdown-badge-amber"
+                  title="Филлерная серия (не по первоисточнику)"
+                >
+                  Филлер
                 </span>
-              </>
-            )}
-            {selectedSource && (
-              <>
-                <span style={{ color: 'rgba(255,255,255,0.25)' }}>•</span>
-                <span>{selectedSource}</span>
-              </>
-            )}
-          </div>
+              )}
+              {activeEpisodeMeta?.recap && (
+                <span
+                  className="mx2-dropdown-badge-violet"
+                  title="Рекап (краткий пересказ предыдущих серий)"
+                >
+                  Рекап
+                </span>
+              )}
+              {selectedDub && (
+                <>
+                  <span style={{ color: 'rgba(255,255,255,0.25)' }}>•</span>
+                  <span style={{ color: 'var(--accent)', fontWeight: 600 }}>
+                    {selectedDub}
+                  </span>
+                </>
+              )}
+              {selectedSource && (
+                <>
+                  <span style={{ color: 'rgba(255,255,255,0.25)' }}>•</span>
+                  <span>{selectedSource}</span>
+                </>
+              )}
+            </div>
+          )}
         </div>
 
         <i
@@ -408,6 +379,7 @@ export function AnimePlayer({
       {/* Player Body */}
       {playerOpen && (
         <div
+          className="mx-player-body"
           style={{
             padding: '18px 22px 22px',
             display: 'flex',
@@ -945,6 +917,7 @@ export function AnimePlayer({
 
           {/* Video Viewport: Always ShikiPlayer when direct stream resolved (AniLibria, Kodik, Sibnet, Aksor, CdnVideoHub, Aniboom) */}
           <div
+            className="mx-viewport"
             style={{
               aspectRatio: '16/9',
               borderRadius: 16,
@@ -994,9 +967,15 @@ export function AnimePlayer({
                 }
               >
                 <ShikiPlayer
+                  nextStream={
+                    isAniLibriaCdn && hlsIdx >= 0
+                      ? hlsEpisodes[hlsIdx + 1]?.sources[0]?.url
+                      : undefined
+                  }
                   animeId={animeId}
                   title={animeTitle}
                   animeOriginalName={animeOriginalName}
+                  sourceName={selectedSource}
                   episode={effectiveEpisode}
                   openingTheme={activeOpeningTheme}
                   endingTheme={activeEndingTheme}

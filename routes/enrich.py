@@ -6,6 +6,8 @@ from flask import Blueprint, Response, jsonify, request, stream_with_context
 
 from errors import AppError, api_route
 from services.anime_enrich_service import (
+    get_anime_artwork,
+    get_anime_enrich_section,
     get_anime_enrichment,
     get_aniskip_times,
     get_anizip_data,
@@ -28,13 +30,34 @@ _ALLOWED_CLIP_EXTS = frozenset({".mp4", ".webm", ".mp3", ".ogg"})
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-zА-Яа-яЁё0-9 _().-]+")
 
 
+_ARTWORK_CACHE_HEADER = "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800"
+_ENRICH_CACHE_HEADER = "public, max-age=1800, s-maxage=43200, stale-while-revalidate=86400"
+_ALLOWED_ENRICH_SECTIONS = frozenset({"manga", "tropes", "watch_order"})
+
+
+@enrich_bp.route("/api/anime/<int:anime_id>/artwork")
+@api_route
+def get_anime_artwork_route(anime_id):
+    """Быстрый эндпоинт для Hero-баннера и clearlogo аниме (только Ani.zip + AniList)."""
+    resp = jsonify(get_anime_artwork(anime_id))
+    resp.headers["Cache-Control"] = _ARTWORK_CACHE_HEADER
+    return resp
+
+
 @enrich_bp.route("/api/anime/<int:anime_id>/enrich")
 @api_route
 def get_anime_enrich_route(anime_id):
-    """Расширенные метаданные аниме: кросс-ID (Fribb/Ani.zip), баннер/clearlogo (AniList/Ani.zip/Fanart/TMDB), тропы, MangaUpdates, VNDB, WatchOrder и AnimeSchedule."""
+    """Расширенные метаданные аниме (полные или по секциям: manga, tropes, watch_order)."""
     anime_name = (request.args.get("name") or "").strip()
     source = (request.args.get("source") or "").strip()
-    return jsonify(get_anime_enrichment(anime_id, anime_name=anime_name, source=source))
+    section = (request.args.get("section") or "").strip().lower()
+    if section in _ALLOWED_ENRICH_SECTIONS:
+        data = get_anime_enrich_section(anime_id, section, anime_name=anime_name, source=source)
+    else:
+        data = get_anime_enrichment(anime_id, anime_name=anime_name, source=source)
+    resp = jsonify(data)
+    resp.headers["Cache-Control"] = _ENRICH_CACHE_HEADER
+    return resp
 
 
 @enrich_bp.route("/api/anime/<int:anime_id>/episodes_rich")
@@ -60,7 +83,9 @@ def get_anime_skip_times_route(anime_id, episode):
 def get_anime_sakuga_route(anime_id):
     """SFW-клипы ключевой анимации (сакуга) из Sakugabooru."""
     anime_name = (request.args.get("name") or "").strip()
-    return jsonify(get_sakugabooru_clips(anime_id, anime_name=anime_name))
+    resp = jsonify(get_sakugabooru_clips(anime_id, anime_name=anime_name))
+    resp.headers["Cache-Control"] = _ENRICH_CACHE_HEADER
+    return resp
 
 
 @enrich_bp.route("/api/music/search")

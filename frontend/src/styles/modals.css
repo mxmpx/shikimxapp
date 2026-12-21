@@ -107,7 +107,9 @@ body.has-mini-player .reveal-on-scroll.is-revealed {
 /* Responsive modal rules (P0: AnimeModal & MangaModal full responsiveness without overflow) */
 @media (max-width: 900px) {
   .modal-unified-scroll {
-    padding: 16px 16px calc(40px + env(safe-area-inset-bottom, 0)) !important;
+    --modal-inline-padding: 16px;
+    padding: 16px var(--modal-inline-padding)
+      calc(40px + env(safe-area-inset-bottom, 0)) !important;
     overflow-x: hidden !important;
   }
   .modal-columns-layout {
@@ -119,11 +121,31 @@ body.has-mini-player .reveal-on-scroll.is-revealed {
     min-width: 0 !important;
   }
   .modal-sidebar,
-  .modal-main-content {
+  .modal-main-content,
+  .modal-main {
     width: 100% !important;
     max-width: 100% !important;
     min-width: 0 !important;
     box-sizing: border-box !important;
+  }
+  .modal-sidebar {
+    order: 2;
+  }
+  .modal-main-content,
+  .modal-main {
+    display: contents !important;
+  }
+  .modal-main-content > .header-spacer,
+  .modal-main > .header-spacer {
+    order: 1;
+    width: 100%;
+    min-width: 0;
+  }
+  .modal-main-content > :not(.header-spacer),
+  .modal-main > :not(.header-spacer) {
+    order: 3;
+    width: 100%;
+    min-width: 0;
   }
   .sidebar-header-row {
     display: flex !important;
@@ -156,7 +178,10 @@ body.has-mini-player .reveal-on-scroll.is-revealed {
   }
   .header-spacer {
     padding-right: 0 !important;
-    margin-top: 40px;
+    margin-top: 0 !important;
+  }
+  .header-spacer > .title-main {
+    padding-right: 48px !important;
   }
 }
 
@@ -171,6 +196,15 @@ body.has-mini-player .reveal-on-scroll.is-revealed {
   flex-wrap: wrap !important;
   width: 100% !important;
   box-sizing: border-box !important;
+}
+
+/* Keep the open picker above the other fields when they wrap. */
+.player-dropdowns-bar .mx2-dropdown {
+  z-index: 0;
+}
+
+.player-dropdowns-bar .mx2-dropdown:has(> [aria-expanded='true']) {
+  z-index: 1;
 }
 
 .player-dropdowns-bar > * {
@@ -194,7 +228,7 @@ body.has-mini-player .reveal-on-scroll.is-revealed {
   }
   .sidebar-poster-box {
     width: 100% !important;
-    max-width: 240px !important;
+    max-width: 190px !important;
     margin: 0 auto !important;
   }
   .screenshots-grid {

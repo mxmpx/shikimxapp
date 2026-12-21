@@ -101,7 +101,7 @@ export function OngoingSection({
             <div>Список онгоингов пока пуст</div>
           </div>
         ) : (
-          <div className="responsive-card-grid">
+          <div className="responsive-card-grid mx-mobile-carousel">
             {onScreens.slice(0, 16).map((item) => (
               <AnimeCard
                 key={item.id}
@@ -139,7 +139,7 @@ export function OngoingSection({
               Обновления каталога
             </h2>
           </div>
-          <div className="responsive-card-grid">
+          <div className="responsive-card-grid mx-mobile-carousel">
             {updates.slice(0, 16).map((item) => (
               <AnimeCard
                 key={item.id}

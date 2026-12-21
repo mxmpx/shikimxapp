@@ -86,6 +86,111 @@ function resolveSafeImgSrc(rawSrc: string): string | null {
   }
 }
 
+const VALID_YT_ID_RE = /^[A-Za-z0-9_-]{6,20}$/
+
+function extractYoutubeId(rawUrl: string, fallbackId = ''): string {
+  if (fallbackId && VALID_YT_ID_RE.test(fallbackId.trim())) {
+    return fallbackId.trim()
+  }
+  try {
+    const u = new URL(rawUrl, 'https://www.youtube.com')
+    const host = u.hostname.toLowerCase()
+    let id = ''
+    if (host === 'youtu.be' || host.endsWith('.youtu.be')) {
+      id = u.pathname.replace(/^\/+/, '').split('/')[0] || ''
+    } else if (host.includes('youtube.com')) {
+      if (u.pathname.startsWith('/watch')) {
+        id = u.searchParams.get('v') || ''
+      } else if (
+        u.pathname.startsWith('/embed/') ||
+        u.pathname.startsWith('/shorts/') ||
+        u.pathname.startsWith('/v/')
+      ) {
+        id = u.pathname.split('/')[2] || ''
+      }
+    }
+    return VALID_YT_ID_RE.test(id) ? id : ''
+  } catch {
+    return ''
+  }
+}
+
+function buildVideoCardElement(doc: Document, el: Element): Element | null {
+  const link = el.querySelector('a[href]')
+  const rawHref = (link?.getAttribute('href') || '').trim()
+  const rawDataId = (el.getAttribute('data-video_id') || '').trim()
+  const ytId = extractYoutubeId(rawHref, rawDataId)
+
+  const targetHref =
+    rawHref && isSafeHref(rawHref)
+      ? rawHref
+      : ytId
+        ? `https://www.youtube.com/watch?v=${ytId}`
+        : ''
+  if (!targetHref) return null
+
+  const img = el.querySelector('img')
+  const rawThumb =
+    img?.getAttribute('data-original') ||
+    img?.getAttribute('data-src') ||
+    img?.getAttribute('src') ||
+    ''
+  const thumbSrc =
+    resolveSafeImgSrc(rawThumb) ||
+    (ytId ? `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg` : '')
+
+  const rawTitle = (
+    el.querySelector('.name')?.textContent ||
+    link?.getAttribute('title') ||
+    img?.getAttribute('alt') ||
+    ''
+  ).trim()
+  const markerText = (
+    el.querySelector('.marker')?.textContent || (ytId ? 'YouTube' : 'Видео')
+  ).trim()
+
+  const card = doc.createElement('a')
+  card.setAttribute('href', targetHref)
+  card.setAttribute('target', '_blank')
+  card.setAttribute('rel', 'noopener noreferrer')
+  card.setAttribute('class', 'mx-yt-card')
+
+  const media = doc.createElement('span')
+  media.setAttribute('class', 'mx-yt-card-media')
+  if (thumbSrc) {
+    const thumb = doc.createElement('img')
+    thumb.setAttribute('src', thumbSrc)
+    thumb.setAttribute('alt', rawTitle || markerText)
+    thumb.setAttribute('loading', 'lazy')
+    thumb.setAttribute('referrerpolicy', 'no-referrer')
+    thumb.setAttribute('class', 'mx-yt-card-thumb')
+    media.appendChild(thumb)
+  }
+
+  const play = doc.createElement('span')
+  play.setAttribute('class', 'mx-yt-card-play')
+  play.textContent = '▶'
+  media.appendChild(play)
+
+  const badge = doc.createElement('span')
+  badge.setAttribute('class', 'mx-yt-card-badge')
+  badge.textContent = ytId ? 'YouTube' : markerText || 'Видео'
+  media.appendChild(badge)
+
+  card.appendChild(media)
+
+  const footer = doc.createElement('span')
+  footer.setAttribute('class', 'mx-yt-card-footer')
+  const titleSpan = doc.createElement('span')
+  titleSpan.setAttribute('class', 'mx-yt-card-title')
+  titleSpan.textContent =
+    rawTitle || (ytId ? 'Смотреть видео на YouTube' : 'Открыть видео')
+  footer.appendChild(titleSpan)
+  card.appendChild(footer)
+
+  return card
+}
+
 /**
  * Sanitize untrusted HTML descriptions using DOMParser with an explicit tag/attribute allowlist.
  */
@@ -108,6 +213,17 @@ export function sanitizeHtml(dirtyHtml: string): string {
       if (child.nodeType === Node.ELEMENT_NODE) {
         const el = child as Element
         const tag = el.tagName.toLowerCase()
+
+        // Transform Shikimori video embeds (.b-video) into clean preview cards
+        if (el.classList.contains('b-video')) {
+          const card = buildVideoCardElement(doc, el)
+          if (card && el.parentNode) {
+            el.parentNode.replaceChild(card, el)
+          } else {
+            el.remove()
+          }
+          continue
+        }
 
         if (!ALLOWED_TAGS.has(tag)) {
           // Drop dangerous containers entirely, unwrap benign inline/unknown tags

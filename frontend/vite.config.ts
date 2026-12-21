@@ -11,6 +11,17 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    {
+      name: 'bundle-size-limit',
+      generateBundle(_, bundle) {
+        for (const asset of Object.values(bundle)) {
+          if (asset.type !== 'chunk') continue
+          const limit = asset.name === 'vendor-hls' ? 700 : 280
+          if (Buffer.byteLength(asset.code) > limit * 1024)
+            this.error(`${asset.name} exceeds ${limit} KiB`)
+        }
+      },
+    },
   ],
   resolve: {
     alias: {
@@ -22,6 +33,10 @@ export default defineConfig({
     host: '127.0.0.1',
     proxy: {
       '/api': {
+        target: 'http://127.0.0.1:5000',
+        changeOrigin: true,
+      },
+      '/cache': {
         target: 'http://127.0.0.1:5000',
         changeOrigin: true,
       },

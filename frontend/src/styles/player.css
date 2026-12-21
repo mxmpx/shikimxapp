@@ -134,6 +134,17 @@ body.sp-theater-active .reveal-on-scroll.is-revealed {
   background: var(--sp-accent);
 }
 
+.sp-source-tag {
+  font-size: 12px;
+  font-weight: 700;
+  color: #111827;
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 92%);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 28%);
+  flex-shrink: 0;
+}
+
 .sp-quality-tag {
   font-size: 12px;
   font-weight: 700;
@@ -1229,20 +1240,38 @@ body.sp-theater-active .reveal-on-scroll.is-revealed {
   font-size: 14.5px;
 }
 
-@media (max-width: 640px) {
-  .sp-volume-slider {
+@media (width <= 640px) {
+  .sp-volume-slider,
+  .sp-mobile-hide {
     display: none;
   }
+
+  .sp-controls-row {
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .sp-controls-left,
+  .sp-controls-right {
+    gap: 2px;
+    min-width: 0;
+  }
+
   .sp-icon-btn {
-    width: 32px;
-    height: 32px;
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
   }
+
   .sp-time {
-    font-size: 12px;
+    font-size: 11.5px;
     margin-left: 2px;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
+
   .sp-bottom-bar {
-    padding: 20px 10px 8px;
+    padding: 18px 8px 8px;
   }
 }
 
@@ -1264,4 +1293,158 @@ body.sp-theater-active .reveal-on-scroll.is-revealed {
   letter-spacing: 0.02em;
   pointer-events: none;
   box-shadow: 0 1px 4px rgb(0 0 0 / 55%);
+}
+
+/* Use the actual video size for docked and narrow players. */
+.sp-root:not(.sp-mini) {
+  container: player / size;
+}
+.sp-skip-dismiss i {
+  display: none;
+}
+.sp-root:has(.sp-popover, .sp-ep-drawer) .sp-skip-stack {
+  display: none;
+}
+.sp-bottom-bar:has(.sp-popover) {
+  z-index: 32;
+}
+.sp-popover {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  max-height: calc(100cqh - 68px);
+}
+.sp-popover > * {
+  flex-shrink: 0;
+}
+
+@container player (width < 650px) {
+  .sp-top-bar {
+    padding: 6px;
+    gap: 4px;
+  }
+  .sp-top-badges {
+    gap: 4px;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .sp-source-tag {
+    max-width: 22cqw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .sp-title-wrap,
+  .sp-mobile-hide,
+  .sp-volume-slider {
+    display: none;
+  }
+  .sp-controls-row,
+  .sp-controls-left,
+  .sp-controls-right {
+    gap: 2px;
+    min-width: 0;
+  }
+  .sp-bottom-bar {
+    padding: 0 6px 4px;
+    gap: 2px;
+  }
+  .sp-time {
+    font-size: 12px;
+    white-space: nowrap;
+    margin: 0;
+  }
+  .sp-icon-btn {
+    width: clamp(30px, 12cqw, 42px);
+    height: 36px;
+    flex-shrink: 0;
+  }
+  .sp-menu-anchor {
+    position: static;
+  }
+  .sp-popover {
+    bottom: 44px;
+    right: 4px;
+    min-width: min(248px, 95cqw);
+    max-width: calc(100cqw - 8px);
+    max-height: calc(100cqh - 50px);
+  }
+  .sp-center-play {
+    width: 44px;
+    height: 44px;
+  }
+  .sp-skip-stack {
+    right: 6px;
+    bottom: 62px;
+    max-width: calc(100% - 12px);
+  }
+  .sp-skip-group {
+    gap: 4px;
+  }
+  .sp-skip-btn,
+  .sp-skip-dismiss {
+    padding: 6px 8px;
+    min-height: 36px;
+    white-space: nowrap;
+    font-size: 12px;
+  }
+  .sp-skip-dismiss span {
+    display: none;
+  }
+  .sp-skip-dismiss i {
+    display: block;
+    font-size: 16px;
+  }
+}
+
+@container player (height < 260px) {
+  .sp-skip-theme-card {
+    display: none;
+  }
+  .sp-center-play:has(~ .sp-skip-stack .sp-skip-group) {
+    left: 30px;
+    top: calc(100% - 80px);
+    width: 38px;
+    height: 38px;
+  }
+  .sp-center-play svg {
+    width: 24px;
+  }
+}
+
+@container player (width < 285px) {
+  .sp-skip-btn span,
+  .sp-quality-tag {
+    display: none;
+  }
+  .sp-time {
+    font-size: 10px;
+  }
+}
+
+@media (orientation: landscape) and (height <= 500px) {
+  .mx-player-host .mx-viewport {
+    max-height: calc(100dvh - var(--header-height, 56px) - 16px);
+  }
+  .mx-docked .mx-player-host {
+    bottom: 8px;
+    max-width: 55vw;
+  }
+}
+
+@media (width <= 768px) {
+  .modal-shell:not(.mx-docked) .mx-player-body > .mx-viewport {
+    margin-inline: calc(-23px - var(--modal-inline-padding, 16px));
+    border-inline: 0 !important;
+    border-radius: 0 !important;
+  }
+
+  .modal-shell .sp-root:not(.sp-tv-mode, .sp-mini) .sp-icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+
+  .modal-shell .sp-root:not(.sp-tv-mode, .sp-mini) .sp-center-play {
+    width: 40px;
+    height: 40px;
+  }
 }

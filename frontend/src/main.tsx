@@ -2,15 +2,18 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App'
 import './index.css'
+import './styles/device.css'
+import './components/DeviceSettings'
 import { applyConfigToDOM } from './config/appConfig'
 import { ToastProvider } from './context/ToastContext'
 import { DownloadManagerProvider } from './context/DownloadManagerContext'
 
-const DevAgentation = import.meta.env.DEV
-  ? React.lazy(() =>
-      import('agentation').then((m) => ({ default: m.Agentation }))
-    )
-  : null
+const DevAgentation =
+  import.meta.env.DEV && import.meta.env.MODE !== 'smoke'
+    ? React.lazy(() =>
+        import('agentation').then((m) => ({ default: m.Agentation }))
+      )
+    : null
 
 // Инициализация токенов, геометрии и глобального конфига в DOM
 applyConfigToDOM()

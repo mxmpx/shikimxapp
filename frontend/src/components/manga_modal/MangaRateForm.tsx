@@ -28,6 +28,7 @@ interface MangaRateFormProps {
   saved: boolean
   saveError: string | null
   hasRate: boolean
+  isRanobe?: boolean
   onSave: () => void
   onDelete: () => void
 }
@@ -49,10 +50,12 @@ export const MangaRateForm: React.FC<MangaRateFormProps> = ({
   saved,
   saveError,
   hasRate,
+  isRanobe = false,
   onSave,
   onDelete,
 }) => {
   const [hoverRating, setHoverRating] = useState(0)
+  const [expanded, setExpanded] = useState(false)
 
   const stepChapters = (delta: number) => {
     const next = Math.max(0, chapters + delta)
@@ -70,13 +73,39 @@ export const MangaRateForm: React.FC<MangaRateFormProps> = ({
         background: 'var(--card-bg)',
         border: '1px solid var(--card-border)',
         borderRadius: 16,
-        padding: '18px 16px',
+        padding: '14px 14px',
         display: 'flex',
         flexDirection: 'column',
-        gap: 14,
+        gap: 10,
       }}
     >
-      <SectionLabel icon="ti ti-bookmark">МОЙ СПИСОК</SectionLabel>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 8,
+        }}
+      >
+        <SectionLabel icon="ti ti-bookmark" style={{ marginBottom: 0 }}>
+          МОЙ СПИСОК
+        </SectionLabel>
+        <button
+          type="button"
+          className="mx-tracker-expand-btn"
+          onClick={() => setExpanded((v) => !v)}
+          aria-expanded={expanded}
+          title="Тома, оценка и личная заметка"
+        >
+          {score > 0 && (
+            <span style={{ color: '#ffd700', fontWeight: 700 }}>★ {score}</span>
+          )}
+          <span>{expanded ? 'Скрыть' : 'Тома и оценка'}</span>
+          <i
+            className={`ti ${expanded ? 'ti-chevron-up' : 'ti-chevron-down'}`}
+          />
+        </button>
+      </div>
 
       {/* Status Dropdown */}
       <MxSelect
@@ -146,177 +175,187 @@ export const MangaRateForm: React.FC<MangaRateFormProps> = ({
         </div>
       </div>
 
-      {/* Volumes Stepper */}
-      <div>
-        <div
-          style={{
-            color: 'var(--text-dim)',
-            fontSize: 11,
-            marginBottom: 6,
-            fontWeight: 500,
-          }}
-        >
-          Прогресс томов
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <button
-            type="button"
-            onClick={() => stepVolumes(-1)}
-            disabled={volumes <= 0}
-            aria-label="Уменьшить прочитанные тома"
-            style={stepperBtnStyle(volumes <= 0)}
-          >
-            <i className="ti ti-minus" />
-          </button>
-          <div style={counterBoxStyle}>
-            <i
-              className="ti ti-books"
-              style={{ fontSize: 13, color: 'var(--accent)' }}
-            />
-            <input
-              id="manga-volumes-input"
-              aria-label="Томов прочитано"
-              type="number"
-              min={0}
-              max={totalVolumes || undefined}
-              value={volumes}
-              onChange={(e) =>
-                setVolumes(Math.max(0, Number(e.target.value) || 0))
-              }
-              style={inlineNumberInputStyle}
-            />
-            <span style={{ color: 'var(--text-dim)', fontSize: 11 }}>
-              / {totalVolumes || '?'} том.
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => stepVolumes(1)}
-            disabled={totalVolumes > 0 && volumes >= totalVolumes}
-            aria-label="Увеличить прочитанные тома"
-            style={stepperBtnStyle(totalVolumes > 0 && volumes >= totalVolumes)}
-          >
-            <i className="ti ti-plus" />
-          </button>
-        </div>
-      </div>
-
-      {/* 10 Stars Rating (identical to AnimeListTracker) */}
-      <div>
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: 8,
-          }}
-        >
-          <span
-            style={{
-              color: 'var(--text-dim)',
-              fontSize: 11,
-              fontWeight: 500,
-            }}
-          >
-            Моя оценка
-          </span>
-          <span
-            style={{
-              color: '#ffd700',
-              fontSize: 12,
-              fontWeight: 700,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 5,
-            }}
-          >
-            <StarIcon filled={true} size={14} />
-            {hoverRating || score || '—'} / 10
-          </span>
-        </div>
-        <div
-          style={{
-            display: 'flex',
-            gap: 2,
-            justifyContent: 'space-between',
-          }}
-        >
-          {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => {
-            const isStarFilled = n <= (hoverRating || score)
-            return (
+      {/* Collapsible Volumes + 10 Stars Rating + Personal Note */}
+      {expanded && (
+        <>
+          <div>
+            <div
+              style={{
+                color: 'var(--text-dim)',
+                fontSize: 11,
+                marginBottom: 6,
+                fontWeight: 500,
+              }}
+            >
+              Прогресс томов
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <button
-                key={n}
                 type="button"
-                onMouseEnter={() => setHoverRating(n)}
-                onMouseLeave={() => setHoverRating(0)}
-                onClick={() => setScore(n === score ? 0 : n)}
-                aria-label={`Оценить на ${n} из 10`}
+                onClick={() => stepVolumes(-1)}
+                disabled={volumes <= 0}
+                aria-label="Уменьшить прочитанные тома"
+                style={stepperBtnStyle(volumes <= 0)}
+              >
+                <i className="ti ti-minus" />
+              </button>
+              <div style={counterBoxStyle}>
+                <i
+                  className="ti ti-books"
+                  style={{ fontSize: 13, color: 'var(--accent)' }}
+                />
+                <input
+                  id="manga-volumes-input"
+                  aria-label="Томов прочитано"
+                  type="number"
+                  min={0}
+                  max={totalVolumes || undefined}
+                  value={volumes}
+                  onChange={(e) =>
+                    setVolumes(Math.max(0, Number(e.target.value) || 0))
+                  }
+                  style={inlineNumberInputStyle}
+                />
+                <span style={{ color: 'var(--text-dim)', fontSize: 11 }}>
+                  / {totalVolumes || '?'} том.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => stepVolumes(1)}
+                disabled={totalVolumes > 0 && volumes >= totalVolumes}
+                aria-label="Увеличить прочитанные тома"
+                style={stepperBtnStyle(
+                  totalVolumes > 0 && volumes >= totalVolumes
+                )}
+              >
+                <i className="ti ti-plus" />
+              </button>
+            </div>
+          </div>
+
+          {/* 10 Stars Rating */}
+          <div>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: 8,
+              }}
+            >
+              <span
                 style={{
-                  flex: 1,
-                  border: 'none',
-                  background: 'none',
-                  cursor: 'pointer',
-                  padding: '4px 0',
-                  transition: 'transform 0.15s ease',
-                  transform:
-                    n === (hoverRating || score) ? 'scale(1.25)' : 'scale(1)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
+                  color: 'var(--text-dim)',
+                  fontSize: 11,
+                  fontWeight: 500,
                 }}
               >
-                <StarIcon filled={isStarFilled} size={18} />
-              </button>
-            )
-          })}
-        </div>
-      </div>
+                Моя оценка
+              </span>
+              <span
+                style={{
+                  color: '#ffd700',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 5,
+                }}
+              >
+                <StarIcon filled={true} size={14} />
+                {hoverRating || score || '—'} / 10
+              </span>
+            </div>
+            <div
+              style={{
+                display: 'flex',
+                gap: 2,
+                justifyContent: 'space-between',
+              }}
+            >
+              {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => {
+                const isStarFilled = n <= (hoverRating || score)
+                return (
+                  <button
+                    key={n}
+                    type="button"
+                    onMouseEnter={() => setHoverRating(n)}
+                    onMouseLeave={() => setHoverRating(0)}
+                    onClick={() => setScore(n === score ? 0 : n)}
+                    aria-label={`Оценить на ${n} из 10`}
+                    style={{
+                      flex: 1,
+                      border: 'none',
+                      background: 'none',
+                      cursor: 'pointer',
+                      padding: '4px 0',
+                      transition: 'transform 0.15s ease',
+                      transform:
+                        n === (hoverRating || score)
+                          ? 'scale(1.25)'
+                          : 'scale(1)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <StarIcon filled={isStarFilled} size={18} />
+                  </button>
+                )
+              })}
+            </div>
+          </div>
 
-      {/* Personal Note */}
-      <div>
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: 6,
-          }}
-        >
-          <span
-            style={{
-              color: 'var(--text-dim)',
-              fontSize: 11,
-              fontWeight: 500,
-            }}
-          >
-            Личная заметка
-          </span>
-          <span style={{ color: 'var(--text-dim)', fontSize: 10 }}>
-            ↕ можно растягивать
-          </span>
-        </div>
-        <textarea
-          id="manga-note-textarea"
-          name="note"
-          aria-label="Личная заметка о манге"
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          placeholder="Заметка или отзыв..."
-          rows={2}
-          style={{
-            width: '100%',
-            borderRadius: 10,
-            background: 'var(--input-bg)',
-            border: '1px solid var(--input-border)',
-            color: 'var(--text-primary)',
-            padding: '8px 10px',
-            fontSize: 12,
-            resize: 'vertical',
-            boxSizing: 'border-box',
-            outline: 'none',
-          }}
-        />
-      </div>
+          {/* Personal Note */}
+          <div>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: 6,
+              }}
+            >
+              <span
+                style={{
+                  color: 'var(--text-dim)',
+                  fontSize: 11,
+                  fontWeight: 500,
+                }}
+              >
+                Личная заметка
+              </span>
+              <span style={{ color: 'var(--text-dim)', fontSize: 10 }}>
+                ↕ можно растягивать
+              </span>
+            </div>
+            <textarea
+              id="manga-note-textarea"
+              name="note"
+              aria-label={
+                isRanobe ? 'Личная заметка о ранобэ' : 'Личная заметка о манге'
+              }
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="Заметка или отзыв..."
+              rows={2}
+              style={{
+                width: '100%',
+                borderRadius: 10,
+                background: 'var(--input-bg)',
+                border: '1px solid var(--input-border)',
+                color: 'var(--text-primary)',
+                padding: '8px 10px',
+                fontSize: 12,
+                resize: 'vertical',
+                boxSizing: 'border-box',
+                outline: 'none',
+              }}
+            />
+          </div>
+        </>
+      )}
 
       {saveError && (
         <div style={{ color: '#f87171', fontSize: 11.5 }}>{saveError}</div>
@@ -363,7 +402,9 @@ export const MangaRateForm: React.FC<MangaRateFormProps> = ({
             type="button"
             onClick={onDelete}
             disabled={saving}
-            aria-label="Удалить мангу из списка"
+            aria-label={
+              isRanobe ? 'Удалить ранобэ из списка' : 'Удалить мангу из списка'
+            }
             title="Удалить из списка"
             style={{
               width: 36,

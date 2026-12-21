@@ -38,6 +38,7 @@ describe('MangaRateForm', () => {
       screen.getByRole('button', { name: 'Увеличить прочитанные главы' })
     )
     expect(setChapters).toHaveBeenCalledWith(10)
+    fireEvent.click(screen.getByRole('button', { name: /Тома и оценка/ }))
 
     fireEvent.click(
       screen.getByRole('button', { name: 'Увеличить прочитанные тома' })

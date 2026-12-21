@@ -47,15 +47,16 @@ export async function fetchContinueWatching(
     if (res.ok) {
       const data = await res.json()
       if (Array.isArray(data)) {
-        if (isAuthenticated) {
-          // Authenticated user: trust server exclusively and sync/clear guest local cache
-          saveLocalContinueList(data)
-          return data
-        }
-        if (data.length > 0) {
-          saveLocalContinueList(data)
-          return data
-        }
+        if (isAuthenticated) return data
+        // Guest cookies keep only id, title and ep. Preserve local timestamps and artwork.
+        const local = getLocalContinueList()
+        const ids = new Set(local.map((x) => Number(x.id)))
+        return [
+          ...local,
+          ...data
+            .filter((x) => x && x.ep && !ids.has(Number(x.id)))
+            .map((x) => ({ ...x, episode: x.ep })),
+        ].slice(0, 30)
       }
     }
   } catch (e) {
@@ -79,8 +80,12 @@ export async function saveContinueWatching(
   try {
     const res = await fetch('/api/continue_watching', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+      },
       body: JSON.stringify(item),
+      keepalive: true,
     })
     return res.ok
   } catch {
@@ -100,6 +105,7 @@ export async function deleteContinueWatching(
   try {
     const res = await fetch(`/api/continue_watching/${animeId}`, {
       method: 'DELETE',
+      headers: { 'X-Requested-With': 'XMLHttpRequest' },
     })
     return res.ok
   } catch {
@@ -109,7 +115,13 @@ export async function deleteContinueWatching(
 
 // ─── USER RATES, FAVOURITES, FRIENDS, HISTORY ───
 
-export async function fetchRates(): Promise<RateItem[]> {
+let ratesRequest: Promise<RateItem[]> | undefined
+export function fetchRates() {
+  return (ratesRequest ??= loadRates().finally(() => {
+    ratesRequest = undefined
+  }))
+}
+async function loadRates(): Promise<RateItem[]> {
   const data = await fetchJsonOrThrow<RateItem[]>(
     '/api/tab/rates',
     'Ошибка загрузки списков'

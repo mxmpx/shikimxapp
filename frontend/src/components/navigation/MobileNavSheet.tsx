@@ -138,11 +138,11 @@ export function MobileNavSheet({
           style={{
             flex: 1,
             overflowY: 'auto',
-            padding: '16px 20px',
+            padding: '12px 16px',
             WebkitOverflowScrolling: 'touch',
             display: 'flex',
             flexDirection: 'column',
-            gap: 20,
+            gap: 14,
           }}
         >
           {SHEET_GROUPS.map((grp) => (
@@ -153,7 +153,7 @@ export function MobileNavSheet({
                   fontWeight: 700,
                   letterSpacing: '0.06em',
                   color: 'var(--text-dim)',
-                  marginBottom: 10,
+                  marginBottom: 7,
                 }}
               >
                 {grp.title}
@@ -162,7 +162,7 @@ export function MobileNavSheet({
                 style={{
                   display: 'grid',
                   gridTemplateColumns: 'repeat(2, 1fr)',
-                  gap: 8,
+                  gap: 7,
                 }}
               >
                 {grp.items.map((item) => {
@@ -176,7 +176,8 @@ export function MobileNavSheet({
                       }}
                       className="touch-btn"
                       style={{
-                        padding: '12px 14px',
+                        padding: '10px 12px',
+                        minHeight: 42,
                         borderRadius: 12,
                         background: isActive
                           ? 'rgba(var(--accent-rgb), 0.16)'
@@ -224,102 +225,107 @@ export function MobileNavSheet({
               </div>
             </div>
           ))}
+        </div>
 
-          {/* Quick Settings & Info actions */}
+        {/* Fixed Bottom Quick Settings & Info actions (never clipped) */}
+        <div
+          style={{
+            flexShrink: 0,
+            padding: '10px 16px 6px',
+            borderTop: '1px solid var(--modal-border)',
+            background: 'var(--modal-bg)',
+          }}
+        >
           <div
             style={{
-              paddingTop: 12,
-              borderTop: '1px solid var(--modal-border)',
+              display: 'flex',
+              gap: 8,
             }}
           >
-            <div
-              style={{
-                display: 'flex',
-                gap: 8,
-              }}
-            >
-              {onOpenSettings && (
-                <button
-                  onClick={() => {
-                    onOpenSettings()
-                    onClose()
-                  }}
-                  className="touch-btn"
-                  style={{
-                    flex: 1,
-                    padding: '10px 14px',
-                    borderRadius: 10,
-                    background: 'var(--subtle-bg)',
-                    border: '1px solid var(--card-border)',
-                    color: 'var(--text-primary)',
-                    fontSize: 12.5,
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 6,
-                  }}
-                >
-                  <i className="ti ti-settings" />
-                  <span>Настройки</span>
-                </button>
-              )}
-              {onOpenStats && (
-                <button
-                  onClick={() => {
-                    onOpenStats()
-                    onClose()
-                  }}
-                  className="touch-btn"
-                  style={{
-                    flex: 1,
-                    padding: '10px 14px',
-                    borderRadius: 10,
-                    background: 'var(--subtle-bg)',
-                    border: '1px solid var(--card-border)',
-                    color: 'var(--text-primary)',
-                    fontSize: 12.5,
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 6,
-                  }}
-                >
-                  <i className="ti ti-chart-bar" />
-                  <span>Статистика</span>
-                </button>
-              )}
-              {onOpenAbout && (
-                <button
-                  onClick={() => {
-                    onOpenAbout()
-                    onClose()
-                  }}
-                  className="touch-btn"
-                  style={{
-                    flex: 1,
-                    padding: '10px 14px',
-                    borderRadius: 10,
-                    background: 'var(--subtle-bg)',
-                    border: '1px solid var(--card-border)',
-                    color: 'var(--text-primary)',
-                    fontSize: 12.5,
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 6,
-                  }}
-                >
-                  <i className="ti ti-info-circle" />
-                  <span>О сайте</span>
-                </button>
-              )}
-            </div>
+            {onOpenSettings && (
+              <button
+                onClick={() => {
+                  onOpenSettings()
+                  onClose()
+                }}
+                className="touch-btn"
+                style={{
+                  flex: 1,
+                  minHeight: 42,
+                  padding: '10px 10px',
+                  borderRadius: 10,
+                  background: 'var(--subtle-bg)',
+                  border: '1px solid var(--card-border)',
+                  color: 'var(--text-primary)',
+                  fontSize: 12.5,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6,
+                }}
+              >
+                <i className="ti ti-settings" />
+                <span>Настройки</span>
+              </button>
+            )}
+            {onOpenStats && (
+              <button
+                onClick={() => {
+                  onOpenStats()
+                  onClose()
+                }}
+                className="touch-btn"
+                style={{
+                  flex: 1,
+                  minHeight: 42,
+                  padding: '10px 10px',
+                  borderRadius: 10,
+                  background: 'var(--subtle-bg)',
+                  border: '1px solid var(--card-border)',
+                  color: 'var(--text-primary)',
+                  fontSize: 12.5,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6,
+                }}
+              >
+                <i className="ti ti-chart-bar" />
+                <span>Статистика</span>
+              </button>
+            )}
+            {onOpenAbout && (
+              <button
+                onClick={() => {
+                  onOpenAbout()
+                  onClose()
+                }}
+                className="touch-btn"
+                style={{
+                  flex: 1,
+                  minHeight: 42,
+                  padding: '10px 10px',
+                  borderRadius: 10,
+                  background: 'var(--subtle-bg)',
+                  border: '1px solid var(--card-border)',
+                  color: 'var(--text-primary)',
+                  fontSize: 12.5,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6,
+                }}
+              >
+                <i className="ti ti-info-circle" />
+                <span>О сайте</span>
+              </button>
+            )}
           </div>
         </div>
       </div>

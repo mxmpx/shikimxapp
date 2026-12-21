@@ -3,12 +3,14 @@ import { ContinueWatchingItem } from '../../types/anime'
 import { SafeImage } from '../SafeImage'
 
 interface ContinueWatchingBannerProps {
+  onResume: (item: ContinueWatchingItem) => void
   continueList: ContinueWatchingItem[]
   onOpenAnime: (id: number) => void
   onDeleteContinue: (id: number, e: React.MouseEvent) => void
 }
 
 export function ContinueWatchingBanner({
+  onResume,
   continueList,
   onOpenAnime,
   onDeleteContinue,
@@ -107,8 +109,17 @@ export function ContinueWatchingBanner({
             />
 
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onOpenAnime(item.id)
+                }}
                 style={{
+                  display: 'block',
+                  textAlign: 'left',
+                  maxWidth: '100%',
+                  cursor: 'pointer',
                   fontSize: 13.5,
                   fontWeight: 700,
                   color: 'var(--text-primary)',
@@ -118,7 +129,7 @@ export function ContinueWatchingBanner({
                 }}
               >
                 {item.title}
-              </div>
+              </button>
               <div
                 style={{
                   fontSize: 11.5,
@@ -163,6 +174,21 @@ export function ContinueWatchingBanner({
               ) : null}
             </div>
 
+            <button
+              className="mx-action"
+              aria-label={'Продолжить ' + item.title}
+              onClick={(e) => {
+                e.stopPropagation()
+                onResume(item)
+              }}
+            >
+              ▶{' '}
+              {item.time
+                ? Math.floor(item.time / 60) +
+                  ':' +
+                  String(item.time % 60).padStart(2, '0')
+                : ''}
+            </button>
             <button
               onClick={(e) => onDeleteContinue(item.id, e)}
               aria-label="Удалить из продолжения просмотра"

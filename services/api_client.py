@@ -296,7 +296,9 @@ def fetch_with_retry(
 
         shiki_rate_limiter.wait()
         try:
+            started = time.perf_counter()
             r = _HTTP_SESSION.get(url, headers=headers, timeout=req_timeout, proxies=get_shiki_proxies())
+            logger.info("Shikimori REST status=%s elapsed_ms=%.1f", r.status_code, (time.perf_counter() - started) * 1000)
             if r.status_code == 200:
                 return r.json()
             last_status = r.status_code
@@ -375,6 +377,7 @@ def fetch_graphql(
 
             shiki_rate_limiter.wait()
             try:
+                started = time.perf_counter()
                 r = _HTTP_SESSION.post(
                     endpoint,
                     json={"query": query, "variables": variables or {}},
@@ -382,6 +385,7 @@ def fetch_graphql(
                     timeout=6,
                     proxies=get_shiki_proxies(),
                 )
+                logger.info("Shikimori GraphQL status=%s elapsed_ms=%.1f", r.status_code, (time.perf_counter() - started) * 1000)
                 if r.status_code == 200:
                     resp_json = r.json()
                     if resp_json.get("errors"):

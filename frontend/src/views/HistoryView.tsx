@@ -1,19 +1,29 @@
+import { clearHistory, historyEntries } from '../utils/watchHistory'
 import React, { useState, useEffect } from 'react'
 import { fetchHistory } from '../api/client'
 import { POSTER_PLACEHOLDER } from '../utils/placeholders'
 
 interface HistoryViewProps {
+  authorized: boolean
+  profileLoading: boolean
   onOpenAnime: (id: number) => void
   onOpenManga?: (id: number) => void
 }
 
-export function HistoryView({ onOpenAnime, onOpenManga }: HistoryViewProps) {
+export function HistoryView({
+  authorized,
+  profileLoading,
+  onOpenAnime,
+  onOpenManga,
+}: HistoryViewProps) {
+  const [local, setLocal] = useState(historyEntries)
   const [history, setHistory] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [reloadTick, setReloadTick] = useState(0)
 
   useEffect(() => {
+    if (!authorized) return
     let cancelled = false
     setLoading(true)
     setError(null)
@@ -33,10 +43,35 @@ export function HistoryView({ onOpenAnime, onOpenManga }: HistoryViewProps) {
     return () => {
       cancelled = true
     }
-  }, [reloadTick])
+  }, [reloadTick, authorized])
 
   return (
     <div className="page-container" style={{ maxWidth: 1000 }}>
+      {local.length > 0 && (
+        <details style={{ marginBottom: 24 }}>
+          <summary>На этом устройстве · {local.length} серий</summary>
+          <div className="mx-tools">
+            <button
+              className="mx-action"
+              onClick={() => {
+                clearHistory()
+                setLocal([])
+              }}
+            >
+              Очистить локальную историю
+            </button>
+          </div>
+          {local.map((x) => (
+            <div key={x.id + '-' + x.episode} className="mx-tools">
+              <button className="mx-action" onClick={() => onOpenAnime(x.id)}>
+                {x.title} · серия {x.episode} · {Math.floor((x.time || 0) / 60)}
+                :{String((x.time || 0) % 60).padStart(2, '0')}
+              </button>
+              {new Date(x.updated_at || '').toLocaleString('ru')}
+            </div>
+          ))}
+        </details>
+      )}
       {/* Header */}
       <div
         style={{
@@ -80,7 +115,11 @@ export function HistoryView({ onOpenAnime, onOpenManga }: HistoryViewProps) {
         </div>
       </div>
 
-      {loading ? (
+      {!profileLoading && !authorized ? (
+        <a href="/api/auth/login" className="mx-action">
+          Войти для просмотра истории Shikimori
+        </a>
+      ) : loading ? (
         <div
           style={{
             display: 'flex',

@@ -16,7 +16,7 @@ function UserCard({ user }: { user: UserSearchItem; index: number }) {
     <button
       type="button"
       onClick={() => openUser(user.id)}
-      aria-label={`Открыть профиль ${user.nickname}`}
+      title={`Открыть профиль ${user.nickname}`}
       style={{
         background: 'var(--card-bg)',
         border: '1px solid var(--card-border)',
@@ -62,7 +62,7 @@ function UserCard({ user }: { user: UserSearchItem; index: number }) {
         {hasValidAvatar ? (
           <img
             src={avatar}
-            alt={user.nickname}
+            alt=""
             loading="lazy"
             decoding="async"
             onError={() => setImgError(true)}

@@ -78,6 +78,7 @@ export function CalendarView({ onOpenAnime }: CalendarViewProps) {
   const [entries, setEntries] = useState<CalendarEntry[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [selectedDay, setSelectedDay] = useState<string>('all')
 
   useEffect(() => {
     fetchCalendar()
@@ -89,6 +90,13 @@ export function CalendarView({ onOpenAnime }: CalendarViewProps) {
   }, [])
 
   const days = useMemo(() => groupByDay(entries), [entries])
+  const visibleDays = useMemo(
+    () =>
+      selectedDay === 'all'
+        ? days
+        : days.filter((d) => d.day_name === selectedDay),
+    [days, selectedDay]
+  )
 
   return (
     <div className="page-container">
@@ -189,8 +197,39 @@ export function CalendarView({ onOpenAnime }: CalendarViewProps) {
           <div>Расписание на текущую неделю пока пусто</div>
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 32 }}>
-          {days.map((day) => (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+          {days.length > 1 && (
+            <div
+              className="mx-calendar-day-pills"
+              role="tablist"
+              aria-label="Выбор дня недели"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={selectedDay === 'all'}
+                className={`mx-detail-tab ${selectedDay === 'all' ? 'active' : ''}`}
+                onClick={() => setSelectedDay('all')}
+              >
+                Все дни
+              </button>
+              {days.map((d) => (
+                <button
+                  key={d.day_name}
+                  type="button"
+                  role="tab"
+                  aria-selected={selectedDay === d.day_name}
+                  className={`mx-detail-tab ${selectedDay === d.day_name ? 'active' : ''}`}
+                  onClick={() => setSelectedDay(d.day_name)}
+                >
+                  <span>{d.day_name}</span>
+                  <span className="mx-detail-tab-count">{d.items.length}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {visibleDays.map((day) => (
             <section key={day.day_name}>
               <div
                 style={{

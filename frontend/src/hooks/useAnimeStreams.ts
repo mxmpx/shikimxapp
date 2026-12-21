@@ -1,3 +1,4 @@
+import { bestSource, sourceScore } from '../utils/sourceHealth'
 import { useEffect, useMemo, useState } from 'react'
 import { AnimeDetail, AnicliStreamData } from '../types/anime'
 import {
@@ -7,7 +8,6 @@ import {
   fetchAnimeHlsStreams,
   fetchAnimeStreams,
   HlsEpisode,
-  saveContinueWatching,
 } from '../api/client'
 import { MxSelectGroup, MxSelectOption } from '../components/MxSelect'
 import {
@@ -90,7 +90,8 @@ function pickPreferredDub(animeId: number, dubNames: string[]): string {
 export function useAnimeStreams(
   animeId: number,
   anime: AnimeDetail | null,
-  userEpisode: number
+  userEpisode: number,
+  resume?: import('../types/anime').ContinueWatchingItem
 ) {
   const [playerOpen, setPlayerOpen] = useState(true)
   const [hlsEpisodes, setHlsEpisodes] = useState<HlsEpisode[]>([])
@@ -100,21 +101,20 @@ export function useAnimeStreams(
   >({})
   const [streamData, setStreamData] = useState<AnicliStreamData | null>(null)
   const [loadingStream, setLoadingStream] = useState(false)
-  const [selectedEpisode, setSelectedEpisode] = useState(1)
+  const [selectedEpisode, setSelectedEpisode] = useState(resume?.episode || 1)
   const [selectedDub, setSelectedDub] = useState('')
   const [selectedSource, setSelectedSource] = useState('')
-  const [isPlaying, setIsPlaying] = useState(false)
+  const [isPlaying, setIsPlaying] = useState(!!resume)
 
   // Reset and fetch streams whenever anime data arrives for animeId
   useEffect(() => {
     if (!anime || Number(anime.id) !== Number(animeId)) return
     let isMounted = true
 
-    const initialEp = anime.user_rate?.episodes
-      ? Math.max(1, anime.user_rate.episodes)
-      : 1
+    const initialEp =
+      resume?.episode || Math.max(1, anime.user_rate?.episodes || 1)
     setSelectedEpisode(initialEp)
-    setSelectedDub('')
+    setSelectedDub(resume?.translation || '')
     setSelectedSource('')
     setLoadingStream(true)
     setHlsEpisodes([])
@@ -140,7 +140,7 @@ export function useAnimeStreams(
         const eps = hlsData.episodes || []
         setHlsEpisodes(eps)
         setHlsTorrents(hlsData.torrents || [])
-        if (eps.length > 0) {
+        if (eps.length > 0 && !resume) {
           setLoadingStream(false)
           const hasUserEp = eps.some((e) => e.ordinal === initialEp)
           setSelectedEpisode(hasUserEp ? initialEp : eps[0].ordinal)
@@ -160,7 +160,7 @@ export function useAnimeStreams(
     return () => {
       isMounted = false
     }
-  }, [animeId, anime])
+  }, [animeId, anime?.id, resume])
 
   // Sync dub and source with user's remembered preference
   useEffect(() => {
@@ -188,11 +188,13 @@ export function useAnimeStreams(
     const dubNames = Object.keys(mergedDubs)
     if (dubNames.length === 0) return
 
+    if (loadingStream && resume?.translation && !mergedDubs[resume.translation])
+      return
     if (!selectedDub || !mergedDubs[selectedDub]) {
       const chosenDub = pickPreferredDub(animeId, dubNames)
       setSelectedDub(chosenDub)
       if (mergedDubs[chosenDub]?.length > 0) {
-        setSelectedSource(mergedDubs[chosenDub][0].player)
+        setSelectedSource(bestSource(mergedDubs[chosenDub]))
       }
     } else {
       const srcs = mergedDubs[selectedDub] || []
@@ -200,7 +202,7 @@ export function useAnimeStreams(
         srcs.length > 0 &&
         (!selectedSource || !srcs.some((s) => s.player === selectedSource))
       ) {
-        setSelectedSource(srcs[0].player)
+        setSelectedSource(bestSource(srcs))
       }
     }
   }, [
@@ -210,22 +212,9 @@ export function useAnimeStreams(
     selectedEpisode,
     selectedDub,
     selectedSource,
+    loadingStream,
+    resume,
   ])
-
-  // Persist "continue watching" progress
-  useEffect(() => {
-    if (!anime || !isPlaying) return
-    const payload = {
-      id: anime.id,
-      title: anime.russian || anime.name,
-      image: anime.image,
-      episode: selectedEpisode,
-      total_episodes: anime.episodes || hlsEpisodes.length || 0,
-      translation: selectedDub || 'AniLibria HLS',
-      updated_at: new Date().toISOString(),
-    }
-    saveContinueWatching(payload).catch(() => {})
-  }, [anime, isPlaying, selectedEpisode, selectedDub, hlsEpisodes.length])
 
   // Fetch episode titles, air dates, and filler/recap flags asynchronously (non-blocking)
   useEffect(() => {
@@ -376,7 +365,13 @@ export function useAnimeStreams(
     () =>
       currentSources.map((s) => ({
         value: s.player,
-        label: s.player,
+        label:
+          s.player +
+          (sourceScore(s.player) < 0
+            ? ' · сбои'
+            : sourceScore(s.player) > 0
+              ? ' · работает'
+              : ''),
         sublabel: s.quality || undefined,
         badge: s.quality || undefined,
         badgeColor: 'accent' as const,
@@ -391,7 +386,7 @@ export function useAnimeStreams(
     const sources = currentEpDubs[dubStr] || []
     if (sources.length > 0) {
       const hasSource = sources.some((s) => s.player === selectedSource)
-      setSelectedSource(hasSource ? selectedSource : sources[0].player)
+      setSelectedSource(hasSource ? selectedSource : bestSource(sources))
     }
   }
 

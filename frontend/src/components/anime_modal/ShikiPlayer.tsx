@@ -1,7 +1,10 @@
+import { usePlayerExtras } from '../../hooks/usePlayerExtras'
+import { sourceResult } from '../../utils/sourceHealth'
 import React, { useEffect, useRef, useState, useCallback } from 'react'
 import Hls from 'hls.js'
 import { AnimeThemeSong, HlsEpisode, HlsQualitySource } from '../../api/client'
 import { getThemeYoutubeUrl } from '../../utils/themeMatch'
+import { isEditableEventTarget } from '../../utils/keyboard'
 import { useDownloadManager } from '../../context/DownloadManagerContext'
 import { useToast } from '../../context/ToastContext'
 import {
@@ -35,9 +38,11 @@ import { PlayerSettingsPanel, VideoZoomMode } from './PlayerSettingsPanel'
 import { PlayerEpisodeItem, PlayerEpisodesDrawer } from './PlayerEpisodesDrawer'
 
 interface ShikiPlayerProps {
+  nextStream?: string
   animeId?: number
   title: string
   animeOriginalName?: string
+  sourceName?: string
   episode: HlsEpisode | null
   openingTheme?: AnimeThemeSong | null
   endingTheme?: AnimeThemeSong | null
@@ -57,7 +62,9 @@ interface ShikiPlayerProps {
 export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
   animeId,
   title,
+  nextStream,
   animeOriginalName = '',
+  sourceName = '',
   episode,
   openingTheme = null,
   endingTheme = null,
@@ -81,7 +88,16 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
   const seekFeedbackTimerRef = useRef<number | null>(null)
   const downloadTimerRef = useRef<number | null>(null)
 
-  const [qualityIdx, setQualityIdx] = useState(0)
+  // Choose the saved quality before attaching the first media source.
+  // Otherwise an initial 720p request consumes resume/autoplay for the actual stream.
+  const preferredQualityIndex = () => {
+    const preferred = getPreferredQuality()
+    return Math.max(
+      0,
+      episode?.sources?.findIndex((s) => s.label === preferred) ?? 0
+    )
+  }
+  const [qualityIdx, setQualityIdx] = useState(preferredQualityIndex)
   const [isPlaying, setIsPlaying] = useState(false)
   const [isBuffering, setIsBuffering] = useState(false)
   const [currentTime, setCurrentTime] = useState(0)
@@ -125,6 +141,13 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
   const [streamError, setStreamError] = useState<string | null>(null)
 
   const sources = episode?.sources || []
+  const cancelNext = useCallback(() => setNextCountdown(null), [])
+  const { sleep, setSleep } = usePlayerExtras(
+    videoRef,
+    nextStream,
+    duration > 60 && currentTime >= duration - 60,
+    cancelNext
+  )
   const activeSource = sources[qualityIdx] || sources[0] || null
 
   const resumeTimeRef = useRef<number>(0)
@@ -161,12 +184,8 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
   }, [episode?.id])
 
   useEffect(() => {
-    const prefQ = getPreferredQuality()
-    const epSources = episode?.sources || []
-    const matchedIdx = prefQ
-      ? epSources.findIndex((s) => s.label === prefQ)
-      : -1
-    setQualityIdx(matchedIdx >= 0 ? matchedIdx : 0)
+    setQualityIdx(preferredQualityIndex())
+    resumeTimeRef.current = 0
     setCurrentTime(0)
     setDuration(0)
     setBufferedEnd(0)
@@ -253,7 +272,10 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
     const autoplay = shouldAutoplayRef.current
     resumeTimeRef.current = 0
     shouldAutoplayRef.current = false
-    let networkRetries = 0
+    let networkRetries = 0,
+      mediaRetries = 0
+    const success = () => sourceResult(sourceName, true)
+    video.addEventListener('playing', success, { once: true })
 
     const applyResume = () => {
       if (resumeAt > 0) {
@@ -283,6 +305,13 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
         setQualityIdx(nextIdx)
         return
       }
+      if (animeId && episode?.ordinal && video.currentTime >= 5)
+        saveEpisodeProgress(
+          animeId,
+          episode.ordinal,
+          video.currentTime,
+          video.duration
+        )
       setStreamError(errText)
       setIsBuffering(false)
       onAllSourcesFailedRef.current?.()
@@ -345,7 +374,10 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
           window.setTimeout(() => {
             if (hlsRef.current === hls) hls.startLoad()
           }, networkRetries * 400)
-        } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+        } else if (
+          data.type === Hls.ErrorTypes.MEDIA_ERROR &&
+          mediaRetries++ < 2
+        ) {
           hls.recoverMediaError()
         } else {
           hls.destroy()
@@ -367,12 +399,14 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
       video.addEventListener('loadedmetadata', onLoaded, { once: true })
       video.addEventListener('error', onErr, { once: true })
       return () => {
+        video.removeEventListener('playing', success)
         video.removeEventListener('loadedmetadata', onLoaded)
         video.removeEventListener('error', onErr)
       }
     }
 
     return () => {
+      video.removeEventListener('playing', success)
       if (hlsRef.current) {
         hlsRef.current.destroy()
         hlsRef.current = null
@@ -500,8 +534,7 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement)?.tagName
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+      if (e.ctrlKey || e.metaKey || e.altKey || isEditableEventTarget(e)) return
 
       // Yield keyboard shortcuts to MiniShikiPlayer (OP/ED or Sakuga) while it is open
       if (
@@ -757,6 +790,8 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
   const progressPct = duration > 0 ? (currentTime / duration) * 100 : 0
   const bufferedPct = duration > 0 ? (bufferedEnd / duration) * 100 : 0
 
+  const playerControlsVisible =
+    controlsVisible || !isPlaying || Boolean(openMenu)
   const showSkipOpening = inOpening && !dismissedOp
   const showSkipEnding = !showSkipOpening && inEnding && !dismissedEd
 
@@ -799,6 +834,11 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
   }, [animeId, title, episode?.ordinal, showToast])
 
   const settingsPanelProps = {
+    sleep,
+    onSelectSleep: (value: number) => {
+      cancelNext()
+      setSleep(value)
+    },
     sources,
     qualityIdx,
     onSelectQuality: handleQualitySwitch,
@@ -861,8 +901,10 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
     <div
       ref={containerRef}
       data-input={tvMode ? 'tv' : 'pointer'}
-      className={`sp-root ${controlsVisible || !isPlaying || openMenu ? 'sp-controls-visible' : ''} ${tvMode ? 'sp-tv-mode' : ''} ${theaterMode && !isFullscreen ? 'sp-theater' : ''}`}
-      onMouseMove={showControlsTemporarily}
+      className={`sp-root ${playerControlsVisible ? 'sp-controls-visible' : ''} ${tvMode ? 'sp-tv-mode' : ''} ${theaterMode && !isFullscreen ? 'sp-theater' : ''}`}
+      onPointerMove={(event) => {
+        if (event.pointerType !== 'touch') showControlsTemporarily()
+      }}
       onMouseLeave={() => {
         if (isPlaying && !openMenu) setControlsVisible(false)
       }}
@@ -878,7 +920,14 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
               : undefined
         }
         playsInline
-        onClick={() => {
+        onClick={(event) => {
+          if (
+            (event.nativeEvent as PointerEvent).pointerType === 'touch' &&
+            !playerControlsVisible
+          ) {
+            showControlsTemporarily()
+            return
+          }
           if (openMenu) {
             setOpenMenu(null)
             return
@@ -922,6 +971,10 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
               watchedNotifiedRef.current = true
               onEpisodeWatchedRef.current?.(episode.ordinal)
             }
+          }
+          if (sleep === -1) {
+            setSleep(0)
+            return
           }
           if (hasNext && autoNext) {
             setNextCountdown(5)
@@ -986,6 +1039,11 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
         </div>
         <div className="sp-top-badges">
           {tvMode && <span className="sp-tv-badge">TV</span>}
+          {sourceName && (
+            <span className="sp-source-tag" title={`Источник: ${sourceName}`}>
+              {sourceName}
+            </span>
+          )}
           {activeSource && (
             <span className="sp-quality-tag">{activeSource.label}</span>
           )}
@@ -1060,11 +1118,13 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
         </div>
       )}
 
-      {(inOpening || inEnding) &&
+      {(showSkipOpening || showSkipEnding) &&
+        (playerControlsVisible ||
+          currentTime -
+            (showSkipOpening ? (op?.start ?? 0) : (ed?.start ?? 0)) <
+            10) &&
         (() => {
-          const currentTheme = inOpening ? openingTheme : endingTheme
-          const showSkipButtons = showSkipOpening || showSkipEnding
-          if (!showSkipButtons && !currentTheme) return null
+          const currentTheme = showSkipOpening ? openingTheme : endingTheme
           return (
             <div className="sp-skip-stack" onClick={(e) => e.stopPropagation()}>
               {currentTheme && (
@@ -1103,48 +1163,50 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
                   />
                 </a>
               )}
-              {showSkipButtons && (
-                <div className="sp-skip-group">
-                  <button
-                    type="button"
-                    className="sp-skip-btn"
-                    onClick={() => {
-                      const v = videoRef.current
-                      if (!v) return
-                      const target = showSkipOpening ? op?.stop : ed?.stop
-                      if (target != null) {
-                        v.currentTime = Math.min(target, duration || target)
-                      }
-                    }}
+              <div className="sp-skip-group">
+                <button
+                  type="button"
+                  className="sp-skip-btn"
+                  aria-label={
+                    showSkipOpening ? 'Пропустить опенинг' : 'Пропустить эндинг'
+                  }
+                  onClick={() => {
+                    const v = videoRef.current
+                    if (!v) return
+                    const target = showSkipOpening ? op?.stop : ed?.stop
+                    if (target != null) {
+                      v.currentTime = Math.min(target, duration || target)
+                    }
+                  }}
+                >
+                  <span>
+                    {showSkipOpening
+                      ? 'Пропустить опенинг'
+                      : 'Пропустить эндинг'}
+                  </span>
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="16"
+                    height="16"
+                    fill="currentColor"
                   >
-                    <span>
-                      {showSkipOpening
-                        ? 'Пропустить опенинг'
-                        : 'Пропустить эндинг'}
-                    </span>
-                    <svg
-                      viewBox="0 0 24 24"
-                      width="16"
-                      height="16"
-                      fill="currentColor"
-                    >
-                      <path d="M5 5l9 7-9 7V5zm10 0h2v14h-2V5z" />
-                    </svg>
-                  </button>
-                  <button
-                    type="button"
-                    className="sp-skip-dismiss"
-                    onClick={() => {
-                      if (showSkipOpening) setDismissedOp(true)
-                      else setDismissedEd(true)
-                    }}
-                    title="Не пропускать"
-                    aria-label="Не пропускать"
-                  >
-                    Не пропускать
-                  </button>
-                </div>
-              )}
+                    <path d="M5 5l9 7-9 7V5zm10 0h2v14h-2V5z" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  className="sp-skip-dismiss"
+                  onClick={() => {
+                    if (showSkipOpening) setDismissedOp(true)
+                    else setDismissedEd(true)
+                  }}
+                  title="Не пропускать"
+                  aria-label="Не пропускать"
+                >
+                  <span>Не пропускать</span>
+                  <i className="ti ti-x" aria-hidden="true" />
+                </button>
+              </div>
             </div>
           )
         })()}

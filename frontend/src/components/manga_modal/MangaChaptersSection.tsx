@@ -14,6 +14,7 @@ interface MangaChaptersSectionProps {
   altTitle?: string
   userChapters: number
   onOpenReader: (payload: {
+    bookUrl: string
     source: string
     sourceTitle: string
     chapters: MangaChapterItem[]
@@ -240,6 +241,7 @@ export function MangaChaptersSection({
       (c) => c.url === chapter.url && c.id === chapter.id
     )
     onOpenReader({
+      bookUrl: activeHit.url,
       source: activeHit.source,
       sourceTitle: activeHit.sourceTitle || activeHit.source,
       chapters,
@@ -444,7 +446,7 @@ export function MangaChaptersSection({
         </div>
       )}
 
-      {/* Active matched title bar (only if matched title differs noticeably or to confirm source) */}
+      {/* Active matched title bar (source switching lives in the header dropdown) */}
       {!searching && activeHit && (
         <div className="manga-matched-bar">
           <div className="manga-matched-info">
@@ -458,25 +460,6 @@ export function MangaChaptersSection({
               {activeHit.sourceTitle}
             </span>
           </div>
-          {bestHitPerSource.length > 1 && (
-            <div className="manga-quick-sources">
-              {bestHitPerSource.slice(0, 4).map((hit) => {
-                const isActive =
-                  activeHit.source === hit.source && activeHit.url === hit.url
-                return (
-                  <button
-                    key={`qs-${hit.source}`}
-                    type="button"
-                    className={`manga-quick-source-pill ${isActive ? 'active' : ''}`}
-                    onClick={() => void loadChaptersForHit(hit)}
-                    title={`${hit.sourceTitle}: ${hit.title}`}
-                  >
-                    {hit.sourceTitle}
-                  </button>
-                )
-              })}
-            </div>
-          )}
         </div>
       )}
 

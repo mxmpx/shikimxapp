@@ -12,7 +12,7 @@ function ClubCard({ club }: { club: ClubItem; index: number }) {
     <button
       type="button"
       onClick={() => openClub(club.id)}
-      aria-label={`Открыть клуб ${club.name}`}
+      title={`Открыть клуб ${club.name}`}
       style={{
         background: 'var(--card-bg)',
         border: '1px solid var(--card-border)',
@@ -60,7 +60,7 @@ function ClubCard({ club }: { club: ClubItem; index: number }) {
         {logo && !imgError ? (
           <img
             src={logo}
-            alt={club.name}
+            alt=""
             loading="lazy"
             decoding="async"
             style={{ width: '100%', height: '100%', objectFit: 'cover' }}

@@ -12,6 +12,14 @@ export const BackToTopButton: React.FC = () => {
       ticking = true
       window.requestAnimationFrame(() => {
         if (
+          window.innerWidth <= 900 &&
+          document.querySelector('.modal-shell')
+        ) {
+          setVisible(false)
+          ticking = false
+          return
+        }
+        if (
           target instanceof HTMLElement &&
           target.scrollHeight > target.clientHeight
         ) {

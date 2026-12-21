@@ -394,3 +394,79 @@ def test_enrich_endpoints(client):
         assert d["songs"][0]["title"] == "Yuusha"
 
 
+def test_artwork_and_section_enrich_endpoints(client):
+    """Test fast /api/anime/<id>/artwork and section-scoped /api/anime/<id>/enrich?section=..."""
+    from unittest.mock import MagicMock
+    import services.anime_enrich_service as enrich_svc
+
+    enrich_svc._artwork_ram.clear()
+    enrich_svc._section_ram.clear()
+    enrich_svc._enrich_ram.clear()
+    enrich_svc._anizip_ram.clear()
+
+    anizip_resp = MagicMock()
+    anizip_resp.status_code = 200
+    anizip_resp.json.return_value = {
+        "mappings": {"mal_id": 9952995},
+        "images": [
+            {"coverType": "clearlogo", "url": "https://artworks.thetvdb.com/logo.png"},
+            {"coverType": "fanart", "url": "https://artworks.thetvdb.com/fanart.jpg"},
+        ],
+        "episodes": {},
+    }
+    anilist_art_resp = MagicMock()
+    anilist_art_resp.status_code = 200
+    anilist_art_resp.json.return_value = {
+        "data": {
+            "Media": {
+                "bannerImage": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/test.jpg",
+                "coverImage": {"color": "#e4a15d"},
+            }
+        }
+    }
+
+    with patch("services.anime_enrich_service._http_session.get", return_value=anizip_resp), \
+         patch("services.anime_enrich_service._http_session.post", return_value=anilist_art_resp):
+        res = client.get("/api/anime/9952995/artwork")
+        assert res.status_code == 200
+        assert "s-maxage=86400" in (res.headers.get("Cache-Control") or "")
+        data = res.get_json()
+        assert data["clearlogo"].startswith("/cache/img?url=")
+        assert "artworks.thetvdb.com" in data["clearlogo"]
+        assert data["backdrop_image"].startswith("/cache/img?url=")
+        assert "fanart.jpg" in data["backdrop_image"]
+        assert data["banner_image"].startswith("/cache/img?url=")
+        assert "s4.anilist.co" in data["banner_image"]
+
+    anilist_tags_resp = MagicMock()
+    anilist_tags_resp.status_code = 200
+    anilist_tags_resp.json.return_value = {
+        "data": {
+            "Media": {
+                "id": 154587,
+                "source": "MANGA",
+                "bannerImage": "",
+                "coverImage": {"color": ""},
+                "tags": [
+                    {
+                        "name": "Magic",
+                        "description": "Magic theme",
+                        "rank": 92,
+                        "isMediaSpoiler": False,
+                        "isGeneralSpoiler": False,
+                        "category": "Theme-Fantasy",
+                    }
+                ],
+            }
+        }
+    }
+    with patch("services.anime_enrich_service._http_session.post", return_value=anilist_tags_resp):
+        res = client.get("/api/anime/9952996/enrich?section=tropes")
+        assert res.status_code == 200
+        data = res.get_json()
+        assert len(data["tags"]) == 1
+        assert data["tags"][0]["name"] == "Magic"
+        assert "watch_order" not in data
+
+
+

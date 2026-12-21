@@ -258,6 +258,8 @@ export function CritiquesView({
                         alignItems: 'center',
                         justifyContent: 'space-between',
                         gap: 12,
+                        flexWrap: 'wrap',
+                        overflowWrap: 'anywhere',
                         marginBottom: 8,
                       }}
                     >
@@ -266,6 +268,8 @@ export function CritiquesView({
                           display: 'flex',
                           alignItems: 'center',
                           gap: 8,
+                          minWidth: 0,
+                          flex: '1 1 200px',
                           flexWrap: 'wrap',
                         }}
                       >
@@ -280,7 +284,8 @@ export function CritiquesView({
                         </span>
 
                         {linkedAnimeId && linkedTitle && (
-                          <span
+                          <button
+                            type="button"
                             onClick={() => onOpenAnime(linkedAnimeId)}
                             style={{
                               padding: '2px 7px',
@@ -295,11 +300,12 @@ export function CritiquesView({
                             title="Открыть аниме"
                           >
                             {linkedTitle}
-                          </span>
+                          </button>
                         )}
 
                         {linkedMangaId && linkedTitle && (
-                          <span
+                          <button
+                            type="button"
                             onClick={() =>
                               onOpenManga
                                 ? onOpenManga(linkedMangaId)
@@ -321,7 +327,7 @@ export function CritiquesView({
                             title="Открыть мангу"
                           >
                             {linkedTitle}
-                          </span>
+                          </button>
                         )}
 
                         {c.comments_count !== undefined &&

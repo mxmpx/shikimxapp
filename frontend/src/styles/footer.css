@@ -65,6 +65,8 @@
 }
 
 .mx-footer-submit {
+  min-height: 36px;
+  min-width: 36px;
   background: transparent;
   border: none;
   color: #f5f4ef;
@@ -94,7 +96,7 @@
 }
 
 .mx-footer-meta {
-  margin-top: 56px;
+  margin-top: 24px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -110,6 +112,9 @@
 }
 
 .mx-footer-meta-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
   background: none;
   border: none;
   padding: 0;
@@ -126,7 +131,7 @@
 }
 
 .mx-footer-copy {
-  color: rgba(255, 255, 255, 0.42);
+  color: rgba(255, 255, 255, 0.76);
 }
 
 .mx-footer-col-title {
@@ -172,7 +177,6 @@
   display: flex;
   justify-content: center;
   user-select: none;
-  pointer-events: none;
   margin-top: 12px;
   padding: 0 8px;
 }
@@ -189,9 +193,20 @@
 }
 
 .mx-footer-letter {
+  min-width: 24px;
   display: inline-block;
-  padding-top: 0.08em;
+  padding: 0.08em 0 0;
+  margin: 0;
+  border: none;
+  font: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
+  background-color: transparent;
+  cursor: default;
   color: transparent;
+  transition:
+    filter 0.14s ease,
+    opacity 0.14s ease;
   background-image: radial-gradient(
     circle at 50% 50%,
     rgba(243, 242, 237, 0.04) 0%,
@@ -203,7 +218,181 @@
   background-position: 50% 50%;
   background-clip: text;
   -webkit-background-clip: text;
-  will-change: background-position;
+  will-change: background-position, opacity;
+}
+
+.mx-footer-letter.is-pressed {
+  filter: brightness(0.12);
+  opacity: 0.18;
+}
+
+.mx-footer-letter:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 10px;
+}
+
+.mx-pasxalko-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  background: #000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mx-pasxalko-video {
+  width: 100vw;
+  height: 100dvh;
+  object-fit: contain;
+  display: block;
+  background: #000;
+}
+
+.mx-pasxalko-close {
+  position: fixed;
+  top: 18px;
+  right: 22px;
+  z-index: 100000;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgb(255 255 255 / 24%);
+  background: rgb(0 0 0 / 60%);
+  color: #fff;
+  font-size: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease;
+}
+
+.mx-pasxalko-close:hover {
+  background: rgb(255 255 255 / 16%);
+  border-color: rgb(255 255 255 / 45%);
+}
+
+/* ── New Year Easter Egg (Jingle Bells) ── */
+.mx-newyear-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 9500;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.mx-newyear-garland {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 22px;
+  display: flex;
+  justify-content: space-around;
+  align-items: flex-start;
+  padding: 0 12px;
+  border-top: 2px solid rgb(255 255 255 / 16%);
+}
+
+.mx-newyear-bulb {
+  width: 10px;
+  height: 14px;
+  border-radius: 50% 50% 60% 60%;
+  margin-top: 2px;
+  animation: mx-garland-twinkle 1.8s ease-in-out infinite alternate;
+}
+
+@keyframes mx-garland-twinkle {
+  0% {
+    opacity: 0.4;
+    transform: scale(0.88);
+  }
+
+  100% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+.mx-newyear-snow {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+.mx-newyear-flake {
+  position: absolute;
+  top: -12px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 8px rgb(255 255 255 / 70%);
+  animation-name: mx-snow-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+@keyframes mx-snow-fall {
+  0% {
+    transform: translate3d(0, -10px, 0);
+  }
+
+  50% {
+    transform: translate3d(24px, 50dvh, 0);
+  }
+
+  100% {
+    transform: translate3d(-16px, 104dvh, 0);
+  }
+}
+
+.mx-newyear-banner {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: rgb(15 18 30 / 88%);
+  border: 1px solid rgb(251 191 36 / 45%);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 45%);
+  color: #fef3c7;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.mx-newyear-close {
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid rgb(255 255 255 / 18%);
+  background: rgb(255 255 255 / 8%);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mx-newyear-close:hover {
+  background: rgb(255 255 255 / 16%);
+}
+
+@media (width <= 768px) {
+  .mx-footer {
+    padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .mx-footer-list button,
+  .mx-footer-list a {
+    min-height: 30px;
+    display: inline-flex;
+    align-items: center;
+  }
 }
 
 .mx-footer-letter-0 {
@@ -351,6 +540,42 @@ html[data-reduced-motion='true'] .mx-footer-letter {
   }
 
   .mx-footer-inner {
-    padding: 44px 18px 28px;
+    padding: 24px 18px 12px;
+  }
+
+  .mx-footer-grid {
+    gap: 16px 20px;
+  }
+
+  .mx-footer-heading {
+    margin-bottom: 10px;
+  }
+
+  .mx-footer-col-title {
+    margin-bottom: 6px;
+  }
+
+  .mx-footer-list {
+    gap: 2px;
+  }
+
+  .mx-footer-meta {
+    margin-top: 12px;
+    gap: 4px 12px;
+  }
+
+  .mx-footer-wordmark-wrap {
+    margin-top: 0;
+    padding-bottom: 6px;
+  }
+
+  .mx-footer-wordmark {
+    font-size: clamp(2.5rem, 18.5vw, 8rem);
+    line-height: 1.05;
+    transform: none;
+  }
+
+  .modal-unified-scroll .mx-footer {
+    padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
   }
 }

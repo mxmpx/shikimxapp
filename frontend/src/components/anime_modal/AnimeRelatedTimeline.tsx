@@ -7,21 +7,24 @@ interface RelatedItem {
   kind: string
   relation?: string
   image: string
+  url?: string
 }
 
 interface AnimeRelatedTimelineProps {
   related?: RelatedItem[]
+  onOpenAnime?: (id: number) => void
+  onOpenManga?: (id: number) => void
 }
 
 export function relationColor(rel?: string) {
-  if (rel === 'Сиквел') {
+  if (rel === 'Сиквел' || rel === 'Продолжение') {
     return {
       bg: 'rgba(209,153,255,0.16)',
       fg: '#d199ff',
       border: 'rgba(209,153,255,0.3)',
     }
   }
-  if (rel === 'Приквел') {
+  if (rel === 'Приквел' || rel === 'Предыстория') {
     return {
       bg: 'rgba(56,189,248,0.16)',
       fg: '#38bdf8',
@@ -36,153 +39,85 @@ export function relationColor(rel?: string) {
     }
   }
   return {
-    bg: 'rgba(251,191,36,0.16)',
+    bg: 'rgba(251,191,36,0.14)',
     fg: '#fbbf24',
-    border: 'rgba(251,191,36,0.3)',
+    border: 'rgba(251,191,36,0.28)',
   }
 }
 
-export function AnimeRelatedTimeline({ related }: AnimeRelatedTimelineProps) {
+export function AnimeRelatedTimeline({
+  related,
+  onOpenAnime,
+  onOpenManga,
+}: AnimeRelatedTimelineProps) {
   if (!related || related.length === 0) {
     return null
+  }
+
+  const handleOpen = (item: RelatedItem) => {
+    const isManga = Boolean(
+      item.url &&
+      (item.url.includes('/mangas/') || item.url.includes('/ranobe/'))
+    )
+    if (isManga && onOpenManga) {
+      onOpenManga(Number(item.id))
+    } else if (!isManga && onOpenAnime) {
+      onOpenAnime(Number(item.id))
+    }
   }
 
   return (
     <div className="reveal-on-scroll">
       <SectionLabel icon="ti ti-git-fork">
-        ХРОНОЛОГИЯ И СВЯЗАННЫЕ ТАЙТЛЫ
+        {`СВЯЗАННЫЕ ТАЙТЛЫ (${related.length})`}
       </SectionLabel>
-      <div style={{ display: 'flex', flexDirection: 'column' }}>
-        {related.map((item, idx) => {
-          const rc = relationColor(item.relation)
-          const isMain = item.relation === 'Основное'
+      <div className="mx-related-compact-grid">
+        {related.map((item) => {
+          const badgeText =
+            item.relation &&
+            item.relation !== 'Основное' &&
+            item.relation !== item.kind
+              ? item.relation
+              : ''
+          const rc = relationColor(badgeText || item.kind)
+          const clickable = Boolean(onOpenAnime || onOpenManga)
           return (
-            <div
-              key={item.id}
-              style={{
-                display: 'flex',
-                alignItems: 'stretch',
-                width: '100%',
-                minWidth: 0,
-                maxWidth: '100%',
-                boxSizing: 'border-box',
-              }}
+            <button
+              key={`${item.id}-${item.name}`}
+              type="button"
+              className="mx-related-compact-card"
+              onClick={() => handleOpen(item)}
+              disabled={!clickable}
+              title={item.name}
             >
-              <div
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  width: 38,
-                  flexShrink: 0,
-                }}
-              >
-                <div
-                  style={{
-                    width: idx === 0 ? 0 : 2,
-                    flex: '0 0 12px',
-                    background: 'rgba(var(--accent-rgb), 0.25)',
-                  }}
-                />
-                <div
-                  style={{
-                    width: isMain ? 14 : 10,
-                    height: isMain ? 14 : 10,
-                    borderRadius: '50%',
-                    background: isMain ? '#6366f1' : 'rgba(255, 255, 255, 0.2)',
-                    border: isMain
-                      ? '2px solid #818cf8'
-                      : '1px solid rgba(255, 255, 255, 0.1)',
-                    flexShrink: 0,
-                  }}
-                />
-                <div
-                  style={{
-                    width: idx === (related.length || 1) - 1 ? 0 : 2,
-                    flex: 1,
-                    minHeight: 14,
-                    background: 'rgba(var(--accent-rgb), 0.25)',
-                  }}
-                />
-              </div>
-
-              <div
-                className="timeline-card reveal-slide-left"
-                style={{
-                  flex: 1,
-                  minWidth: 0,
-                  maxWidth: '100%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 14,
-                  padding: '10px 16px 10px 10px',
-                  margin: '4px 0',
-                  borderRadius: 14,
-                  cursor: 'pointer',
-                  boxSizing: 'border-box',
-                  background: isMain
-                    ? 'rgba(var(--accent-rgb), 0.12)'
-                    : 'var(--card-bg)',
-                  border: isMain
-                    ? '1px solid rgba(var(--accent-rgb), 0.35)'
-                    : '1px solid var(--card-border)',
-                  transition:
-                    'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease',
-                }}
-              >
-                <img
-                  src={item.image}
-                  alt={item.name}
-                  loading="lazy"
-                  decoding="async"
-                  style={{
-                    width: 44,
-                    height: 60,
-                    borderRadius: 8,
-                    objectFit: 'cover',
-                    flexShrink: 0,
-                  }}
-                />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div
-                    style={{
-                      color: 'var(--text-primary)',
-                      fontSize: 13,
-                      fontWeight: isMain ? 700 : 600,
-                      lineHeight: 1.3,
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {item.name}
-                  </div>
-                  <div
-                    style={{
-                      color: 'var(--text-dim)',
-                      fontSize: 11,
-                      marginTop: 3,
-                    }}
-                  >
-                    {item.kind}
-                  </div>
+              <img
+                src={item.image}
+                alt={item.name}
+                loading="lazy"
+                decoding="async"
+                className="mx-related-compact-img"
+              />
+              <div className="mx-related-compact-body">
+                <div className="mx-related-compact-title">{item.name}</div>
+                <div className="mx-related-compact-meta">
+                  {item.kind && (
+                    <span
+                      className="mx-related-compact-badge"
+                      style={{
+                        background: rc.bg,
+                        color: rc.fg,
+                        borderColor: rc.border,
+                      }}
+                    >
+                      {item.kind}
+                    </span>
+                  )}
+                  {badgeText && (
+                    <span className="mx-related-compact-sub">{badgeText}</span>
+                  )}
                 </div>
-                <span
-                  style={{
-                    padding: '4px 12px',
-                    borderRadius: 999,
-                    fontSize: 11,
-                    fontWeight: 600,
-                    flexShrink: 0,
-                    background: rc.bg,
-                    color: rc.fg,
-                    border: `1px solid ${rc.border}`,
-                  }}
-                >
-                  {item.relation || 'Основное'}
-                </span>
               </div>
-            </div>
+            </button>
           )
         })}
       </div>

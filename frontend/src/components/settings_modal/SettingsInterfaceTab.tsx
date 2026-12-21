@@ -1,3 +1,4 @@
+import { DeviceSettings } from '../DeviceSettings'
 import React from 'react'
 import { AllUserSettings, StartTabId } from '../../utils/userSettings'
 import { SwitchRow } from './SettingsSwitchRow'
@@ -25,6 +26,7 @@ export function SettingsInterfaceTab({
 }: SettingsInterfaceTabProps) {
   return (
     <div className="mx-set-stack">
+      <DeviceSettings />
       <div className="mx-set-card">
         <div className="mx-set-row">
           <div className="mx-set-row-info">

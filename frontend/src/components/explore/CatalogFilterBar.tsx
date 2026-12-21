@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useState } from 'react'
 
 interface CatalogFilterBarProps {
   genre: string
@@ -31,8 +31,14 @@ export function CatalogFilterBar({
   setOrder,
   onRandomAnime,
 }: CatalogFilterBarProps) {
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
+  const activeFilterCount = [genre, season, kind, status, score].filter(
+    Boolean
+  ).length
+
   return (
     <div
+      className="mx-catalog-filter-card"
       style={{
         background: 'var(--card-bg)',
         border: '1px solid var(--card-border)',
@@ -46,9 +52,9 @@ export function CatalogFilterBar({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          marginBottom: 16,
+          marginBottom: 12,
           flexWrap: 'wrap',
-          gap: 12,
+          gap: 10,
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -67,41 +73,55 @@ export function CatalogFilterBar({
             Каталог аниме
           </h2>
         </div>
-        <button
-          onClick={onRandomAnime}
-          className="touch-btn"
-          style={{
-            padding: '7px 14px',
-            minHeight: 44,
-            borderRadius: 8,
-            border: '1px solid rgba(255, 255, 255, 0.12)',
-            background: 'rgba(255, 255, 255, 0.04)',
-            color: 'var(--text-primary)',
-            fontSize: 12.5,
-            fontWeight: 600,
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6,
-            transition: 'background 0.15s ease',
-          }}
-          onMouseEnter={(e) =>
-            (e.currentTarget.style.background = 'rgba(255, 255, 255, 0.08)')
-          }
-          onMouseLeave={(e) =>
-            (e.currentTarget.style.background = 'rgba(255, 255, 255, 0.04)')
-          }
-        >
-          <i
-            className="ti ti-arrows-shuffle"
-            style={{ color: 'var(--text-dim)' }}
-          />
-          <span>Случайное аниме</span>
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <button
+            type="button"
+            onClick={() => setMobileFiltersOpen((v) => !v)}
+            className={`touch-btn mx-filter-mobile-toggle ${mobileFiltersOpen ? 'active' : ''}`}
+            aria-expanded={mobileFiltersOpen}
+          >
+            <i className="ti ti-adjustments-horizontal" />
+            <span>
+              Фильтры{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
+            </span>
+          </button>
+          <button
+            onClick={onRandomAnime}
+            className="touch-btn"
+            style={{
+              padding: '7px 14px',
+              minHeight: 44,
+              borderRadius: 8,
+              border: '1px solid rgba(255, 255, 255, 0.12)',
+              background: 'rgba(255, 255, 255, 0.04)',
+              color: 'var(--text-primary)',
+              fontSize: 12.5,
+              fontWeight: 600,
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              transition: 'background 0.15s ease',
+            }}
+            onMouseEnter={(e) =>
+              (e.currentTarget.style.background = 'rgba(255, 255, 255, 0.08)')
+            }
+            onMouseLeave={(e) =>
+              (e.currentTarget.style.background = 'rgba(255, 255, 255, 0.04)')
+            }
+          >
+            <i
+              className="ti ti-arrows-shuffle"
+              style={{ color: 'var(--text-dim)' }}
+            />
+            <span>Случайное аниме</span>
+          </button>
+        </div>
       </div>
 
       {/* 6 Filter Selects Bar */}
       <div
+        className={`mx-catalog-filters-grid ${mobileFiltersOpen ? 'is-mobile-open' : ''}`}
         style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',

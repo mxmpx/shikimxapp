@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react'
-import { TabKey } from '../header/NavigationTabs'
+import { useDevice } from '../../utils/device'
+import { TAB_CONFIG, TabKey } from '../header/NavigationTabs'
 import { MobileNavSheet } from './MobileNavSheet'
 
 interface BottomNavProps {
@@ -17,6 +18,19 @@ export function BottomNav({
   onOpenAbout,
   onOpenStats,
 }: BottomNavProps) {
+  const shortcut = useDevice().shortcut as TabKey
+  const activeShortcut =
+    shortcut === 'forum' ? isForum() : activeTab === shortcut
+  function isForum() {
+    return [
+      'forum',
+      'clubs',
+      'collections',
+      'critiques',
+      'articles',
+      'users',
+    ].includes(activeTab)
+  }
   const [sheetOpen, setSheetOpen] = useState(false)
   const lastCatalogTabRef = useRef<TabKey>('catalog-anime')
 
@@ -33,22 +47,16 @@ export function BottomNav({
 
   const isMain = activeTab === 'profile'
   const isCatalog =
-    activeTab === 'catalog-anime' ||
-    activeTab === 'top100' ||
-    activeTab === 'catalog-manga' ||
-    activeTab === 'catalog-ranobe'
+    !activeShortcut &&
+    (activeTab === 'catalog-anime' ||
+      activeTab === 'top100' ||
+      activeTab === 'catalog-manga' ||
+      activeTab === 'catalog-ranobe')
   const isRates =
-    activeTab === 'rates' ||
-    activeTab === 'favourites' ||
-    activeTab === 'history'
-  const isCommunity =
-    activeTab === 'forum' ||
-    activeTab === 'clubs' ||
-    activeTab === 'collections' ||
-    activeTab === 'critiques' ||
-    activeTab === 'articles' ||
-    activeTab === 'users'
-
+    !activeShortcut &&
+    (activeTab === 'rates' ||
+      activeTab === 'favourites' ||
+      activeTab === 'history')
   return (
     <>
       <nav className="mobile-bottom-nav" aria-label="Мобильная навигация">
@@ -87,13 +95,13 @@ export function BottomNav({
 
         {/* 4. Сообщество */}
         <button
-          onClick={() => setActiveTab('forum')}
-          className={`bottom-nav-item ${isCommunity ? 'is-active' : ''}`}
-          aria-label="Форум — темы и сообщество"
-          aria-current={isCommunity ? 'page' : undefined}
+          onClick={() => setActiveTab(shortcut)}
+          className={`bottom-nav-item ${activeShortcut ? 'is-active' : ''}`}
+          aria-label={TAB_CONFIG[shortcut]?.label}
+          aria-current={activeShortcut ? 'page' : undefined}
         >
-          <i className="ti ti-messages" />
-          <span>Форум</span>
+          <i className={'ti ' + TAB_CONFIG[shortcut]?.icon} />
+          <span>{TAB_CONFIG[shortcut]?.label}</span>
         </button>
 
         {/* 5. Ещё / Все разделы */}

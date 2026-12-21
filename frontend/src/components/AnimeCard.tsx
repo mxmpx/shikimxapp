@@ -1,3 +1,4 @@
+import { bookmark, readLocal, type Bookmark } from '../utils/device'
 import React, { useEffect, useRef, useState } from 'react'
 import { CatalogItem } from '../types/anime'
 import { formatKind, formatStatus } from '../utils/formatters'
@@ -16,6 +17,17 @@ export function AnimeCard({ anime, onSelect, scheduleBadge }: AnimeCardProps) {
   const cardRef = useRef<HTMLDivElement | null>(null)
   const openTimerRef = useRef<number | null>(null)
   const closeTimerRef = useRef<number | null>(null)
+  const [saved, setSaved] = useState(() =>
+    readLocal<Bookmark[]>('mx.later', []).some((x) => x.id === anime.id)
+  )
+  useEffect(() => {
+    const update = () =>
+      setSaved(
+        readLocal<Bookmark[]>('mx.later', []).some((x) => x.id === anime.id)
+      )
+    window.addEventListener('mx.later', update)
+    return () => window.removeEventListener('mx.later', update)
+  }, [anime.id])
   const [tooltipRect, setTooltipRect] = useState<DOMRect | null>(null)
 
   const clearTimers = () => {
@@ -65,19 +77,6 @@ export function AnimeCard({ anime, onSelect, scheduleBadge }: AnimeCardProps) {
   return (
     <div
       ref={cardRef}
-      role="button"
-      tabIndex={0}
-      onClick={() => {
-        closeTooltipNow()
-        onSelect(anime.id)
-      }}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault()
-          closeTooltipNow()
-          onSelect(anime.id)
-        }
-      }}
       style={{
         display: 'flex',
         flexDirection: 'column',
@@ -101,6 +100,7 @@ export function AnimeCard({ anime, onSelect, scheduleBadge }: AnimeCardProps) {
         }
         const canHover =
           typeof window !== 'undefined' &&
+          window.innerWidth > 900 &&
           typeof window.matchMedia === 'function' &&
           window.matchMedia('(hover: hover) and (pointer: fine)').matches
         if (canHover && anime.id > 0) {
@@ -119,6 +119,15 @@ export function AnimeCard({ anime, onSelect, scheduleBadge }: AnimeCardProps) {
         scheduleCloseTooltip()
       }}
     >
+      <button
+        className="mx-open-card"
+        type="button"
+        aria-label={title}
+        onClick={() => {
+          closeTooltipNow()
+          onSelect(anime.id)
+        }}
+      />
       {/* Poster with 2/3 aspect ratio */}
       <div
         style={{
@@ -144,6 +153,22 @@ export function AnimeCard({ anime, onSelect, scheduleBadge }: AnimeCardProps) {
           }}
         />
 
+        {!anime.is_manga && anime.content_type !== 'manga' && (
+          <button
+            className="mx-action mx-later"
+            aria-label={
+              saved ? 'Убрать из отложенного' : 'Отложить на этом устройстве'
+            }
+            aria-pressed={saved}
+            onKeyDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation()
+              bookmark('mx.later', { id: anime.id, title }, true)
+            }}
+          >
+            {saved ? '✓' : '+'}
+          </button>
+        )}
         {/* Score Badge */}
         {Number(anime.score) > 0 ? (
           <div

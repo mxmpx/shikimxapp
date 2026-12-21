@@ -19,6 +19,7 @@ interface CommandPaletteProps {
   open: boolean
   onClose: () => void
   onSelectTab: (tab: TabKey) => void
+  onOpenManga: (id: number) => void
   onOpenAnime: (id: number) => void
   onOpenSettings: () => void
   onOpenStats: () => void
@@ -30,6 +31,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   open,
   onClose,
   onSelectTab,
+  onOpenManga,
   onOpenAnime,
   onOpenSettings,
   onOpenStats,
@@ -226,10 +228,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     const timer = window.setTimeout(() => {
       searchAnime(q, ctrl.signal)
         .then((items) => {
-          setResults(items.slice(0, 6))
+          if (!ctrl.signal.aborted) setResults(items.slice(0, 6))
         })
         .catch(() => {})
-        .finally(() => setSearching(false))
+        .finally(() => {
+          if (!ctrl.signal.aborted) setSearching(false)
+        })
     }, 220)
     return () => {
       window.clearTimeout(timer)
@@ -252,10 +256,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     const list: { key: string; run: () => void }[] = []
     for (const r of results) {
       list.push({
-        key: `anime-${r.id}`,
+        key: `${r.content_type}-${r.id}`,
         run: () => {
           onClose()
-          onOpenAnime(r.id)
+          ;(r.content_type === 'manga' ? onOpenManga : onOpenAnime)(r.id)
         },
       })
     }
@@ -263,7 +267,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       list.push({ key: a.id, run: a.run })
     }
     return list
-  }, [results, filteredActions, onClose, onOpenAnime])
+  }, [results, filteredActions, onClose, onOpenAnime, onOpenManga])
 
   useEffect(() => {
     setActiveIdx(0)
@@ -311,8 +315,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             className="mx-cmd-input"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Поиск аниме или быстрая команда..."
-            aria-label="Поиск аниме или команды"
+            placeholder="Поиск аниме, манги или быстрая команда..."
+            aria-label="Поиск аниме, манги или команды"
           />
           <kbd className="mx-kbd">Esc</kbd>
         </div>
@@ -321,17 +325,19 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           {results.length > 0 && (
             <div className="mx-cmd-section">
               <div className="mx-cmd-section-title">
-                Аниме {searching ? '• поиск...' : ''}
+                Тайтлы {searching ? '• поиск...' : ''}
               </div>
               {results.map((item, idx) => (
                 <button
-                  key={item.id}
+                  key={item.content_type + '-' + item.id}
                   type="button"
                   className={`mx-cmd-item ${activeIdx === idx ? 'is-active' : ''}`}
                   onMouseEnter={() => setActiveIdx(idx)}
                   onClick={() => {
                     onClose()
-                    onOpenAnime(item.id)
+                    ;(item.content_type === 'manga'
+                      ? onOpenManga
+                      : onOpenAnime)(item.id)
                   }}
                 >
                   <SafeImage

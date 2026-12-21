@@ -4,6 +4,7 @@
   "private": true,
   "description": "Shiki MX App - Web client for Shikimori",
   "scripts": {
+    "test:e2e": "node frontend/smoke.mjs",
     "dev": "npm --prefix frontend run dev",
     "build": "npm --prefix frontend run build",
     "lint": "npm --prefix frontend run lint",

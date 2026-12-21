@@ -1,3 +1,4 @@
+import { device } from '../../utils/device'
 import React from 'react'
 import { HlsEpisode, HlsQualitySource } from '../../api/client'
 import {
@@ -5,6 +6,25 @@ import {
   PlayerSettingsPanelProps,
 } from './PlayerSettingsPanel'
 
+function Preview({ url, time }: { url: string; time: number }) {
+  const ref = React.useRef<HTMLVideoElement>(null)
+  React.useEffect(() => {
+    const timer = setTimeout(() => {
+      if (ref.current) ref.current.currentTime = time
+    }, 140)
+    return () => clearTimeout(timer)
+  }, [url, time])
+  return (
+    <video
+      ref={ref}
+      style={{ display: 'block', width: 132, aspectRatio: '16/9' }}
+      muted
+      playsInline
+      preload="metadata"
+      src={url}
+    />
+  )
+}
 export function formatTime(sec: number): string {
   if (!Number.isFinite(sec) || sec < 0) return '0:00'
   const total = Math.floor(sec)
@@ -141,6 +161,13 @@ export const PlayerControlsBar: React.FC<PlayerControlsBarProps> = ({
       >
         {hoverTime && (
           <div className="sp-hover-time" style={{ left: hoverTime.x }}>
+            {device().preview &&
+              sources[qualityIdx] &&
+              /mp4/i.test(
+                sources[qualityIdx].type || sources[qualityIdx].url
+              ) && (
+                <Preview url={sources[qualityIdx].url} time={hoverTime.time} />
+              )}
             {formatTime(hoverTime.time)}
           </div>
         )}
@@ -227,7 +254,7 @@ export const PlayerControlsBar: React.FC<PlayerControlsBarProps> = ({
 
           <button
             type="button"
-            className="sp-icon-btn"
+            className="sp-icon-btn sp-mobile-hide"
             disabled={!hasPrev}
             onClick={onPrev}
             title="Предыдущая серия"
@@ -242,7 +269,7 @@ export const PlayerControlsBar: React.FC<PlayerControlsBarProps> = ({
             <>
               <button
                 type="button"
-                className="sp-icon-btn sp-seek-step-btn"
+                className="sp-icon-btn sp-seek-step-btn sp-mobile-hide"
                 onClick={() => seekBy(-10)}
                 title="Назад 10 сек (←)"
                 aria-label="Назад 10 секунд"
@@ -260,7 +287,7 @@ export const PlayerControlsBar: React.FC<PlayerControlsBarProps> = ({
 
               <button
                 type="button"
-                className="sp-icon-btn sp-seek-step-btn"
+                className="sp-icon-btn sp-seek-step-btn sp-mobile-hide"
                 onClick={() => seekBy(10)}
                 title="Вперёд 10 сек (→)"
                 aria-label="Вперёд 10 секунд"
@@ -280,7 +307,7 @@ export const PlayerControlsBar: React.FC<PlayerControlsBarProps> = ({
 
           <button
             type="button"
-            className="sp-icon-btn"
+            className="sp-icon-btn sp-mobile-hide"
             disabled={!hasNext}
             onClick={onNext}
             title={nextTitle}
@@ -340,7 +367,7 @@ export const PlayerControlsBar: React.FC<PlayerControlsBarProps> = ({
 
         <div className="sp-controls-right">
           {!tvMode && (
-            <div className="sp-menu-anchor">
+            <div className="sp-menu-anchor sp-mobile-hide">
               <button
                 type="button"
                 className="sp-icon-btn"
@@ -394,7 +421,7 @@ export const PlayerControlsBar: React.FC<PlayerControlsBarProps> = ({
           {!tvMode && onScreenshot && (
             <button
               type="button"
-              className="sp-icon-btn"
+              className="sp-icon-btn sp-mobile-hide"
               disabled={!episode}
               onClick={(e) => {
                 e.stopPropagation()
@@ -451,7 +478,7 @@ export const PlayerControlsBar: React.FC<PlayerControlsBarProps> = ({
           {!tvMode && (
             <button
               type="button"
-              className="sp-icon-btn"
+              className="sp-icon-btn sp-mobile-hide"
               onClick={togglePiP}
               title="Картинка в картинке (P)"
               aria-label="Картинка в картинке"
@@ -470,7 +497,7 @@ export const PlayerControlsBar: React.FC<PlayerControlsBarProps> = ({
           {!isFullscreen && (
             <button
               type="button"
-              className={`sp-icon-btn ${theaterMode ? 'sp-icon-active' : ''}`}
+              className={`sp-icon-btn sp-mobile-hide ${theaterMode ? 'sp-icon-active' : ''}`}
               onClick={toggleTheaterMode}
               title={
                 theaterMode

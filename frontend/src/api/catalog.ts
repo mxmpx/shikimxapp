@@ -34,6 +34,7 @@ export async function searchAnime(
 }
 
 export interface FetchCatalogParams {
+  signal?: AbortSignal
   page?: number
   genre?: string
   season?: string
@@ -103,7 +104,7 @@ export async function fetchCatalog(
   const cached = getCatalogCache<CatalogItem[]>(url)
   if (cached) return cached
 
-  const res = await fetch(url)
+  const res = await fetch(url, { signal: p.signal })
   if (!res.ok) {
     throw new Error(`Ошибка загрузки каталога (${res.status})`)
   }

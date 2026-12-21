@@ -76,6 +76,12 @@ jobs:
         run: |
           npm --prefix frontend run build
 
+      - name: Desktop and mobile playback smoke tests
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+
   manga-bridge-build:
     name: Manga Bridge (Kotlin JVM)
     runs-on: ubuntu-latest

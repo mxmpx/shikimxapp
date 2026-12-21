@@ -58,35 +58,6 @@ interface AnimeInfoDetailsProps {
   anime: AnimeDetail
 }
 
-function formatNextEpisodeInfo(
-  iso?: string | null,
-  episodesAired?: number
-): { episodeNum: number; dateLabel: string; relativeLabel: string } | null {
-  if (!iso) return null
-  const ts = Date.parse(iso)
-  if (Number.isNaN(ts)) return null
-  const diffMs = ts - Date.now()
-  if (diffMs < -3600 * 1000) return null
-  const dt = new Date(ts)
-  const dateLabel = dt.toLocaleDateString('ru-RU', {
-    day: 'numeric',
-    month: 'long',
-  })
-  const diffHours = Math.max(0, Math.round(diffMs / 3600000))
-  let relativeLabel = 'скоро'
-  if (diffHours < 1) relativeLabel = 'меньше часа'
-  else if (diffHours < 24) relativeLabel = `через ${diffHours} ч.`
-  else {
-    const days = Math.ceil(diffHours / 24)
-    relativeLabel = `через ${days} дн.`
-  }
-  return {
-    episodeNum: (episodesAired || 0) + 1,
-    dateLabel,
-    relativeLabel,
-  }
-}
-
 const STATUS_DIST_LABELS: Record<string, { label: string; color: string }> = {
   planned: { label: 'Запланировано', color: '#818cf8' },
   watching: { label: 'Смотрю', color: '#38bdf8' },
@@ -108,11 +79,6 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
   const safeDescription = useMemo(
     () => sanitizeHtml(anime.description || ''),
     [anime.description]
-  )
-
-  const nextEpInfo = useMemo(
-    () => formatNextEpisodeInfo(anime.next_episode_at, anime.episodes_aired),
-    [anime.next_episode_at, anime.episodes_aired]
   )
 
   const altNames = useMemo(() => {
@@ -482,29 +448,6 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
           </div>
         )}
       </div>
-
-      {/* ── Next Episode Countdown Banner (Ongoing) ── */}
-      {nextEpInfo && (
-        <div className="mx-next-ep-banner reveal-on-scroll">
-          <div className="mx-next-ep-left">
-            <i className="ti ti-calendar-clock" />
-            <div>
-              <div className="mx-next-ep-title">
-                Дата выхода следующей серии
-              </div>
-              <div className="mx-next-ep-sub">По расписанию трансляции</div>
-            </div>
-          </div>
-          <div className="mx-next-ep-right">
-            <span className="mx-next-ep-num">
-              {nextEpInfo.episodeNum} серия
-            </span>
-            <span className="mx-next-ep-date">
-              {nextEpInfo.dateLabel} · {nextEpInfo.relativeLabel}
-            </span>
-          </div>
-        </div>
-      )}
 
       {/* ── Synopsis / Description ── */}
       {anime.description && (

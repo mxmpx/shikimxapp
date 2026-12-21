@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { isEditableEventTarget } from '../../utils/keyboard'
 import { formatTime } from './PlayerControlsBar'
 
 interface MiniShikiPlayerProps {
@@ -60,16 +61,7 @@ export function MiniShikiPlayer({
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return
-      const target = e.target as HTMLElement | null
-      if (
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable)
-      ) {
-        return
-      }
+      if (isEditableEventTarget(e)) return
 
       const v = videoRef.current
       if (!v) return

@@ -1,0 +1,201 @@
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright'
+import { createServer } from 'vite'
+const server = await createServer({
+  mode: 'smoke',
+  root: import.meta.dirname,
+  server: { host: '127.0.0.1', port: 0 },
+})
+await server.listen()
+let browser
+try {
+  browser = await chromium.launch({
+    channel: process.env.MX_BROWSER || undefined,
+  })
+  for (const width of [1366, 390]) {
+    const page = await browser.newPage({ viewport: { width, height: 850 } })
+    page.setDefaultTimeout(6500)
+    const errors = []
+    page.on('pageerror', (e) => {
+      errors.push(e.message)
+      console.error(e.message)
+    })
+    page.on('console', (m) => {
+      if (m.type() === 'error' && m.text().includes('Error:'))
+        console.error(m.text().slice(0, 220))
+    })
+    const item = {
+      id: 42,
+      title: 'Тест',
+      image: '',
+      episode: 3,
+      time: 321,
+      duration: 1400,
+      translation: 'AniLibria',
+    }
+    let saved
+    await page.route('**/*', async (route) => {
+      const req = route.request()
+      const { origin, pathname } = new URL(req.url())
+      if (origin !== new URL(server.resolvedUrls.local[0]).origin)
+        return route.abort()
+      if (pathname.startsWith('/static/')) return route.fulfill({ status: 204 })
+      if (!pathname.startsWith('/api/')) return route.continue()
+      if (pathname.endsWith('/members')) errors.push('unneeded members request')
+      if (pathname === '/api/continue_watching' && req.method() === 'POST')
+        saved = req.postDataJSON()
+      const data = {
+        '/api/profile': { authenticated: false },
+        '/api/continue_watching': [{ ...item, ep: 3 }],
+        '/api/anime/42': {
+          id: 42,
+          name: 'Test',
+          russian: 'Тест',
+          episodes: 12,
+          genres: [],
+          studios: [],
+          roles: [],
+          related: [],
+          video: [],
+          external_links: [],
+          screenshots: [],
+        },
+        '/api/anime/42/hls': {
+          found: true,
+          episodes: [
+            {
+              id: 3,
+              ordinal: 3,
+              sources: [
+                { label: 'auto', type: 'mp4', url: '/unexpected.mp4' },
+                { label: '1080p', type: 'mp4', url: '/broken.mp4' },
+                { label: '720p', type: 'mp4', url: '/demo.mp4' },
+              ],
+            },
+          ],
+        },
+        '/api/catalog': [],
+        '/api/calendar': [],
+      }
+      return route.fulfill({ json: data[pathname] || {} })
+    })
+    await page.addInitScript((item) => {
+      localStorage.setItem('shikimx_quality_pref_v1', '1080p')
+      localStorage.setItem('shikimx_continue_watching', JSON.stringify([item]))
+      const proto = HTMLMediaElement.prototype
+      Object.defineProperty(proto, 'duration', {
+        get() {
+          return 1400
+        },
+      })
+      Object.defineProperty(proto, 'src', {
+        set(url) {
+          if (url === '/unexpected.mp4' && !this.dataset.retried)
+            throw Error('wrong initial quality')
+          if (url === '/broken.mp4') {
+            this.dataset.retried = 'true'
+            queueMicrotask(() => this.dispatchEvent(new Event('error')))
+            return
+          }
+          queueMicrotask(() => this.dispatchEvent(new Event('loadedmetadata')))
+        },
+      })
+      proto.play = async function () {
+        this.dispatchEvent(new Event('play'))
+        this.dispatchEvent(new Event('playing'))
+      }
+    }, item)
+    await page.goto(server.resolvedUrls.local[0])
+    await page.getByRole('button', { name: 'Продолжить Тест' }).click()
+    const video = page.locator('video.sp-video')
+    await video.waitFor()
+    await page.waitForFunction(
+      () => document.querySelector('video.sp-video')?.currentTime === 321
+    )
+    assert.equal(await video.getAttribute('data-retried'), 'true')
+    if (width === 390) {
+      const episode = page.getByRole('combobox', { name: /^Серия:/ })
+      await episode.click()
+      const dropdown = page.locator('.mx2-dropdown-menu').filter({
+        has: page.getByRole('listbox', { name: 'Серия', exact: true }),
+      })
+      await dropdown.waitFor()
+      const overlap = await dropdown.evaluate((menu) => {
+        const field = document.querySelector(
+          '.player-dropdowns-bar [aria-label^="Озвучка"]'
+        )
+        const bounds = menu.getBoundingClientRect()
+        const adjacent = field.getBoundingClientRect()
+        const x = adjacent.left + adjacent.width / 2
+        const y = adjacent.top + adjacent.height / 2
+        return (
+          y > bounds.top &&
+          y < bounds.bottom &&
+          menu.contains(document.elementFromPoint(x, y))
+        )
+      })
+      assert(overlap, 'The episode menu must cover the dub selector')
+      await page.keyboard.press('Escape')
+      for (const name of [/^Озвучка/, /^Источник/]) {
+        const picker = page.getByRole('combobox', { name })
+        await picker.click()
+        await page
+          .getByRole('option', { selected: true })
+          .click({ trial: true })
+        await page.keyboard.press('Escape')
+      }
+    }
+    await video.evaluate((v) => {
+      v.currentTime = 378
+      v.dispatchEvent(new Event('pause'))
+    })
+    await page.getByRole('button', { name: 'Мини-плеер', exact: true }).click()
+    await page.locator('.mx-docked video.sp-video').waitFor()
+    await page.keyboard.press('Control+k')
+    await page
+      .locator('.mx-cmd-item')
+      .filter({ hasText: 'Каталог аниме' })
+      .first()
+      .click()
+    await page.waitForURL('**/#catalog-anime')
+    assert.equal(await video.evaluate((v) => v.currentTime), 378)
+    const box = await video.boundingBox()
+    assert(
+      box && box.x >= -1 && box.x + box.width <= width + 1 && box.height > 80
+    )
+    await page.getByRole('button', { name: 'Развернуть', exact: true }).click()
+    if (width === 390) {
+      const fullWidth = await video.boundingBox()
+      assert(
+        fullWidth && Math.abs(fullWidth.x) <= 1 && fullWidth.width >= width - 2
+      )
+    }
+    assert.equal(
+      await page.getByRole('button', { name: /Таймер сна/ }).count(),
+      0
+    )
+    const settings = page.getByRole('button', {
+      name: 'Настройки плеера',
+      exact: true,
+    })
+    await settings.click()
+    await page.getByRole('button', { name: /Таймер сна/ }).click()
+    await page.getByRole('button', { name: '15 мин', exact: true }).click()
+    await settings.click()
+    await page.getByRole('button', { name: /Таймер сна 15 мин/ }).click()
+    assert.equal(
+      await page
+        .getByRole('button', { name: /15 мин/ })
+        .getAttribute('aria-pressed'),
+      'true'
+    )
+    assert.equal(saved?.episode, 3)
+    assert.equal(saved?.time, 378)
+    assert.deepEqual(errors, [])
+    console.log('OK', width)
+    await page.close()
+  }
+} finally {
+  await browser?.close()
+  await server.close()
+}

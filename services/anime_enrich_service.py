@@ -6,8 +6,10 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from html.parser import HTMLParser
+from urllib.parse import quote, urlparse
 
 import requests
+from requests.adapters import HTTPAdapter
 
 from database import get_connection
 from services.api_client import fetch_graphql
@@ -15,7 +17,11 @@ from services.cache_utils import BoundedDict
 
 logger = logging.getLogger("shikimxapp.enrich")
 
-_CACHE_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "cache")
+_DEFAULT_CACHE_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "cache")
+_CACHE_DIR = (
+    os.getenv("ENRICH_CACHE_DIR")
+    or ("/tmp/shikimx_cache" if os.getenv("VERCEL") else _DEFAULT_CACHE_DIR)
+)
 _FRIBB_URL = "https://raw.githubusercontent.com/Fribb/anime-lists/master/anime-list-mini.json"
 _FRIBB_CACHE_PATH = os.path.join(_CACHE_DIR, "fribb_anime_lists.json")
 _WATCH_ORDER_URL = (
@@ -26,9 +32,15 @@ _WATCH_ORDER_CACHE_PATH = os.path.join(_CACHE_DIR, "watch_order_api.json")
 _STATIC_TTL = 7 * 86400  # 7 days
 
 _HTTP_HEADERS = {
-    "User-Agent": "ShikiMXApp/2.13 (+https://github.com/mxmpx/shikimxapp)",
+    "User-Agent": "ShikiMXApp/2.14 (+https://shikimxapp.online)",
     "Accept": "application/json",
 }
+
+_http_session = requests.Session()
+_http_adapter = HTTPAdapter(pool_connections=16, pool_maxsize=32)
+_http_session.mount("https://", _http_adapter)
+_http_session.mount("http://", _http_adapter)
+_http_session.headers.update(_HTTP_HEADERS)
 
 _fribb_lock = threading.Lock()
 _fribb_by_mal: dict[int, dict] | None = None
@@ -39,6 +51,8 @@ _wo_by_mal: dict[int, dict] | None = None
 _wo_loaded_at = 0.0
 
 _enrich_ram = BoundedDict(maxsize=400)
+_artwork_ram = BoundedDict(maxsize=600)
+_section_ram = BoundedDict(maxsize=800)
 _anizip_ram = BoundedDict(maxsize=400)
 _aniskip_ram = BoundedDict(maxsize=1200)
 _sakuga_ram = BoundedDict(maxsize=300)
@@ -162,11 +176,11 @@ def get_anizip_data(mal_id: int) -> dict:
         "episodes": {},
     }
     try:
-        resp = requests.get(
+        resp = _http_session.get(
             "https://api.ani.zip/mappings",
             params={"mal_id": mal_id},
             headers=_HTTP_HEADERS,
-            timeout=5,
+            timeout=3.5,
         )
         if resp.status_code == 200:
             raw = resp.json()
@@ -236,6 +250,38 @@ def get_anizip_data(mal_id: int) -> dict:
 
 # ─── 3. AniList GraphQL (Banner, Accent Color, Weighted Spoiler-Guarded Tags) ───
 
+def _fetch_anilist_artwork(mal_id: int) -> dict:
+    """Минимальный GraphQL-запрос к AniList только за баннером и акцентным цветом."""
+    query = """
+    query ($idMal: Int) {
+      Media(idMal: $idMal, type: ANIME) {
+        bannerImage
+        coverImage { color }
+      }
+    }
+    """
+    try:
+        resp = _http_session.post(
+            "https://graphql.anilist.co",
+            json={"query": query, "variables": {"idMal": int(mal_id)}},
+            headers=_HTTP_HEADERS,
+            timeout=3.5,
+        )
+        if resp.status_code != 200:
+            return {}
+        media = ((resp.json() or {}).get("data") or {}).get("Media")
+        if not isinstance(media, dict):
+            return {}
+        cover = media.get("coverImage") if isinstance(media.get("coverImage"), dict) else {}
+        return {
+            "banner_image": str(media.get("bannerImage") or "").strip(),
+            "accent_color": str(cover.get("color") or "").strip(),
+        }
+    except Exception as exc:
+        logger.debug("AniList artwork fetch failed for %s: %s", mal_id, exc)
+        return {}
+
+
 def _fetch_anilist_meta(mal_id: int) -> dict:
     query = """
     query ($idMal: Int) {
@@ -249,11 +295,11 @@ def _fetch_anilist_meta(mal_id: int) -> dict:
     }
     """
     try:
-        resp = requests.post(
+        resp = _http_session.post(
             "https://graphql.anilist.co",
             json={"query": query, "variables": {"idMal": int(mal_id)}},
             headers=_HTTP_HEADERS,
-            timeout=5,
+            timeout=4.5,
         )
         if resp.status_code != 200:
             return {}
@@ -298,11 +344,11 @@ def _fetch_fanart_tmdb_artwork(cross_ids: dict) -> dict:
     tvdb_id = cross_ids.get("thetvdb_id")
     if fanart_key and tvdb_id:
         try:
-            r = requests.get(
+            r = _http_session.get(
                 f"https://webservice.fanart.tv/v3/tv/{int(tvdb_id)}",
                 params={"api_key": fanart_key},
                 headers=_HTTP_HEADERS,
-                timeout=5,
+                timeout=3.5,
             )
             if r.status_code == 200:
                 data = r.json()
@@ -320,11 +366,11 @@ def _fetch_fanart_tmdb_artwork(cross_ids: dict) -> dict:
     tmdb_id = cross_ids.get("themoviedb_id")
     if tmdb_key and tmdb_id and (not out["backdrop"] or not out["clearlogo"]):
         try:
-            r = requests.get(
+            r = _http_session.get(
                 f"https://api.themoviedb.org/3/tv/{int(tmdb_id)}/images",
                 params={"api_key": tmdb_key},
                 headers=_HTTP_HEADERS,
-                timeout=5,
+                timeout=3.5,
             )
             if r.status_code == 200:
                 data = r.json()
@@ -868,5 +914,174 @@ def get_anime_enrichment(
     ttl = 86400
     with _ram_lock:
         _enrich_ram[anime_id] = {"data": result, "exp": now + ttl}
+    _sqlite_cache_set(cache_key, result, ttl)
+    return result
+
+
+_ARTWORK_PROXY_SUFFIXES = (
+    ".anilist.co",
+    ".thetvdb.com",
+    ".fanart.tv",
+    ".tmdb.org",
+    ".kitsu.app",
+    ".kitsu.io",
+    ".myanimelist.net",
+    ".shikimori.one",
+    ".shikimori.io",
+    ".shikimori.me",
+)
+
+
+def _proxy_artwork_url(url: str) -> str:
+    """Оборачивает внешний URL баннера/логотипа в локальный дисковый кэш-прокси /cache/img."""
+    raw = (url or "").strip()
+    if not raw or raw.startswith("/"):
+        return raw
+    try:
+        parsed = urlparse(raw)
+        host = (parsed.hostname or "").lower()
+        if parsed.scheme in ("http", "https") and any(
+            host == s.lstrip(".") or host.endswith(s) for s in _ARTWORK_PROXY_SUFFIXES
+        ):
+            return f"/cache/img?url={quote(raw, safe='')}"
+    except Exception:
+        pass
+    return raw
+
+
+# ─── Fast Dedicated Artwork Endpoint (Banner & Clearlogo Only) ───
+
+def get_anime_artwork(anime_id: int) -> dict:
+    """Быстрая загрузка только баннера и clearlogo без тяжёлых датасетов (Fribb/WatchOrder/MangaUpdates/VNDB)."""
+    aid = int(anime_id)
+    now = time.time()
+    with _ram_lock:
+        cached = _artwork_ram.get(aid)
+        if cached and cached["exp"] > now:
+            return cached["data"]
+        full_cached = _enrich_ram.get(aid)
+        if full_cached and full_cached["exp"] > now:
+            fd = full_cached["data"]
+            return {
+                "anime_id": aid,
+                "banner_image": _proxy_artwork_url(fd.get("banner_image") or ""),
+                "backdrop_image": _proxy_artwork_url(fd.get("backdrop_image") or ""),
+                "clearlogo": _proxy_artwork_url(fd.get("clearlogo") or ""),
+                "accent_color": fd.get("accent_color") or "",
+            }
+
+    cache_key = f"anime:artwork:v2:{aid}"
+    disk = _sqlite_cache_get(cache_key)
+    if isinstance(disk, dict):
+        with _ram_lock:
+            _artwork_ram[aid] = {"data": disk, "exp": now + 3600}
+        return disk
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        f_anizip = pool.submit(get_anizip_data, aid)
+        f_anilist = pool.submit(_fetch_anilist_artwork, aid)
+        anizip = f_anizip.result()
+        anilist = f_anilist.result()
+
+    clearlogo = anizip.get("clearlogo") or ""
+    backdrop = anizip.get("fanart") or anilist.get("banner_image") or anizip.get("banner") or ""
+
+    if (not clearlogo or not backdrop) and (
+        os.getenv("FANART_API_KEY", "").strip() or os.getenv("TMDB_API_KEY", "").strip()
+    ):
+        extra_art = _fetch_fanart_tmdb_artwork(anizip.get("mappings") or {})
+        clearlogo = clearlogo or extra_art.get("clearlogo") or ""
+        backdrop = backdrop or extra_art.get("backdrop") or ""
+
+    result = {
+        "anime_id": aid,
+        "banner_image": _proxy_artwork_url(anilist.get("banner_image") or anizip.get("banner") or backdrop),
+        "backdrop_image": _proxy_artwork_url(backdrop),
+        "clearlogo": _proxy_artwork_url(clearlogo),
+        "accent_color": anilist.get("accent_color") or "",
+    }
+
+    has_art = bool(result["backdrop_image"] or result["banner_image"] or result["clearlogo"])
+    ttl = 86400 if has_art else 1800
+    with _ram_lock:
+        _artwork_ram[aid] = {"data": result, "exp": now + ttl}
+    _sqlite_cache_set(cache_key, result, ttl)
+    return result
+
+
+# ─── On-Demand Section Enrichment (Manga / Tropes / Watch Order) ───
+
+def get_anime_enrich_section(
+    anime_id: int,
+    section: str,
+    anime_name: str = "",
+    source: str = "",
+) -> dict:
+    """Точечная загрузка одной секции метаданных по клику пользователя."""
+    aid = int(anime_id)
+    sec = (section or "").strip().lower()
+    now = time.time()
+
+    with _ram_lock:
+        full_cached = _enrich_ram.get(aid)
+        if full_cached and full_cached["exp"] > now:
+            fd = full_cached["data"]
+            if sec == "manga":
+                return {
+                    "anime_id": aid,
+                    "manga_adaptation": fd.get("manga_adaptation"),
+                    "vndb": fd.get("vndb"),
+                }
+            if sec == "tropes":
+                return {"anime_id": aid, "tags": fd.get("tags") or []}
+            if sec == "watch_order":
+                return {"anime_id": aid, "watch_order": fd.get("watch_order")}
+
+        ram_key = (aid, sec)
+        sec_cached = _section_ram.get(ram_key)
+        if sec_cached and sec_cached["exp"] > now:
+            return sec_cached["data"]
+
+    cache_key = f"anime:enrich:sec:{sec}:v1:{aid}"
+    disk = _sqlite_cache_get(cache_key)
+    if isinstance(disk, dict):
+        with _ram_lock:
+            _section_ram[(aid, sec)] = {"data": disk, "exp": now + 3600}
+        return disk
+
+    if sec == "manga":
+        src_l = (source or "").lower()
+        want_vn = any(k in src_l for k in ("visual_novel", "визуальн", "новелл"))
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            f_mu = pool.submit(_fetch_mangaupdates_adaptation, anime_name) if anime_name else None
+            f_vn = pool.submit(_fetch_vndb_info, anime_name) if (want_vn and anime_name) else None
+            manga_adaptation = f_mu.result() if f_mu else None
+            vndb = f_vn.result() if f_vn else None
+        result = {
+            "anime_id": aid,
+            "manga_adaptation": manga_adaptation,
+            "vndb": vndb,
+        }
+        ttl = 86400 if (manga_adaptation or vndb) else 3600
+    elif sec == "tropes":
+        anilist = _fetch_anilist_meta(aid)
+        tags = anilist.get("tags") or []
+        result = {
+            "anime_id": aid,
+            "tags": tags,
+        }
+        ttl = 86400 if tags else 3600
+    elif sec == "watch_order":
+        watch_order = _localize_watch_order_ru(get_watch_order(aid))
+        result = {
+            "anime_id": aid,
+            "watch_order": watch_order,
+        }
+        ttl = 86400 if watch_order else 3600
+    else:
+        return get_anime_enrichment(aid, anime_name=anime_name, source=source)
+
+    with _ram_lock:
+        _section_ram[(aid, sec)] = {"data": result, "exp": now + ttl}
     _sqlite_cache_set(cache_key, result, ttl)
     return result

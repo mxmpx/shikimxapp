@@ -1,3 +1,6 @@
+import { FilterPresets } from '../components/FilterPresets'
+import { PersonalRows } from '../components/explore/PersonalRows'
+import { useDevice } from '../utils/device'
 import React, { useState, useEffect, useRef } from 'react'
 import {
   CatalogItem,
@@ -28,12 +31,14 @@ import {
 } from '../utils/userSettings'
 
 interface ExploreViewProps {
+  onResume: (item: ContinueWatchingItem) => void
   onOpenAnime: (id: number) => void
   userProfile?: UserProfile | null
   onNavigateTab?: (tab: string) => void
 }
 
 export function ExploreView({
+  onResume,
   onOpenAnime,
   userProfile,
   onNavigateTab,
@@ -102,37 +107,60 @@ export function ExploreView({
   // Load continue watching (re-sync when auth state changes)
   useEffect(() => {
     let cancelled = false
-    fetchContinueWatching(isAuthenticated)
-      .then((cont) => {
-        if (!cancelled) {
-          setContinueList(Array.isArray(cont) ? cont : [])
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setContinueList([])
-      })
+    const refresh = () =>
+      fetchContinueWatching(isAuthenticated)
+        .then((cont) => {
+          if (!cancelled) {
+            setContinueList(Array.isArray(cont) ? cont : [])
+          }
+        })
+        .catch(() => {
+          if (!cancelled) setContinueList([])
+        })
+    void refresh()
+    window.addEventListener('mx-progress', refresh)
+    window.addEventListener('focus', refresh)
     return () => {
       cancelled = true
+      window.removeEventListener('mx-progress', refresh)
+      window.removeEventListener('focus', refresh)
     }
   }, [isAuthenticated])
 
+  const [suggestions, setSuggestions] = useState<CatalogItem[]>([])
+  const catalogAbort = useRef<AbortController | null>(null)
   const catalogReqIdRef = useRef(0)
 
   // Load inline catalog (guarded against out-of-order responses)
   const loadCatalog = async (page = 1, append = false) => {
+    catalogAbort.current?.abort()
+    const controller = new AbortController()
+    catalogAbort.current = controller
     const reqId = ++catalogReqIdRef.current
     setCatalogLoading(true)
     if (!append) setCatalogError(null)
     try {
-      const items = await fetchCatalog(
+      const items = await fetchCatalog({
         page,
         genre,
         season,
         kind,
         status,
         score,
-        order
+        order,
+        signal: controller.signal,
+      })
+      if (
+        page === 1 &&
+        !genre &&
+        !season &&
+        !kind &&
+        !status &&
+        !score &&
+        order === 'popularity' &&
+        !controller.signal.aborted
       )
+        setSuggestions(items)
       if (reqId !== catalogReqIdRef.current) return
       if (append) {
         setCatalogItems((prev) => [...prev, ...items])
@@ -157,6 +185,10 @@ export function ExploreView({
 
   useEffect(() => {
     loadCatalog(1, false)
+    return () => {
+      catalogReqIdRef.current++
+      catalogAbort.current?.abort()
+    }
   }, [genre, season, kind, status, score, order])
 
   // Random anime button
@@ -175,144 +207,195 @@ export function ExploreView({
     )
   }
 
+  const prefs = useDevice()
+  const enabled = prefs.order.filter((x) => !prefs.hidden.includes(x))
+  const block = (name: string, content: React.ReactNode) =>
+    enabled.includes(name) ? (
+      <div style={{ order: enabled.indexOf(name), minWidth: 0 }}>{content}</div>
+    ) : null
   const featuredAnime = onScreens[0] || null
 
   return (
-    <div className="page-container">
-      {/* 1. Continue Watching Banner */}
-      {showContinueWatching && (
-        <ContinueWatchingBanner
-          continueList={continueList}
-          onOpenAnime={onOpenAnime}
-          onDeleteContinue={handleDeleteContinue}
-        />
-      )}
-
-      {exploreError && (
-        <div
-          style={{
-            marginBottom: 24,
-            padding: '14px 18px',
-            borderRadius: 12,
-            background: 'rgba(239, 68, 68, 0.08)',
-            border: '1px solid rgba(239, 68, 68, 0.25)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 12,
-            flexWrap: 'wrap',
-          }}
-        >
-          <span style={{ color: '#fca5a5', fontSize: 13 }}>{exploreError}</span>
-          <button
-            onClick={() => setExploreReloadTick((t) => t + 1)}
-            style={{
-              padding: '6px 12px',
-              borderRadius: 8,
-              border: '1px solid var(--border-subtle)',
-              background: 'var(--sub-bg)',
-              color: 'var(--text-primary)',
-              fontSize: 12,
-              cursor: 'pointer',
-            }}
-          >
-            Повторить
-          </button>
-        </div>
-      )}
-
-      {/* 2. Seasonal Hero Banner */}
-      {featuredAnime && (
-        <SeasonalHeroBanner
-          featuredAnime={featuredAnime}
-          onOpenAnime={onOpenAnime}
-          onRandomAnime={handleRandomAnime}
-        />
-      )}
-
-      {/* 3. News & Hot Topics Row */}
-      <NewsAndTopicsRow
-        news={news}
-        hotTopics={hotTopics}
-        onNavigateTab={onNavigateTab}
+    <div className="page-container mx-home">
+      <PersonalRows
+        items={suggestions}
+        key={userProfile?.id}
+        userId={userProfile?.id}
+        enabled={enabled}
       />
-
-      {/* 4. On-screens / seasonal ongoings & community content */}
-      <OngoingSection
-        loadingExplore={loadingExplore}
-        onScreens={onScreens}
-        updates={updates}
-        communityContent={communityContent}
-        onOpenAnime={onOpenAnime}
-        onNavigateTab={onNavigateTab}
-      />
-
-      {/* 5. Complete Anime Catalog with Filters */}
-      <section style={{ marginBottom: 40 }}>
-        <CatalogFilterBar
-          genre={genre}
-          setGenre={setGenre}
-          season={season}
-          setSeason={setSeason}
-          kind={kind}
-          setKind={setKind}
-          status={status}
-          setStatus={setStatus}
-          score={score}
-          setScore={setScore}
-          order={order}
-          setOrder={setOrder}
-          onRandomAnime={handleRandomAnime}
-        />
-
-        {catalogError && !catalogLoading && (
-          <div
-            style={{
-              marginBottom: 16,
-              padding: '12px 16px',
-              borderRadius: 10,
-              background: 'rgba(239, 68, 68, 0.08)',
-              border: '1px solid rgba(239, 68, 68, 0.25)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 12,
-            }}
-          >
-            <span style={{ color: '#fca5a5', fontSize: 13 }}>
-              {catalogError}
-            </span>
-            <button
-              onClick={() => loadCatalog(1, false)}
+      {block(
+        'Продолжить просмотр',
+        <>
+          {/* 1. Continue Watching Banner */}
+          {showContinueWatching && (
+            <ContinueWatchingBanner
+              onResume={onResume}
+              continueList={continueList}
+              onOpenAnime={onOpenAnime}
+              onDeleteContinue={handleDeleteContinue}
+            />
+          )}
+          {exploreError && (
+            <div
               style={{
-                padding: '6px 12px',
-                borderRadius: 8,
-                border: '1px solid var(--border-subtle)',
-                background: 'var(--sub-bg)',
-                color: 'var(--text-primary)',
-                fontSize: 12,
-                cursor: 'pointer',
+                marginBottom: 24,
+                padding: '14px 18px',
+                borderRadius: 12,
+                background: 'rgba(239, 68, 68, 0.08)',
+                border: '1px solid rgba(239, 68, 68, 0.25)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 12,
+                flexWrap: 'wrap',
               }}
             >
-              Повторить
-            </button>
-          </div>
-        )}
+              <span style={{ color: '#fca5a5', fontSize: 13 }}>
+                {exploreError}
+              </span>
+              <button
+                onClick={() => setExploreReloadTick((t) => t + 1)}
+                style={{
+                  padding: '6px 12px',
+                  borderRadius: 8,
+                  border: '1px solid var(--border-subtle)',
+                  background: 'var(--sub-bg)',
+                  color: 'var(--text-primary)',
+                  fontSize: 12,
+                  cursor: 'pointer',
+                }}
+              >
+                Повторить
+              </button>
+            </div>
+          )}
+        </>
+      )}
+      {block(
+        'Обложка',
+        <>
+          {/* 2. Seasonal Hero Banner */}
+          {featuredAnime && (
+            <SeasonalHeroBanner
+              featuredAnime={featuredAnime}
+              onOpenAnime={onOpenAnime}
+              onRandomAnime={handleRandomAnime}
+            />
+          )}
+        </>
+      )}
+      {block(
+        'Новости',
+        <>
+          {/* 3. News & Hot Topics Row */}
+          <NewsAndTopicsRow
+            news={news}
+            hotTopics={hotTopics}
+            onNavigateTab={onNavigateTab}
+          />
+        </>
+      )}
+      {block(
+        'Онгоинги',
+        <>
+          {/* 4. On-screens / seasonal ongoings & community content */}
+          <OngoingSection
+            loadingExplore={loadingExplore}
+            onScreens={onScreens}
+            updates={updates}
+            communityContent={communityContent}
+            onOpenAnime={onOpenAnime}
+            onNavigateTab={onNavigateTab}
+          />
+        </>
+      )}
+      {block(
+        'Каталог',
+        <>
+          {/* 5. Complete Anime Catalog with Filters */}
+          <section style={{ marginBottom: 40 }}>
+            <FilterPresets
+              id="home"
+              values={[genre, season, kind, status, score, order]}
+              apply={([g, s, k, t, r, o]) => {
+                setGenre(g)
+                setSeason(s)
+                setKind(k)
+                setStatus(t)
+                setScore(r)
+                setOrder(o)
+              }}
+            />
+            <CatalogFilterBar
+              genre={genre}
+              setGenre={setGenre}
+              season={season}
+              setSeason={setSeason}
+              kind={kind}
+              setKind={setKind}
+              status={status}
+              setStatus={setStatus}
+              score={score}
+              setScore={setScore}
+              order={order}
+              setOrder={setOrder}
+              onRandomAnime={handleRandomAnime}
+            />
 
-        <CatalogGrid
-          catalogLoading={catalogLoading}
-          catalogItems={catalogItems}
-          catalogPage={catalogPage}
-          onLoadMore={() => loadCatalog(catalogPage + 1, true)}
-          onOpenAnime={onOpenAnime}
-        />
-      </section>
+            {catalogError && !catalogLoading && (
+              <div
+                style={{
+                  marginBottom: 16,
+                  padding: '12px 16px',
+                  borderRadius: 10,
+                  background: 'rgba(239, 68, 68, 0.08)',
+                  border: '1px solid rgba(239, 68, 68, 0.25)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                }}
+              >
+                <span style={{ color: '#fca5a5', fontSize: 13 }}>
+                  {catalogError}
+                </span>
+                <button
+                  onClick={() => loadCatalog(1, false)}
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: 8,
+                    border: '1px solid var(--border-subtle)',
+                    background: 'var(--sub-bg)',
+                    color: 'var(--text-primary)',
+                    fontSize: 12,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Повторить
+                </button>
+              </div>
+            )}
 
-      {/* 6. User Profile Card Section (if logged in) */}
-      <ProfileSummarySection
-        userProfile={userProfile}
-        onNavigateTab={onNavigateTab}
-      />
+            <CatalogGrid
+              catalogLoading={catalogLoading}
+              catalogItems={catalogItems}
+              catalogPage={catalogPage}
+              onLoadMore={() => loadCatalog(catalogPage + 1, true)}
+              onOpenAnime={onOpenAnime}
+            />
+          </section>
+        </>
+      )}
+      {block(
+        'Профиль',
+        <>
+          {/* 6. User Profile Card Section (if logged in) */}
+          <ProfileSummarySection
+            userProfile={userProfile}
+            onNavigateTab={onNavigateTab}
+          />
+        </>
+      )}
     </div>
   )
 }

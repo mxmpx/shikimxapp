@@ -954,3 +954,91 @@ input[type='search']::-webkit-search-results-decoration {
   appearance: none;
   display: none;
 }
+
+/* ── 12. Mobile UX Polish (Carousels, Calendar Pills, Filters, Touch Targets) ── */
+.mx-calendar-day-pills {
+  position: sticky;
+  top: calc(var(--header-height, 56px) + 6px);
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 6px;
+  border-radius: 14px;
+  background: rgb(12 14 22 / 90%);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--card-border);
+}
+
+.mx-calendar-day-pills::-webkit-scrollbar {
+  display: none;
+}
+
+.mx-filter-mobile-toggle {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--card-border);
+  background: rgb(255 255 255 / 4%);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mx-filter-mobile-toggle.active {
+  border-color: rgba(var(--accent-rgb), 0.5);
+  background: rgba(var(--accent-rgb), 0.14);
+  color: var(--accent);
+}
+
+@media (width <= 768px) {
+  .mx-mobile-carousel {
+    display: flex !important;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 12px;
+    padding-bottom: 6px;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .mx-mobile-carousel::-webkit-scrollbar {
+    display: none;
+  }
+
+  .mx-mobile-carousel > * {
+    flex: 0 0 152px;
+    scroll-snap-align: start;
+  }
+
+  .mx-filter-mobile-toggle {
+    display: inline-flex;
+  }
+
+  .mx-catalog-filters-grid {
+    display: none !important;
+  }
+
+  .mx-catalog-filters-grid.is-mobile-open {
+    display: grid !important;
+    margin-top: 4px;
+  }
+
+  .mx-catalog-filter-card select {
+    min-height: 42px;
+    font-size: 13px;
+  }
+
+  .mx-header-actions button,
+  .mx-header-right button {
+    min-width: 40px;
+    min-height: 40px;
+  }
+}
