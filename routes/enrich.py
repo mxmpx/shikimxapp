@@ -15,18 +15,22 @@ from services.anime_enrich_service import (
 )
 from services.op_ed_service import search_songs_by_artist
 
+from routes.media import _get_safe_media_session
+
 enrich_bp = Blueprint("enrich", __name__)
 
-_ALLOWED_CLIP_HOSTS = frozenset({
-    "www.sakugabooru.com",
-    "sakugabooru.com",
-    "eudist.animemusicquiz.com",
-    "nawdist.animemusicquiz.com",
-    "naedist.animemusicquiz.com",
-    "v.animethemes.moe",
-    "a.animethemes.moe",
-})
+_ALLOWED_CLIP_HOST_MAP = {
+    "www.sakugabooru.com": "www.sakugabooru.com",
+    "sakugabooru.com": "sakugabooru.com",
+    "eudist.animemusicquiz.com": "eudist.animemusicquiz.com",
+    "nawdist.animemusicquiz.com": "nawdist.animemusicquiz.com",
+    "naedist.animemusicquiz.com": "naedist.animemusicquiz.com",
+    "v.animethemes.moe": "v.animethemes.moe",
+    "a.animethemes.moe": "a.animethemes.moe",
+}
+_ALLOWED_CLIP_HOSTS = frozenset(_ALLOWED_CLIP_HOST_MAP.keys())
 _ALLOWED_CLIP_EXTS = frozenset({".mp4", ".webm", ".mp3", ".ogg"})
+_SAFE_CLIP_PATH_RE = re.compile(r"^/[A-Za-z0-9._/%-]+$")
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-zА-Яа-яЁё0-9 _().-]+")
 
 
@@ -107,10 +111,14 @@ def download_clip_route():
 
     parsed = urlparse(raw_url)
     host = (parsed.hostname or "").lower()
-    if parsed.scheme != "https" or host not in _ALLOWED_CLIP_HOSTS:
+    canonical_host = _ALLOWED_CLIP_HOST_MAP.get(host)
+    if parsed.scheme != "https" or not canonical_host or parsed.port is not None:
         raise AppError("Недопустимый источник файла", 403)
 
     path = parsed.path or ""
+    if not _SAFE_CLIP_PATH_RE.fullmatch(path) or ".." in path or "//" in path:
+        raise AppError("Недопустимый путь файла", 400)
+
     ext = ""
     for candidate in _ALLOWED_CLIP_EXTS:
         if path.lower().endswith(candidate):
@@ -119,20 +127,26 @@ def download_clip_route():
     if not ext:
         raise AppError("Неподдерживаемый формат файла", 400)
 
-    rebuilt_url = f"https://{host}{path}"
+    rebuilt_url = f"https://{canonical_host}{path}"
     safe_base = _SAFE_FILENAME_RE.sub("", raw_name).strip(" ._-") or "clip"
     if not safe_base.lower().endswith(ext):
         safe_base = f"{safe_base[:110]}{ext}"
 
-    upstream = requests.get(
-        rebuilt_url,
-        headers={"User-Agent": "ShikiMXApp/2.13"},
-        stream=True,
-        timeout=(6, 60),
-        allow_redirects=False,
-    )
+    sess = _get_safe_media_session()
+    try:
+        upstream = sess.get(
+            rebuilt_url,
+            headers={"User-Agent": "ShikiMXApp/2.15"},
+            stream=True,
+            timeout=(6, 60),
+            allow_redirects=False,
+        )
+    except requests.RequestException:
+        sess.close()
+        raise AppError("Не удалось загрузить файл с удалённого сервера", 502)
     if upstream.status_code != 200:
         upstream.close()
+        sess.close()
         raise AppError("Не удалось загрузить файл с удалённого сервера", 502)
 
     content_type = upstream.headers.get("Content-Type") or "application/octet-stream"
@@ -145,6 +159,7 @@ def download_clip_route():
                     yield chunk
         finally:
             upstream.close()
+            sess.close()
 
     headers = {
         "Content-Disposition": f"attachment; filename*=UTF-8''{quote(safe_base)}",

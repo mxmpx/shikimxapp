@@ -430,13 +430,18 @@ def test_artwork_and_section_enrich_endpoints(client):
         res = client.get("/api/anime/9952995/artwork")
         assert res.status_code == 200
         assert "s-maxage=86400" in (res.headers.get("Cache-Control") or "")
+        from urllib.parse import parse_qs, urlparse
+
         data = res.get_json()
         assert data["clearlogo"].startswith("/cache/img?url=")
-        assert "artworks.thetvdb.com" in data["clearlogo"]
+        clearlogo_inner = parse_qs(urlparse(data["clearlogo"]).query)["url"][0]
+        assert urlparse(clearlogo_inner).hostname == "artworks.thetvdb.com"
         assert data["backdrop_image"].startswith("/cache/img?url=")
-        assert "fanart.jpg" in data["backdrop_image"]
+        backdrop_inner = parse_qs(urlparse(data["backdrop_image"]).query)["url"][0]
+        assert urlparse(backdrop_inner).path.endswith("/fanart.jpg")
         assert data["banner_image"].startswith("/cache/img?url=")
-        assert "s4.anilist.co" in data["banner_image"]
+        banner_inner = parse_qs(urlparse(data["banner_image"]).query)["url"][0]
+        assert urlparse(banner_inner).hostname == "s4.anilist.co"
 
     anilist_tags_resp = MagicMock()
     anilist_tags_resp.status_code = 200

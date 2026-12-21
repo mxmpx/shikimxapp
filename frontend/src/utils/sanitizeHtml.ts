@@ -98,7 +98,7 @@ function extractYoutubeId(rawUrl: string, fallbackId = ''): string {
     let id = ''
     if (host === 'youtu.be' || host.endsWith('.youtu.be')) {
       id = u.pathname.replace(/^\/+/, '').split('/')[0] || ''
-    } else if (host.includes('youtube.com')) {
+    } else if (host === 'youtube.com' || host.endsWith('.youtube.com')) {
       if (u.pathname.startsWith('/watch')) {
         id = u.searchParams.get('v') || ''
       } else if (
@@ -121,12 +121,9 @@ function buildVideoCardElement(doc: Document, el: Element): Element | null {
   const rawDataId = (el.getAttribute('data-video_id') || '').trim()
   const ytId = extractYoutubeId(rawHref, rawDataId)
 
-  const targetHref =
-    rawHref && isSafeHref(rawHref)
-      ? rawHref
-      : ytId
-        ? `https://www.youtube.com/watch?v=${ytId}`
-        : ''
+  const targetHref = ytId
+    ? `https://www.youtube.com/watch?v=${encodeURIComponent(ytId)}`
+    : resolveSafeImgSrc(rawHref) || ''
   if (!targetHref) return null
 
   const img = el.querySelector('img')
@@ -135,9 +132,9 @@ function buildVideoCardElement(doc: Document, el: Element): Element | null {
     img?.getAttribute('data-src') ||
     img?.getAttribute('src') ||
     ''
-  const thumbSrc =
-    resolveSafeImgSrc(rawThumb) ||
-    (ytId ? `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg` : '')
+  const thumbSrc = ytId
+    ? `https://i.ytimg.com/vi/${encodeURIComponent(ytId)}/hqdefault.jpg`
+    : resolveSafeImgSrc(rawThumb) || ''
 
   const rawTitle = (
     el.querySelector('.name')?.textContent ||
@@ -150,7 +147,7 @@ function buildVideoCardElement(doc: Document, el: Element): Element | null {
   ).trim()
 
   const card = doc.createElement('a')
-  card.setAttribute('href', targetHref)
+  card.href = targetHref
   card.setAttribute('target', '_blank')
   card.setAttribute('rel', 'noopener noreferrer')
   card.setAttribute('class', 'mx-yt-card')
@@ -159,8 +156,8 @@ function buildVideoCardElement(doc: Document, el: Element): Element | null {
   media.setAttribute('class', 'mx-yt-card-media')
   if (thumbSrc) {
     const thumb = doc.createElement('img')
-    thumb.setAttribute('src', thumbSrc)
-    thumb.setAttribute('alt', rawTitle || markerText)
+    thumb.src = thumbSrc
+    thumb.alt = rawTitle || markerText
     thumb.setAttribute('loading', 'lazy')
     thumb.setAttribute('referrerpolicy', 'no-referrer')
     thumb.setAttribute('class', 'mx-yt-card-thumb')
