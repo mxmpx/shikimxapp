@@ -984,9 +984,9 @@ def proxy_video_stream():
 
     # Fast path: serve prefetched/cached HLS segment from RAM in ~1ms and prefetch next chunks
     if not range_header and not is_m3u8_url:
-        trigger_next_prefetch(target_url)
         hit = get_cached_or_inflight_segment(target_url)
         if hit is not None:
+            trigger_next_prefetch(target_url)
             data, seg_ctype = hit
             return Response(
                 data,
@@ -1050,13 +1050,19 @@ def proxy_video_stream():
         if upstream.headers.get(h):
             resp_headers[h] = upstream.headers[h]
 
+    should_prefetch_after = not range_header and not is_m3u8
+
     def _generate():
+        completed = False
         try:
-            for chunk in upstream.iter_content(chunk_size=262144):
+            for chunk in upstream.iter_content(chunk_size=65536):
                 if chunk:
                     yield chunk
+            completed = True
         finally:
             upstream.close()
+            if completed and should_prefetch_after:
+                trigger_next_prefetch(target_url)
 
     return Response(
         stream_with_context(_generate()),

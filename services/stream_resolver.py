@@ -33,10 +33,10 @@ _SEG_CACHE = BoundedDict(maxsize=48)
 _SEG_LOCK = threading.Lock()
 _SEG_INFLIGHT: dict[str, Future] = {}
 _NEXT_SEGMENTS = BoundedDict(maxsize=2000)  # seg_url -> (referer, [next_url_1, ...])
-_PREFETCH_POOL = ThreadPoolExecutor(max_workers=10, thread_name_prefix="hls-prefetch")
+_PREFETCH_POOL = ThreadPoolExecutor(max_workers=4, thread_name_prefix="hls-prefetch")
 _SEG_TTL = 300  # 5 minutes
 _SEG_MAX_BYTES = 12 * 1024 * 1024  # Only cache segments <= 12 MB
-_PREFETCH_AHEAD = 6
+_PREFETCH_AHEAD = 2
 
 _BROWSER_UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -508,7 +508,7 @@ def get_cached_or_inflight_segment(seg_url: str) -> tuple[bytes, str] | None:
         fut = _SEG_INFLIGHT.get(seg_url)
     if fut is not None:
         try:
-            return fut.result(timeout=25)
+            return fut.result(timeout=8)
         except Exception:
             return None
     return None
@@ -548,7 +548,7 @@ def rewrite_m3u8_playlist(content: str, base_url: str, referer: str = "") -> str
                 next_slice = media_segments[idx + 1 : idx + 1 + _PREFETCH_AHEAD]
                 if next_slice:
                     _NEXT_SEGMENTS[seg_u] = (referer, next_slice)
-        for first_seg in media_segments[:6]:
+        for first_seg in media_segments[:2]:
             _schedule_prefetch(first_seg, referer)
 
     return "\n".join(out)

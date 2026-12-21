@@ -322,19 +322,19 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
         enableWorker: true,
         lowLatencyMode: false,
         startFragPrefetch: true,
-        maxBufferLength: 120,
-        maxMaxBufferLength: 300,
-        maxBufferSize: 150 * 1000 * 1000,
-        backBufferLength: 90,
-        maxBufferHole: 1.0,
-        nudgeOffset: 0.25,
-        nudgeMaxRetry: 10,
+        maxBufferLength: 30,
+        maxMaxBufferLength: 60,
+        maxBufferSize: 60 * 1000 * 1000,
+        backBufferLength: 30,
+        maxBufferHole: 0.5,
+        nudgeOffset: 0.2,
+        nudgeMaxRetry: 8,
         highBufferWatchdogPeriod: 2,
-        fragLoadingTimeOut: 25000,
-        fragLoadingMaxRetry: 6,
-        fragLoadingRetryDelay: 500,
-        fragLoadingMaxRetryTimeout: 15000,
-        manifestLoadingTimeOut: 15000,
+        fragLoadingTimeOut: 12000,
+        fragLoadingMaxRetry: 5,
+        fragLoadingRetryDelay: 300,
+        fragLoadingMaxRetryTimeout: 10000,
+        manifestLoadingTimeOut: 12000,
         manifestLoadingMaxRetry: 3,
         startPosition: resumeAt > 0 ? resumeAt : -1,
       })
@@ -466,15 +466,42 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
     showControlsTemporarily()
   }, [showControlsTemporarily])
 
+  const seekToTime = useCallback((target: number) => {
+    const v = videoRef.current
+    if (!v) return
+    const maxTime =
+      Number.isFinite(v.duration) && v.duration > 0 ? v.duration : target
+    const clamped = Math.max(0, Math.min(maxTime, target))
+
+    let inBuffered = false
+    for (let i = 0; i < v.buffered.length; i += 1) {
+      if (clamped >= v.buffered.start(i) && clamped <= v.buffered.end(i)) {
+        inBuffered = true
+        break
+      }
+    }
+
+    const hls = hlsRef.current
+    if (hls && !inBuffered) {
+      // Abort stale segment downloads immediately so the sought timestamp gets full bandwidth
+      hls.stopLoad()
+      v.currentTime = clamped
+      hls.startLoad(clamped)
+    } else {
+      v.currentTime = clamped
+    }
+    setCurrentTime(clamped)
+  }, [])
+
   const seekBy = useCallback(
     (delta: number) => {
       const v = videoRef.current
       if (!v || !Number.isFinite(v.duration)) return
-      v.currentTime = Math.max(0, Math.min(v.duration, v.currentTime + delta))
+      seekToTime(v.currentTime + delta)
       flashSeekBadge(delta > 0 ? `+${delta}с` : `${delta}с`)
       showControlsTemporarily()
     },
-    [flashSeekBadge, showControlsTemporarily]
+    [seekToTime, flashSeekBadge, showControlsTemporarily]
   )
 
   const toggleFullscreen = useCallback(() => {
@@ -722,8 +749,7 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
     if (!v || !duration) return
     const rect = e.currentTarget.getBoundingClientRect()
     const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
-    v.currentTime = ratio * duration
-    setCurrentTime(v.currentTime)
+    seekToTime(ratio * duration)
   }
 
   const handleProgressHover = (e: React.MouseEvent<HTMLDivElement>) => {
