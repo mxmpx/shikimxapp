@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef, Suspense, lazy } from 'react'
 import { AppHeader, TabKey } from './components/AppHeader'
+import { TAB_CONFIG } from './components/header/NavigationTabs'
+import { useDocumentTitle } from './hooks/useDocumentTitle'
 import { AppFooter } from './components/AppFooter'
 import { BackToTopButton } from './components/ui/BackToTopButton'
 import { TopProgressBar } from './components/ui/TopProgressBar'
@@ -579,6 +581,22 @@ export default function App() {
     }
     handleTabChange(tab as TabKey)
   }
+
+  const tabTitle = isNotFound
+    ? 'Страница не найдена'
+    : activeTab !== 'profile'
+      ? TAB_CONFIG[activeTab]?.label || null
+      : null
+  useDocumentTitle(tabTitle, 10)
+
+  const utilityModalTitle = showSettingsModal
+    ? 'Настройки'
+    : showStatsModal
+      ? 'Статистика'
+      : showAboutModal
+        ? 'О приложении'
+        : null
+  useDocumentTitle(utilityModalTitle, 60)
 
   // Global scroll reveal observer across all views (rAF-throttled & scoped to main)
   useEffect(() => {

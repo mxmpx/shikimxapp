@@ -1,4 +1,5 @@
 import { useAnimeDetails } from '../hooks/useAnimeDetails'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useAnimeRating } from '../hooks/useAnimeRating'
 import { usePlaybackProgress } from '../hooks/usePlaybackProgress'
 import React, { useState, useEffect, useRef, useCallback } from 'react'
@@ -126,6 +127,8 @@ export function AnimeModal({
   // UI state
   const [lightbox, setLightbox] = useState<number | null>(null)
   const [activeTab, setActiveTab] = useState<AnimeDetailTab>('overview')
+
+  useDocumentTitle(anime ? anime.russian || anime.name : null, 30)
   const [fallbackScreenshots, setFallbackScreenshots] = useState<
     string[] | null
   >(null)
@@ -1254,6 +1257,7 @@ export function AnimeModal({
                 isPlaying={isPlaying}
                 setIsPlaying={setIsPlaying}
                 animeTitle={title}
+                animePoster={anime.image}
                 animeOriginalName={
                   Number(anime.id) === Number(animeId) ? anime.name || '' : ''
                 }

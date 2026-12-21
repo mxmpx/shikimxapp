@@ -1,4 +1,5 @@
 import { usePlayerExtras } from '../../hooks/usePlayerExtras'
+import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { sourceResult } from '../../utils/sourceHealth'
 import React, { useEffect, useRef, useState, useCallback } from 'react'
 import Hls from 'hls.js'
@@ -41,6 +42,10 @@ interface ShikiPlayerProps {
   nextStream?: string
   animeId?: number
   title: string
+  poster?: string
+  dubName?: string
+  episodePreview?: string
+  episodeTitle?: string
   animeOriginalName?: string
   sourceName?: string
   episode: HlsEpisode | null
@@ -62,6 +67,10 @@ interface ShikiPlayerProps {
 export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
   animeId,
   title,
+  poster = '',
+  dubName = '',
+  episodePreview = '',
+  episodeTitle = '',
   nextStream,
   animeOriginalName = '',
   sourceName = '',
@@ -531,6 +540,168 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
   const toggleTheaterMode = useCallback(() => {
     setTheaterMode((prev) => !prev)
   }, [])
+
+  // Dynamic browser tab title with playback state & episode number
+  const playerTabTitle = episode?.ordinal
+    ? `${isPlaying ? '▶ ' : ''}Серия ${episode.ordinal} · ${title}`
+    : title
+  useDocumentTitle(playerTabTitle, 50)
+
+  // Media Session API for mobile notification shade / lockscreen / OS media controls
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) {
+      return
+    }
+    const ms = navigator.mediaSession
+    const toAbs = (src?: string | null): string => {
+      const s = (src || '').trim()
+      if (!s) return ''
+      try {
+        return new URL(s, window.location.origin).href
+      } catch {
+        return ''
+      }
+    }
+
+    const artworkCandidates: MediaImage[] = []
+    const epFrameAbs = toAbs(episode?.preview || episodePreview)
+    const posterAbs = toAbs(poster)
+    const fallbackIconAbs = toAbs('/static/icons/icon-512.png?v=2')
+
+    if (epFrameAbs) {
+      artworkCandidates.push({ src: epFrameAbs, sizes: '640x360' })
+    }
+    if (posterAbs && posterAbs !== epFrameAbs) {
+      artworkCandidates.push({ src: posterAbs, sizes: '512x720' })
+    }
+    if (fallbackIconAbs) {
+      artworkCandidates.push({
+        src: fallbackIconAbs,
+        sizes: '512x512',
+        type: 'image/png',
+      })
+    }
+
+    const epNum = episode?.ordinal
+    const epName = (episode?.title || episodeTitle || '').trim()
+    const mediaTitle = epNum
+      ? epName
+        ? `Серия ${epNum} — ${epName}`
+        : `Серия ${epNum}`
+      : title
+    const artistParts = [title, dubName || sourceName].filter(Boolean)
+
+    try {
+      if (typeof MediaMetadata !== 'undefined') {
+        ms.metadata = new MediaMetadata({
+          title: mediaTitle,
+          artist: artistParts.join(' · ') || 'Shiki MX App',
+          album: 'Shiki MX App',
+          artwork: artworkCandidates,
+        })
+      }
+    } catch {
+      // Ignore MediaMetadata errors on restricted browsers
+    }
+  }, [
+    title,
+    poster,
+    dubName,
+    sourceName,
+    episode?.ordinal,
+    episode?.title,
+    episode?.preview,
+    episodePreview,
+    episodeTitle,
+  ])
+
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) {
+      return
+    }
+    const ms = navigator.mediaSession
+    ms.playbackState = isPlaying ? 'playing' : 'paused'
+  }, [isPlaying])
+
+  useEffect(() => {
+    if (
+      typeof navigator === 'undefined' ||
+      !('mediaSession' in navigator) ||
+      typeof navigator.mediaSession.setPositionState !== 'function'
+    ) {
+      return
+    }
+    if (!Number.isFinite(duration) || duration <= 0) return
+    const pos = Math.max(
+      0,
+      Math.min(duration, Number.isFinite(currentTime) ? currentTime : 0)
+    )
+    try {
+      navigator.mediaSession.setPositionState({
+        duration,
+        playbackRate: Number.isFinite(speed) && speed > 0 ? speed : 1,
+        position: pos,
+      })
+    } catch {
+      // Ignore invalid position state transitions
+    }
+  }, [duration, currentTime, speed])
+
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) {
+      return
+    }
+    const ms = navigator.mediaSession
+    const safeSetHandler = (
+      action: MediaSessionAction,
+      handler: MediaSessionActionHandler | null
+    ) => {
+      try {
+        ms.setActionHandler(action, handler)
+      } catch {
+        // Unsupported action on this browser
+      }
+    }
+
+    safeSetHandler('play', () => {
+      videoRef.current?.play().catch(() => {})
+    })
+    safeSetHandler('pause', () => {
+      videoRef.current?.pause()
+    })
+    safeSetHandler('seekbackward', (details) => {
+      seekBy(-(details?.seekOffset || 10))
+    })
+    safeSetHandler('seekforward', (details) => {
+      seekBy(details?.seekOffset || 10)
+    })
+    safeSetHandler('seekto', (details) => {
+      if (typeof details?.seekTime === 'number') {
+        seekToTime(details.seekTime)
+      }
+    })
+    safeSetHandler('previoustrack', hasPrev ? () => onPrev() : null)
+    safeSetHandler('nexttrack', hasNext ? () => onNext() : null)
+
+    return () => {
+      const actions: MediaSessionAction[] = [
+        'play',
+        'pause',
+        'seekbackward',
+        'seekforward',
+        'seekto',
+        'previoustrack',
+        'nexttrack',
+      ]
+      actions.forEach((a) => safeSetHandler(a, null))
+      ms.playbackState = 'none'
+      try {
+        ms.metadata = null
+      } catch {
+        // ignore
+      }
+    }
+  }, [hasPrev, hasNext, onPrev, onNext, seekBy, seekToTime])
 
   useEffect(() => {
     const active = theaterMode && !isFullscreen

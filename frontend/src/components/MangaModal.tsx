@@ -20,6 +20,7 @@ import { SafeImage } from './SafeImage'
 import { sanitizeHtml } from '../utils/sanitizeHtml'
 import { isEditableEventTarget } from '../utils/keyboard'
 import { useEntityModal } from '../context/ModalStackContext'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
 type MangaDetailTab = 'main' | 'characters' | 'related'
 
@@ -220,6 +221,7 @@ export function MangaModal({ mangaId, onClose, footer }: MangaModalProps) {
     kindLow.includes('новелл') ||
     kindLow.includes('ранобэ')
   const title = manga?.russian || manga?.name || (isRanobe ? 'Ранобэ' : 'Манга')
+  useDocumentTitle(manga ? manga.russian || manga.name : null, 30)
   const posterFallback = `/api/poster_fallback/manga/${mangaId}`
   const posterSrc =
     !manga?.image || /missing_(?:original|preview)/i.test(manga.image)

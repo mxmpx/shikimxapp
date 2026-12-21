@@ -6,6 +6,7 @@ import {
   LightboxGalleryItem,
 } from '../anime_modal/AnimeLightbox'
 import { useEntityFooter } from './EntityModalHost'
+import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 
 interface EntityModalShellProps {
   title: string
@@ -43,16 +44,8 @@ export function EntityModalShell({
   const [lightboxItems, setLightboxItems] = useState<LightboxGalleryItem[]>([])
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null)
 
-  // Sync document.title while modal is open (matching AnimeModal)
-  useEffect(() => {
-    const prevTitle = document.title
-    if (title && title !== 'Публикация') {
-      document.title = `${title} — Shiki MX App`
-    }
-    return () => {
-      document.title = prevTitle
-    }
-  }, [title])
+  // Sync document.title while modal is open (priority 40 above AnimeModal/MangaModal)
+  useDocumentTitle(title && title !== 'Публикация' ? title : null, 40)
 
   // Lock body scroll and handle Escape (respecting lightbox first)
   useEffect(() => {

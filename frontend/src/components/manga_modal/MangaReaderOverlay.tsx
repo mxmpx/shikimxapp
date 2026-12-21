@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import {
   MangaChapterItem,
   MangaPageItem,
@@ -84,6 +85,24 @@ export function MangaReaderOverlay({
   const scrollRef = useRef<HTMLDivElement | null>(null)
 
   const currentChapter = chapters[chapterIdx] || null
+
+  const readerTabTitle = useMemo(() => {
+    if (!currentChapter) return mangaTitle || null
+    const parts: string[] = []
+    if (currentChapter.volume > 0) parts.push(`Т.${currentChapter.volume}`)
+    if (currentChapter.number > 0) {
+      const numStr = Number.isInteger(currentChapter.number)
+        ? String(currentChapter.number)
+        : currentChapter.number.toFixed(1).replace(/\.0$/, '')
+      parts.push(`Гл.${numStr}`)
+    }
+    const chLabel =
+      parts.join(' ') ||
+      (currentChapter.title || currentChapter.name || '').trim() ||
+      'Глава'
+    return `${chLabel} · ${mangaTitle}`
+  }, [currentChapter, mangaTitle])
+  useDocumentTitle(readerTabTitle, 50)
   const notify = useRef(onChapterChange)
   notify.current = onChapterChange
   useEffect(() => {

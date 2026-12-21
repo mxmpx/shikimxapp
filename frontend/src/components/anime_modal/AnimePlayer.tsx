@@ -1,4 +1,5 @@
 import { useStreamResolver } from '../../hooks/useStreamResolver'
+import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { sourceResult, sourceScore } from '../../utils/sourceHealth'
 import React, {
   Suspense,
@@ -53,6 +54,7 @@ interface AnimePlayerProps {
   episodesAired?: number
   nextEpisodeAt?: string | null
   animeTitle: string
+  animePoster?: string
   animeOriginalName?: string
   shikiUrl: string
   onEpisodeWatched?: (episodeOrdinal: number) => void
@@ -83,12 +85,19 @@ export function AnimePlayer({
   episodesAired,
   nextEpisodeAt,
   animeTitle,
+  animePoster = '',
   animeOriginalName = '',
   shikiUrl,
   onEpisodeWatched,
 }: AnimePlayerProps) {
   const isAniLibriaCdn =
     selectedSource === 'AniLibria CDN' && Boolean(activeHlsEpisode)
+  useDocumentTitle(
+    playerOpen && animeTitle
+      ? `Серия ${selectedEpisode} · ${animeTitle}`
+      : null,
+    45
+  )
   const { resolvedSources, resolving } = useStreamResolver(
     isAniLibriaCdn,
     iframeSrc
@@ -974,6 +983,19 @@ export function AnimePlayer({
                   }
                   animeId={animeId}
                   title={animeTitle}
+                  poster={animePoster}
+                  dubName={selectedDub}
+                  episodePreview={
+                    effectiveEpisode?.preview ||
+                    richEpisodes[String(selectedEpisode)]?.image ||
+                    ''
+                  }
+                  episodeTitle={
+                    effectiveEpisode?.title ||
+                    richEpisodes[String(selectedEpisode)]?.title ||
+                    activeEpisodeMeta?.title ||
+                    ''
+                  }
                   animeOriginalName={animeOriginalName}
                   sourceName={selectedSource}
                   episode={effectiveEpisode}
