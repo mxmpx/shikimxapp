@@ -116,9 +116,14 @@ export function HistoryView({
       </div>
 
       {!profileLoading && !authorized ? (
-        <a href="/api/auth/login" className="mx-action">
-          Войти для просмотра истории Shikimori
-        </a>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+          <a href="/api/auth/login" className="mx-action">
+            Войти через Shikimori
+          </a>
+          <a href="/api/auth/google/login" className="mx-action">
+            Войти через Google
+          </a>
+        </div>
       ) : loading ? (
         <div
           style={{

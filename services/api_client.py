@@ -616,6 +616,18 @@ def fetch_cached_api(
 
 def fetch_user_rate(target_id: Union[int, str], target_type: str) -> Optional[Dict[str, Any]]:
     """Fetch user rate for a given target (Anime/Manga). Returns dict or None."""
+    from services.local_account_service import (
+        get_google_db_user_id,
+        get_local_user_rate_for_target,
+    )
+
+    google_uid = get_google_db_user_id()
+    if google_uid:
+        try:
+            return get_local_user_rate_for_target(google_uid, int(target_id), str(target_type))
+        except (TypeError, ValueError):
+            return None
+
     user_id = session.get("user_id")
     if not user_id:
         return None

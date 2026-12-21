@@ -324,6 +324,52 @@ MIGRATIONS = [
     """),
     (2, "add_schema_indexes", """
         CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
+    """),
+    (3, "add_local_google_account_tables", """
+        CREATE TABLE IF NOT EXISTS local_user_rates (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            target_id INTEGER NOT NULL,
+            target_type TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'planned',
+            score INTEGER NOT NULL DEFAULT 0,
+            episodes INTEGER NOT NULL DEFAULT 0,
+            chapters INTEGER NOT NULL DEFAULT 0,
+            volumes INTEGER NOT NULL DEFAULT 0,
+            rewatches INTEGER NOT NULL DEFAULT 0,
+            text TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+            UNIQUE(user_id, target_id, target_type)
+        );
+        CREATE INDEX IF NOT EXISTS idx_local_rates_user ON local_user_rates(user_id, target_type);
+
+        CREATE TABLE IF NOT EXISTS local_user_favourites (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            target_id INTEGER NOT NULL,
+            target_type TEXT NOT NULL,
+            name TEXT NOT NULL DEFAULT '',
+            russian TEXT NOT NULL DEFAULT '',
+            image TEXT NOT NULL DEFAULT '',
+            url TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+            UNIQUE(user_id, target_id, target_type)
+        );
+        CREATE INDEX IF NOT EXISTS idx_local_favs_user ON local_user_favourites(user_id, target_type);
+
+        CREATE TABLE IF NOT EXISTS local_user_history (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            target_id INTEGER NOT NULL,
+            target_type TEXT NOT NULL,
+            description TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_local_history_user ON local_user_history(user_id, created_at DESC);
     """)
 ]
 

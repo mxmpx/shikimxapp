@@ -26,7 +26,9 @@ export function UserMenu({
   onOpenRatesWithType,
 }: UserMenuProps) {
   const [userMenuOpen, setUserMenuOpen] = useState(false)
+  const [loginMenuOpen, setLoginMenuOpen] = useState(false)
   const userMenuRef = useRef<HTMLDivElement>(null)
+  const loginMenuRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -36,9 +38,18 @@ export function UserMenu({
       ) {
         setUserMenuOpen(false)
       }
+      if (
+        loginMenuRef.current &&
+        !loginMenuRef.current.contains(e.target as Node)
+      ) {
+        setLoginMenuOpen(false)
+      }
     }
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setUserMenuOpen(false)
+      if (e.key === 'Escape') {
+        setUserMenuOpen(false)
+        setLoginMenuOpen(false)
+      }
     }
     document.addEventListener('mousedown', handleClickOutside)
     window.addEventListener('keydown', handleKeyDown)
@@ -176,7 +187,9 @@ export function UserMenu({
                     {userProfile.nickname}
                   </div>
                   <div style={{ fontSize: 11, color: 'var(--text-dim)' }}>
-                    ID: {userProfile.id}
+                    {userProfile.auth_provider === 'google'
+                      ? userProfile.email || 'Google аккаунт'
+                      : `ID: ${userProfile.id}`}
                   </div>
                 </div>
               </div>
@@ -283,35 +296,38 @@ export function UserMenu({
                 <span>Избранное</span>
               </button>
 
-              <button
-                onClick={() => {
-                  setActiveTab('friends')
-                  setUserMenuOpen(false)
-                }}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 10,
-                  padding: '8px 10px',
-                  borderRadius: 8,
-                  border: 'none',
-                  background: 'transparent',
-                  color: 'var(--text-primary)',
-                  fontSize: 12.5,
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                }}
-                onMouseEnter={(e) =>
-                  (e.currentTarget.style.background = 'var(--subtle-hover-bg)')
-                }
-                onMouseLeave={(e) =>
-                  (e.currentTarget.style.background = 'transparent')
-                }
-              >
-                <i className="ti ti-users" style={{ color: '#38bdf8' }} />
-                <span>Друзья</span>
-              </button>
+              {userProfile.auth_provider !== 'google' && (
+                <button
+                  onClick={() => {
+                    setActiveTab('friends')
+                    setUserMenuOpen(false)
+                  }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    padding: '8px 10px',
+                    borderRadius: 8,
+                    border: 'none',
+                    background: 'transparent',
+                    color: 'var(--text-primary)',
+                    fontSize: 12.5,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                  }}
+                  onMouseEnter={(e) =>
+                    (e.currentTarget.style.background =
+                      'var(--subtle-hover-bg)')
+                  }
+                  onMouseLeave={(e) =>
+                    (e.currentTarget.style.background = 'transparent')
+                  }
+                >
+                  <i className="ti ti-users" style={{ color: '#38bdf8' }} />
+                  <span>Друзья</span>
+                </button>
+              )}
 
               <button
                 onClick={() => {
@@ -526,28 +542,127 @@ export function UserMenu({
           >
             <i className="ti ti-settings" style={{ fontSize: 18 }} />
           </button>
-          <a
-            href="/api/auth/login"
-            style={{
-              minHeight: 44,
-              padding: '0 14px',
-              borderRadius: 8,
-              background: '#ffffff',
-              color: '#0a0b0f',
-              fontSize: 13,
-              fontWeight: 600,
-              textDecoration: 'none',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              transition: 'opacity 0.15s ease',
-            }}
-            onMouseEnter={(e) => (e.currentTarget.style.opacity = '0.9')}
-            onMouseLeave={(e) => (e.currentTarget.style.opacity = '1')}
-          >
-            <i className="ti ti-login" />
-            <span>Войти</span>
-          </a>
+          <div ref={loginMenuRef} style={{ position: 'relative' }}>
+            <button
+              type="button"
+              onClick={() => setLoginMenuOpen((prev) => !prev)}
+              aria-expanded={loginMenuOpen}
+              aria-haspopup="menu"
+              style={{
+                minHeight: 44,
+                padding: '0 14px',
+                borderRadius: 8,
+                border: 'none',
+                background: '#ffffff',
+                color: '#0a0b0f',
+                fontSize: 13,
+                fontWeight: 600,
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                transition: 'opacity 0.15s ease',
+              }}
+              onMouseEnter={(e) => (e.currentTarget.style.opacity = '0.9')}
+              onMouseLeave={(e) => (e.currentTarget.style.opacity = '1')}
+            >
+              <i className="ti ti-login" />
+              <span>Войти</span>
+              <i
+                className="ti ti-caret-down"
+                style={{ fontSize: 11, opacity: 0.7 }}
+              />
+            </button>
+
+            {loginMenuOpen && (
+              <div
+                className="reveal-pop"
+                role="menu"
+                style={{
+                  position: 'absolute',
+                  top: 'calc(100% + 8px)',
+                  right: 0,
+                  width: 230,
+                  background: 'var(--modal-bg)',
+                  backdropFilter: 'blur(24px)',
+                  border: '1px solid rgba(255, 255, 255, 0.1)',
+                  borderRadius: 12,
+                  boxShadow: '0 16px 40px rgba(0, 0, 0, 0.65)',
+                  padding: 6,
+                  zIndex: 120,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 4,
+                }}
+              >
+                <a
+                  href="/api/auth/login"
+                  role="menuitem"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    padding: '10px 12px',
+                    borderRadius: 8,
+                    textDecoration: 'none',
+                    color: 'var(--text-primary)',
+                    fontSize: 13,
+                    fontWeight: 600,
+                    background: 'transparent',
+                  }}
+                  onMouseEnter={(e) =>
+                    (e.currentTarget.style.background =
+                      'var(--subtle-hover-bg)')
+                  }
+                  onMouseLeave={(e) =>
+                    (e.currentTarget.style.background = 'transparent')
+                  }
+                >
+                  <i
+                    className="ti ti-brand-shikimori"
+                    style={{ fontSize: 16, color: 'var(--accent)' }}
+                  />
+                  <span>Войти через Shikimori</span>
+                </a>
+                <a
+                  href="/api/auth/google/login"
+                  role="menuitem"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    padding: '10px 12px',
+                    borderRadius: 8,
+                    textDecoration: 'none',
+                    color: 'var(--text-primary)',
+                    fontSize: 13,
+                    fontWeight: 600,
+                    background: 'transparent',
+                  }}
+                  onMouseEnter={(e) =>
+                    (e.currentTarget.style.background =
+                      'var(--subtle-hover-bg)')
+                  }
+                  onMouseLeave={(e) =>
+                    (e.currentTarget.style.background = 'transparent')
+                  }
+                >
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <path
+                      fill="#EA4335"
+                      d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.8-5.4 3.8-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.3 14.6 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12s4.3 9.6 9.6 9.6c5.5 0 9.2-3.9 9.2-9.4 0-.6-.1-1.1-.2-1.6H12z"
+                    />
+                  </svg>
+                  <span>Войти через Google</span>
+                </a>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>

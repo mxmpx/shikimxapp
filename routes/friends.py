@@ -92,6 +92,11 @@ def _fetch_fresh_friends_sync(user_id, headers):
 @friends_bp.route("/api/tab/friends", methods=["GET"])
 @api_route
 def tab_friends():
+    from services.local_account_service import is_google_session
+
+    if is_google_session():
+        return jsonify({"friends": [], "clubs": [], "unsupported_for_google": True})
+
     user_id = session.get("user_id")
     headers = get_auth_headers()
     if not user_id or not headers:

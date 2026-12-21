@@ -10,6 +10,7 @@ export function FriendsView() {
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [unsupportedGoogle, setUnsupportedGoogle] = useState(false)
   const [reloadTick, setReloadTick] = useState(0)
 
   useEffect(() => {
@@ -19,6 +20,7 @@ export function FriendsView() {
     fetchFriends()
       .then((res) => {
         if (cancelled) return
+        setUnsupportedGoogle(Boolean((res as any)?.unsupported_for_google))
         setFriends(res.friends || [])
         setClubs(res.clubs || [])
       })
@@ -42,6 +44,49 @@ export function FriendsView() {
   const filteredClubs = clubs.filter((c) =>
     (c.name || '').toLowerCase().includes(search.toLowerCase())
   )
+
+  if (!loading && unsupportedGoogle) {
+    return (
+      <div className="page-container">
+        <div
+          style={{
+            maxWidth: 460,
+            margin: '48px auto',
+            padding: '28px 24px',
+            borderRadius: 16,
+            background: 'var(--card-bg)',
+            border: '1px solid var(--card-border)',
+            textAlign: 'center',
+          }}
+        >
+          <i
+            className="ti ti-users"
+            style={{
+              fontSize: 34,
+              color: 'var(--accent)',
+              display: 'block',
+              marginBottom: 12,
+            }}
+          />
+          <h2 style={{ margin: '0 0 8px', fontSize: 19, fontWeight: 700 }}>
+            Друзья пока недоступны для Google
+          </h2>
+          <p
+            style={{
+              margin: 0,
+              fontSize: 13.5,
+              color: 'var(--text-muted)',
+              lineHeight: 1.6,
+            }}
+          >
+            Раздел «Друзья и клубы» синхронизируется с профилем Shikimori и пока
+            не поддерживается для локальных аккаунтов Google. Ваши списки,
+            избранное, история и настройки работают в полном объёме.
+          </p>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="page-container">

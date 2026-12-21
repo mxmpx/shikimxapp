@@ -764,17 +764,30 @@ export default function App() {
                       <p>
                         Войдите, чтобы увидеть{' '}
                         {activeTab === 'friends'
-                          ? 'друзей и клубы'
-                          : 'избранное'}{' '}
-                        из Shikimori.
+                          ? 'друзей и клубы из Shikimori'
+                          : 'своё избранное'}
+                        .
                       </p>
-                      <a
-                        href="/api/auth/login"
-                        className="mx-action"
-                        style={{ display: 'inline-block', marginTop: 16 }}
+                      <div
+                        style={{
+                          display: 'flex',
+                          flexWrap: 'wrap',
+                          gap: 10,
+                          marginTop: 16,
+                        }}
                       >
-                        Войти через Shikimori
-                      </a>
+                        <a href="/api/auth/login" className="mx-action">
+                          Войти через Shikimori
+                        </a>
+                        {activeTab === 'favourites' && (
+                          <a
+                            href="/api/auth/google/login"
+                            className="mx-action"
+                          >
+                            Войти через Google
+                          </a>
+                        )}
+                      </div>
                     </section>
                   ) : activeTab === 'friends' ? (
                     <FriendsView />

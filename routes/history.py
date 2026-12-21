@@ -121,6 +121,12 @@ def _fetch_fresh_history_sync(user_id, headers):
 @history_bp.route("/api/history", methods=["GET"])
 @api_route
 def tab_history():
+    from services.local_account_service import get_google_db_user_id, get_local_user_history
+
+    google_uid = get_google_db_user_id()
+    if google_uid:
+        return jsonify(get_local_user_history(google_uid))
+
     user_id = session.get("user_id")
     headers = get_auth_headers()
     if not user_id or not headers:

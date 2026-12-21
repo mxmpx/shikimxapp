@@ -213,6 +213,12 @@ def _get_current_user_id(create=False):
 
     Read-only by default: GET requests must never insert rows as a side effect.
     """
+    from services.local_account_service import get_google_db_user_id
+
+    google_uid = get_google_db_user_id()
+    if google_uid:
+        return google_uid
+
     shikimori_id = session.get("user_id")
 
     if shikimori_id:

@@ -375,6 +375,12 @@ def _fetch_fresh_rates_sync(user_id, headers):
 @rates_bp.route("/api/tab/rates", methods=["GET"])
 @api_route
 def tab_rates():
+    from services.local_account_service import get_google_db_user_id, get_local_user_rates
+
+    google_uid = get_google_db_user_id()
+    if google_uid:
+        return jsonify(get_local_user_rates(google_uid))
+
     user_id = session.get("user_id")
     headers = get_auth_headers()
     if not user_id or not headers:
@@ -556,9 +562,12 @@ def grid_data():
 @rates_bp.route("/api/rate", methods=["POST"])
 @api_route
 def save_user_rate():
+    from services.local_account_service import get_google_db_user_id, upsert_local_user_rate
+
+    google_uid = get_google_db_user_id()
     user_id = session.get("user_id")
     headers = get_auth_headers()
-    if not user_id or not headers:
+    if not google_uid and (not user_id or not headers):
         raise AppError("Требуется авторизация", 401)
 
     data = request.get_json(silent=True) or {}
@@ -575,6 +584,10 @@ def save_user_rate():
         raise AppError("Некорректный target_id", 400)
 
     validated = _validate_rate_input(data)
+    if google_uid:
+        saved = upsert_local_user_rate(google_uid, target_id, validated)
+        logger.info("Local Google rate saved for db_user=%s target=%s(%s)", google_uid, target_id, validated["target_type"])
+        return jsonify({"success": True, "rate": saved})
     target_type = validated["target_type"]
     rate_payload = {
         "status": validated["status"],
@@ -645,9 +658,12 @@ def save_user_rate():
 @rates_bp.route("/api/rate/increment", methods=["POST"])
 @api_route
 def increment_user_rate():
+    from services.local_account_service import get_google_db_user_id, increment_local_user_rate
+
+    google_uid = get_google_db_user_id()
     user_id = session.get("user_id")
     headers = get_auth_headers()
-    if not user_id or not headers:
+    if not google_uid and (not user_id or not headers):
         raise AppError("Требуется авторизация", 401)
 
     data = request.get_json(silent=True) or {}
@@ -664,6 +680,10 @@ def increment_user_rate():
     if target_type not in VALID_TARGET_TYPES:
         raise AppError("Некорректный target_type", 400)
     total_count = _coerce_non_negative_int(total_count)
+
+    if google_uid:
+        saved = increment_local_user_rate(google_uid, target_id, target_type, total_count)
+        return jsonify({"success": True, "rate": saved})
 
     # Fetch existing rate
     check_url = f"{SHIKIMORI_BASE}/api/v2/user_rates?user_id={user_id}&target_id={target_id}&target_type={target_type}"
@@ -747,6 +767,21 @@ def increment_user_rate():
 @rates_bp.route("/api/rate", methods=["DELETE"])
 @api_route
 def delete_user_rate(rate_id=None):
+    from services.local_account_service import get_google_db_user_id, delete_local_user_rate
+
+    google_uid = get_google_db_user_id()
+    if google_uid:
+        data = request.get_json(silent=True) or {}
+        rid = rate_id or data.get("id")
+        tid = data.get("target_id")
+        ttype = data.get("target_type", "Anime")
+        if ttype not in VALID_TARGET_TYPES:
+            raise AppError("Некорректный target_type", 400)
+        deleted_id = delete_local_user_rate(google_uid, rate_id=rid, target_id=tid, target_type=ttype)
+        if not deleted_id:
+            raise AppError("Запись не найдена", 404)
+        return jsonify({"success": True, "deleted_id": deleted_id})
+
     user_id = session.get("user_id")
     headers = get_auth_headers()
     if not user_id or not headers:

@@ -350,29 +350,57 @@ export function RatesView({
               margin: '0 0 24px',
             }}
           >
-            Войдите через официальный аккаунт Shikimori, чтобы получить доступ к
-            своим спискам аниме и манги, отмечать просмотренные серии и
-            выставлять оценки.
+            Войдите через Shikimori или Google, чтобы вести свои списки аниме и
+            манги, отмечать просмотренные серии и выставлять оценки.
           </p>
-          <a
-            href="/api/auth/login"
+          <div
             style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 8,
-              padding: '10px 22px',
-              borderRadius: 10,
-              background: 'var(--accent)',
-              color: '#ffffff',
-              fontWeight: 600,
-              fontSize: 14,
-              textDecoration: 'none',
-              transition: 'background-color 0.15s ease',
+              display: 'flex',
+              flexWrap: 'wrap',
+              justifyContent: 'center',
+              gap: 10,
             }}
           >
-            <i className="ti ti-brand-shikimori" />
-            <span>Войти через Shikimori</span>
-          </a>
+            <a
+              href="/api/auth/login"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 8,
+                padding: '10px 20px',
+                borderRadius: 10,
+                background: 'var(--accent)',
+                color: '#ffffff',
+                fontWeight: 600,
+                fontSize: 14,
+                textDecoration: 'none',
+                transition: 'background-color 0.15s ease',
+              }}
+            >
+              <i className="ti ti-brand-shikimori" />
+              <span>Войти через Shikimori</span>
+            </a>
+            <a
+              href="/api/auth/google/login"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 8,
+                padding: '10px 20px',
+                borderRadius: 10,
+                background: 'var(--subtle-bg)',
+                border: '1px solid var(--card-border)',
+                color: 'var(--text-primary)',
+                fontWeight: 600,
+                fontSize: 14,
+                textDecoration: 'none',
+                transition: 'background-color 0.15s ease',
+              }}
+            >
+              <i className="ti ti-brand-google" />
+              <span>Войти через Google</span>
+            </a>
+          </div>
         </div>
       ) : loading ? (
         <div

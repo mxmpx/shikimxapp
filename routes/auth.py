@@ -9,6 +9,21 @@ from flask import Blueprint, redirect, request, session, url_for, jsonify, curre
 from utils import CLIENT_ID, CLIENT_SECRET, REDIRECT_URI, APP_NAME, AUTH_URL, TOKEN_URL, WHOAMI_URL, BoundedDict
 from errors import AppError, api_route
 from database import get_or_create_user, get_connection
+from services.local_account_service import is_google_session
+
+GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
+GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
+GOOGLE_USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo"
+
+
+def _get_google_oauth_config():
+    client_id = (os.getenv("GOOGLE_CLIENT_ID") or "").strip()
+    client_secret = (os.getenv("GOOGLE_CLIENT_SECRET") or "").strip()
+    redirect_uri = (os.getenv("GOOGLE_REDIRECT_URI") or "").strip()
+    if not redirect_uri:
+        scheme = request.headers.get("X-Forwarded-Proto", request.scheme).split(",")[0].strip() or "http"
+        redirect_uri = f"{scheme}://{request.host}/auth/google/callback"
+    return client_id, client_secret, redirect_uri
 
 logger = logging.getLogger("shikimxapp.auth")
 auth_bp = Blueprint('auth', __name__)
@@ -119,12 +134,19 @@ def _mark_code_processed(code: str):
 @auth_bp.route("/api/auth/status", methods=["GET"])
 @api_route
 def auth_status():
-    """Check if the current user is authenticated."""
-    is_authenticated = bool(session.get("user_id"))
+    """Check if the current user is authenticated and which providers are configured."""
+    google_active = is_google_session()
+    shiki_active = bool(session.get("user_id"))
+    is_authenticated = shiki_active or google_active
+    provider = "google" if google_active else ("shikimori" if shiki_active else None)
+    google_id, google_secret, _ = _get_google_oauth_config()
     return jsonify({
         "authenticated": is_authenticated,
+        "auth_provider": provider,
+        "google_enabled": bool(google_id and google_secret),
+        "shikimori_enabled": bool(CLIENT_ID),
         "user_id": session.get("user_id"),
-        "db_user_id": session.get("db_user_id")
+        "db_user_id": session.get("db_user_id"),
     })
 
 
@@ -261,6 +283,8 @@ def callback():
         raise AppError("Не удалось получить профиль пользователя от Shikimori", whoami_res.status_code, logging.ERROR)
 
     user_id = whoami_res.json().get("id")
+    session["auth_provider"] = "shikimori"
+    session.pop("google_id", None)
     session["access_token"] = access_token
     session["user_id"] = user_id
 
@@ -274,6 +298,138 @@ def callback():
         logger.info("User authenticated and saved to DB (shikimori_id=%s, db_id=%s)", user_id, user["id"])
     except Exception as exc:
         logger.error("Failed to save user to DB: %s", exc)
+
+    return redirect("/")
+
+
+@auth_bp.route("/login/google", methods=["GET"])
+@auth_bp.route("/api/auth/google/login", methods=["GET"])
+def google_login():
+    """Initiate Google OAuth 2.0 login flow."""
+    google_client_id, google_client_secret, google_redirect_uri = _get_google_oauth_config()
+    if not google_client_id or not google_client_secret:
+        logger.error("Google OAuth login attempted without GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET")
+        raise AppError(
+            "Вход через Google не настроен: добавьте GOOGLE_CLIENT_ID и GOOGLE_CLIENT_SECRET в .env",
+            503,
+            logging.WARNING,
+        )
+
+    if google_redirect_uri and not current_app.config.get("TESTING"):
+        redirect_parsed = urlparse(google_redirect_uri)
+        if redirect_parsed.netloc and request.host != redirect_parsed.netloc:
+            target_url = f"{redirect_parsed.scheme}://{redirect_parsed.netloc}/login/google"
+            logger.info("Redirecting /login/google to canonical OAuth domain %s", redirect_parsed.netloc)
+            return redirect(target_url)
+
+    state = secrets.token_urlsafe(32)
+    session["google_oauth_state"] = state
+    _store_oauth_state(state)
+
+    params = {
+        "client_id": google_client_id,
+        "redirect_uri": google_redirect_uri,
+        "response_type": "code",
+        "scope": "openid email profile",
+        "state": state,
+        "prompt": "select_account",
+        "access_type": "online",
+    }
+    req = requests.Request("GET", GOOGLE_AUTH_URL, params=params).prepare()
+    logger.info("Redirecting user to Google OAuth")
+    return redirect(req.url)
+
+
+@auth_bp.route("/auth/google/callback", methods=["GET"])
+def google_callback():
+    """Handle Google OAuth 2.0 callback and create/load local DB user."""
+    code = request.args.get("code")
+    error = request.args.get("error")
+    state = request.args.get("state")
+
+    if code and _is_code_processed(f"google:{code}"):
+        logger.info("Duplicate Google OAuth callback for already redeemed code, redirecting to index")
+        return redirect("/")
+
+    saved_state = session.pop("google_oauth_state", None)
+    is_valid_server_state = _consume_oauth_state(state)
+
+    if error or not code:
+        logger.warning("Google OAuth callback error: %s", error or "missing code")
+        raise AppError(f"Ошибка авторизации Google: {error or 'код не получен'}", 400)
+
+    if not state or not (is_valid_server_state or (saved_state and state == saved_state)):
+        if code and _is_code_processed(f"google:{code}"):
+            return redirect("/")
+        logger.warning("Google OAuth CSRF state validation failed")
+        raise AppError("Ошибка безопасности: неверный CSRF токен (state)", 400)
+
+    google_client_id, google_client_secret, google_redirect_uri = _get_google_oauth_config()
+    if not google_client_id or not google_client_secret:
+        raise AppError("Google OAuth не настроен на сервере", 503, logging.ERROR)
+
+    token_data = {
+        "grant_type": "authorization_code",
+        "client_id": google_client_id,
+        "client_secret": google_client_secret,
+        "code": code,
+        "redirect_uri": google_redirect_uri,
+    }
+    try:
+        token_res = requests.post(GOOGLE_TOKEN_URL, data=token_data, timeout=10)
+    except requests.RequestException as exc:
+        logger.error("Google token exchange network error: %s", exc)
+        raise AppError("Не удалось связаться с Google для получения токена", 502, logging.ERROR)
+
+    if token_res.status_code != 200:
+        logger.error("Google token exchange failed (%s): %s", token_res.status_code, token_res.text[:200])
+        raise AppError("Не удалось получить токен авторизации от Google", token_res.status_code, logging.ERROR)
+
+    _mark_code_processed(f"google:{code}")
+
+    token_payload = token_res.json()
+    access_token = token_payload.get("access_token")
+    if not access_token:
+        raise AppError("Ответ Google не содержит access_token", 502, logging.ERROR)
+
+    try:
+        userinfo_res = requests.get(
+            GOOGLE_USERINFO_URL,
+            headers={"Authorization": f"Bearer {access_token}"},
+            timeout=10,
+        )
+    except requests.RequestException as exc:
+        logger.error("Google userinfo network error: %s", exc)
+        raise AppError("Не удалось получить профиль пользователя от Google", 502, logging.ERROR)
+
+    if userinfo_res.status_code != 200:
+        logger.error("Google userinfo failed (%s): %s", userinfo_res.status_code, userinfo_res.text[:200])
+        raise AppError("Не удалось получить профиль пользователя от Google", userinfo_res.status_code, logging.ERROR)
+
+    info = userinfo_res.json() or {}
+    google_sub = str(info.get("sub") or "").strip()
+    if not google_sub:
+        raise AppError("Профиль Google не содержит идентификатор пользователя", 502, logging.ERROR)
+
+    email = (info.get("email") or "").strip()
+    name = (info.get("name") or info.get("given_name") or (email.split("@")[0] if email else "")).strip()
+    avatar = (info.get("picture") or "").strip()
+
+    user = get_or_create_user(
+        google_id=google_sub,
+        email=email,
+        name=name,
+        avatar=avatar,
+    )
+
+    session.pop("user_id", None)
+    session.pop("access_token", None)
+    session.pop("refresh_token", None)
+    session.pop("token_expires_at", None)
+    session["auth_provider"] = "google"
+    session["google_id"] = google_sub
+    session["db_user_id"] = user["id"]
+    logger.info("User authenticated via Google and saved to DB (db_id=%s)", user["id"])
 
     return redirect("/")
 

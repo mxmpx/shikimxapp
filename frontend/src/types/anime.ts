@@ -148,6 +148,8 @@ export interface UserProfile {
   id: number
   nickname: string
   avatar: string
+  auth_provider?: 'shikimori' | 'google'
+  email?: string
   image?: {
     x160?: string
     x80?: string

@@ -459,9 +459,11 @@ def get_anime_community_members(anime_id):
     Returns real user profiles and avatars from Shikimori API/GraphQL.
     """
     now = time.time()
+    from services.local_account_service import is_google_session
+
     user_id = session.get("user_id")
     auth_headers = get_auth_headers()
-    is_authorized = bool(user_id and auth_headers)
+    is_authorized = bool(user_id and auth_headers) or is_google_session()
 
     # 1. Check cached community data (TTL: 1 hour)
     cached_community = None

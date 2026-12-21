@@ -3,6 +3,7 @@ import logging
 from flask import Blueprint, session, send_from_directory, jsonify, current_app
 from utils import SHIKIMORI_BASE, get_auth_headers, fetch_with_retry, fix_image_url
 from services.tiered_cache import TieredCache
+from services.local_account_service import get_google_db_user_id, get_local_user_profile
 
 logger = logging.getLogger("shikimxapp.profile")
 profile_bp = Blueprint('profile', __name__)
@@ -30,6 +31,13 @@ def get_fast_user_profile(user_id, headers):
 
 @profile_bp.route("/api/profile", methods=["GET"])
 def api_profile():
+    google_uid = get_google_db_user_id()
+    if google_uid:
+        local_profile = get_local_user_profile(google_uid)
+        if local_profile:
+            return jsonify(local_profile)
+        return jsonify({"authenticated": False, "nickname": None}), 200
+
     user_id = session.get("user_id")
     headers = get_auth_headers()
     if not user_id or not headers:
@@ -45,6 +53,7 @@ def api_profile():
 
     return jsonify({
         "authenticated": True,
+        "auth_provider": "shikimori",
         "id": profile.get("id"),
         "nickname": profile.get("nickname"),
         "avatar": fix_image_url(avatar) if avatar else "",
