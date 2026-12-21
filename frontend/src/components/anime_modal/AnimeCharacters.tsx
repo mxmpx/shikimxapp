@@ -4,6 +4,11 @@ import { useEntityModal } from '../../context/ModalStackContext'
 import { CharacterItem } from '../../types/anime'
 import { formatCharacterRole } from '../../utils/formatters'
 import { SafeImage } from '../SafeImage'
+import {
+  CharacterHoverItem,
+  CharacterHoverTooltip,
+  useHoverPopover,
+} from '../EntityHoverTooltips'
 
 interface AnimeCharactersProps {
   characters?: CharacterItem[]
@@ -16,6 +21,7 @@ export function AnimeCharacters({
 }: AnimeCharactersProps) {
   const { openCharacter } = useEntityModal()
   const [hoveredCard, setHoveredCard] = useState<number | null>(null)
+  const charHover = useHoverPopover<CharacterHoverItem>()
   const stripRef = useRef<HTMLDivElement>(null)
 
   const sortedCharacters = useMemo(() => {
@@ -148,7 +154,10 @@ export function AnimeCharacters({
             <button
               key={char.id}
               type="button"
-              onClick={() => openCharacter(char.id)}
+              onClick={() => {
+                charHover.closeNow()
+                openCharacter(char.id)
+              }}
               aria-label={`Открыть карточку персонажа ${char.name}`}
               className="character-card reveal-item"
               style={{
@@ -172,8 +181,17 @@ export function AnimeCharacters({
                   ? '0 8px 24px rgba(0, 0, 0, 0.45)'
                   : 'none',
               }}
-              onMouseEnter={() => setHoveredCard(char.id)}
-              onMouseLeave={() => setHoveredCard(null)}
+              onMouseEnter={(e) => {
+                setHoveredCard(char.id)
+                charHover.triggerEnter(
+                  { id: char.id, name: char.name, image: char.image },
+                  e.currentTarget
+                )
+              }}
+              onMouseLeave={() => {
+                setHoveredCard(null)
+                charHover.scheduleClose()
+              }}
             >
               <SafeImage
                 src={char.image || ''}
@@ -229,6 +247,15 @@ export function AnimeCharacters({
           )
         })}
       </div>
+      {charHover.active && (
+        <CharacterHoverTooltip
+          character={charHover.active.item}
+          anchorRect={charHover.active.rect}
+          onMouseEnter={charHover.cancelClose}
+          onMouseLeave={charHover.scheduleClose}
+          onClose={charHover.closeNow}
+        />
+      )}
     </div>
   )
 }

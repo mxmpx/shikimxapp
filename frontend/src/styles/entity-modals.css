@@ -1746,6 +1746,184 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* ── Character & Person Shikimori-style Hover Preview Tooltip ── */
+.mx-char-tooltip {
+  position: fixed;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--modal-bg, #12131c);
+  border: 1px solid rgb(255 255 255 / 12%);
+  box-shadow: 0 22px 54px rgb(0 0 0 / 78%);
+  color: var(--text-primary);
+  animation: mxHoverTooltipIn 0.14s cubic-bezier(0.16, 1, 0.3, 1);
+  box-sizing: border-box;
+}
+
+.mx-char-tooltip-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  border: 0;
+  background: transparent;
+  color: var(--text-dim);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 15px;
+  z-index: 2;
+}
+
+.mx-char-tooltip-close:hover {
+  background: rgb(255 255 255 / 9%);
+  color: var(--text-primary);
+}
+
+.mx-char-tooltip-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+}
+
+.mx-char-tooltip-poster-btn {
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 10px;
+  overflow: hidden;
+  display: block;
+}
+
+.mx-char-tooltip-poster {
+  width: 132px;
+  height: 196px;
+  object-fit: cover;
+  border-radius: 10px;
+  display: block;
+  background: var(--sub-bg);
+  border: 1px solid rgb(255 255 255 / 10%);
+}
+
+.mx-char-tooltip-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-right: 14px;
+}
+
+.mx-char-tooltip-title {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mx-char-tooltip-title:hover {
+  color: var(--accent);
+}
+
+.mx-char-tooltip-sub {
+  font-size: 11.5px;
+  color: var(--text-dim);
+  line-height: 1.25;
+  margin-top: -3px;
+}
+
+.mx-char-tooltip-desc {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 7;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.mx-char-tooltip-desc.is-empty {
+  color: var(--text-dim);
+  font-style: italic;
+}
+
+.mx-char-tooltip-side {
+  flex-shrink: 0;
+  width: 66px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 20px;
+}
+
+.mx-char-tooltip-mini {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mx-char-tooltip-mini-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-dim);
+  line-height: 1.1;
+}
+
+.mx-char-tooltip-mini-card {
+  width: 64px;
+  height: 88px;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--sub-bg);
+  cursor: pointer;
+  display: block;
+  transition:
+    border-color 0.15s ease,
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.mx-char-tooltip-mini-card:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgb(0 0 0 / 45%);
+}
+
+.mx-char-tooltip-mini-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.mx-person-tooltip-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 2px;
+  font-size: 12px;
+}
+
+.mx-person-tooltip-roles-note {
+  font-size: 11.5px;
+  color: var(--text-dim);
+  margin-top: 2px;
+}
+
 /* Skip offscreen layout & paint on long poster grids (Top-100, Catalog, Collections) */
 .responsive-card-grid > *,
 .mx-rich-html .b-catalog_entry {

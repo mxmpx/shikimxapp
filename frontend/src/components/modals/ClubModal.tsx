@@ -11,6 +11,11 @@ import {
   POSTER_PLACEHOLDER,
 } from '../../utils/placeholders'
 import { SafeImage } from '../SafeImage'
+import {
+  CharacterHoverItem,
+  CharacterHoverTooltip,
+  useHoverPopover,
+} from '../EntityHoverTooltips'
 import { EntityModalShell } from './EntityModalShell'
 import { RichHtmlContent } from './RichHtmlContent'
 
@@ -31,6 +36,7 @@ export function ClubModal({ clubId }: ClubModalProps) {
     openCharacter,
     openUser,
   } = useEntityModal()
+  const charHover = useHoverPopover<CharacterHoverItem>()
 
   const [data, setData] = useState<ClubDetails | null>(null)
   const [loading, setLoading] = useState(true)
@@ -535,7 +541,17 @@ export function ClubModal({ clubId }: ClubModalProps) {
                         key={c.id}
                         type="button"
                         className="mx-entity-person-chip"
-                        onClick={() => openCharacter(c.id)}
+                        onMouseEnter={(e) =>
+                          charHover.triggerEnter(
+                            { id: c.id, name: c.name, image: c.image },
+                            e.currentTarget
+                          )
+                        }
+                        onMouseLeave={charHover.scheduleClose}
+                        onClick={() => {
+                          charHover.closeNow()
+                          openCharacter(c.id)
+                        }}
                       >
                         <SafeImage
                           src={c.image || ''}
@@ -628,6 +644,15 @@ export function ClubModal({ clubId }: ClubModalProps) {
             </section>
           )}
         </>
+      )}
+      {charHover.active && (
+        <CharacterHoverTooltip
+          character={charHover.active.item}
+          anchorRect={charHover.active.rect}
+          onMouseEnter={charHover.cancelClose}
+          onMouseLeave={charHover.scheduleClose}
+          onClose={charHover.closeNow}
+        />
       )}
     </EntityModalShell>
   )

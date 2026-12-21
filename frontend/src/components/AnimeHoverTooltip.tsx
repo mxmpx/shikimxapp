@@ -27,6 +27,7 @@ interface AnimeHoverTooltipProps {
   anime: HoverTooltipItem
   mediaType?: 'anime' | 'manga'
   anchorRect: DOMRect
+  zIndex?: number
   onSelect: (id: number) => void
   onMouseEnter: () => void
   onMouseLeave: () => void
@@ -57,6 +58,7 @@ export function AnimeHoverTooltip({
   anime,
   mediaType = 'anime',
   anchorRect,
+  zIndex = 98,
   onSelect,
   onMouseEnter,
   onMouseLeave,
@@ -196,7 +198,7 @@ export function AnimeHoverTooltip({
       role="dialog"
       aria-label={title}
       className={`mx-hover-tooltip is-${side}`}
-      style={{ top, left, width: POPOVER_WIDTH }}
+      style={{ top, left, width: POPOVER_WIDTH, zIndex }}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
       onClick={(e) => e.stopPropagation()}

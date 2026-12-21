@@ -11,6 +11,13 @@ import {
 } from '../../api/entities'
 import { useEntityModal } from '../../context/ModalStackContext'
 import { SafeImage } from '../SafeImage'
+import {
+  CharacterHoverItem,
+  CharacterHoverTooltip,
+  PersonHoverItem,
+  PersonHoverTooltip,
+  useHoverPopover,
+} from '../EntityHoverTooltips'
 import { AVATAR_PLACEHOLDER } from '../../utils/placeholders'
 import { EntityModalShell } from './EntityModalShell'
 import { RichHtmlContent } from './RichHtmlContent'
@@ -83,6 +90,8 @@ export function UserModal({ userId }: UserModalProps) {
     openCharacter,
     openPerson,
   } = useEntityModal()
+  const charHover = useHoverPopover<CharacterHoverItem>()
+  const personHover = useHoverPopover<PersonHoverItem>()
 
   const [data, setData] = useState<UserDetails | null>(null)
   const [loading, setLoading] = useState(true)
@@ -547,7 +556,18 @@ export function UserModal({ userId }: UserModalProps) {
                             key={c.id}
                             type="button"
                             className="mx-entity-person-chip"
-                            onClick={() => openCharacter(c.id)}
+                            onMouseEnter={(e) => {
+                              personHover.closeNow()
+                              charHover.triggerEnter(
+                                { id: c.id, name: c.name, image: c.image },
+                                e.currentTarget
+                              )
+                            }}
+                            onMouseLeave={charHover.scheduleClose}
+                            onClick={() => {
+                              charHover.closeNow()
+                              openCharacter(c.id)
+                            }}
                           >
                             <SafeImage
                               src={c.image || ''}
@@ -576,7 +596,18 @@ export function UserModal({ userId }: UserModalProps) {
                             key={p.id}
                             type="button"
                             className="mx-entity-person-chip"
-                            onClick={() => openPerson(p.id)}
+                            onMouseEnter={(e) => {
+                              charHover.closeNow()
+                              personHover.triggerEnter(
+                                { id: p.id, name: p.name, image: p.image },
+                                e.currentTarget
+                              )
+                            }}
+                            onMouseLeave={personHover.scheduleClose}
+                            onClick={() => {
+                              personHover.closeNow()
+                              openPerson(p.id)
+                            }}
                           >
                             <SafeImage
                               src={p.image || ''}
@@ -639,6 +670,24 @@ export function UserModal({ userId }: UserModalProps) {
             </section>
           )}
         </>
+      )}
+      {charHover.active && (
+        <CharacterHoverTooltip
+          character={charHover.active.item}
+          anchorRect={charHover.active.rect}
+          onMouseEnter={charHover.cancelClose}
+          onMouseLeave={charHover.scheduleClose}
+          onClose={charHover.closeNow}
+        />
+      )}
+      {personHover.active && (
+        <PersonHoverTooltip
+          person={personHover.active.item}
+          anchorRect={personHover.active.rect}
+          onMouseEnter={personHover.cancelClose}
+          onMouseLeave={personHover.scheduleClose}
+          onClose={personHover.closeNow}
+        />
       )}
     </EntityModalShell>
   )

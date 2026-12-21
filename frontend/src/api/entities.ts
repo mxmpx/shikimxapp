@@ -81,6 +81,18 @@ const CACHE_TTL_MS = 10 * 60 * 1000
 const _charCache = new Map<number, { data: CharacterDetails; exp: number }>()
 const _personCache = new Map<number, { data: PersonDetails; exp: number }>()
 
+export function getCachedCharacterDetails(id: number): CharacterDetails | null {
+  const cached = _charCache.get(id)
+  if (cached && Date.now() < cached.exp) return cached.data
+  return null
+}
+
+export function getCachedPersonDetails(id: number): PersonDetails | null {
+  const cached = _personCache.get(id)
+  if (cached && Date.now() < cached.exp) return cached.data
+  return null
+}
+
 export async function fetchCharacterDetails(
   id: number,
   signal?: AbortSignal

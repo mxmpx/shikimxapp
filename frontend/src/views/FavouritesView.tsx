@@ -2,6 +2,13 @@ import React, { useState, useEffect } from 'react'
 import { fetchFavourites } from '../api/client'
 import { AnimeCard } from '../components/AnimeCard'
 import { SafeImage } from '../components/SafeImage'
+import {
+  CharacterHoverItem,
+  CharacterHoverTooltip,
+  PersonHoverItem,
+  PersonHoverTooltip,
+  useHoverPopover,
+} from '../components/EntityHoverTooltips'
 import { useEntityModal } from '../context/ModalStackContext'
 
 interface FavouritesViewProps {
@@ -16,6 +23,8 @@ export function FavouritesView({
   onOpenManga,
 }: FavouritesViewProps) {
   const { openCharacter, openPerson } = useEntityModal()
+  const charHover = useHoverPopover<CharacterHoverItem>()
+  const personHover = useHoverPopover<PersonHoverItem>()
   const [data, setData] = useState<{
     animes: any[]
     mangas: any[]
@@ -299,11 +308,12 @@ export function FavouritesView({
               <button
                 key={item.id}
                 type="button"
-                onClick={() =>
-                  activeTab === 'characters'
-                    ? openCharacter(item.id)
-                    : openPerson(item.id)
-                }
+                onClick={() => {
+                  charHover.closeNow()
+                  personHover.closeNow()
+                  if (activeTab === 'characters') openCharacter(item.id)
+                  else openPerson(item.id)
+                }}
                 aria-label={`Открыть карточку ${title}`}
                 style={{
                   background: 'var(--card-bg)',
@@ -326,11 +336,26 @@ export function FavouritesView({
                     'rgba(255, 255, 255, 0.18)'
                   e.currentTarget.style.boxShadow =
                     '0 8px 24px rgba(0, 0, 0, 0.45)'
+                  if (activeTab === 'characters') {
+                    personHover.closeNow()
+                    charHover.triggerEnter(
+                      { id: item.id, name: title, image: img },
+                      e.currentTarget
+                    )
+                  } else {
+                    charHover.closeNow()
+                    personHover.triggerEnter(
+                      { id: item.id, name: title, image: img },
+                      e.currentTarget
+                    )
+                  }
                 }}
                 onMouseLeave={(e) => {
                   e.currentTarget.style.transform = 'none'
                   e.currentTarget.style.borderColor = 'var(--card-border)'
                   e.currentTarget.style.boxShadow = 'none'
+                  if (activeTab === 'characters') charHover.scheduleClose()
+                  else personHover.scheduleClose()
                 }}
               >
                 <div
@@ -391,6 +416,26 @@ export function FavouritesView({
             )
           })}
         </div>
+      )}
+
+      {charHover.active && (
+        <CharacterHoverTooltip
+          character={charHover.active.item}
+          anchorRect={charHover.active.rect}
+          onMouseEnter={charHover.cancelClose}
+          onMouseLeave={charHover.scheduleClose}
+          onClose={charHover.closeNow}
+        />
+      )}
+
+      {personHover.active && (
+        <PersonHoverTooltip
+          person={personHover.active.item}
+          anchorRect={personHover.active.rect}
+          onMouseEnter={personHover.cancelClose}
+          onMouseLeave={personHover.scheduleClose}
+          onClose={personHover.closeNow}
+        />
       )}
     </div>
   )

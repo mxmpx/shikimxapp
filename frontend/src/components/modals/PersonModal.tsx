@@ -2,6 +2,11 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { PersonDetails, fetchPersonDetails } from '../../api/entities'
 import { useEntityModal } from '../../context/ModalStackContext'
 import { SafeImage } from '../SafeImage'
+import {
+  CharacterHoverItem,
+  CharacterHoverTooltip,
+  useHoverPopover,
+} from '../EntityHoverTooltips'
 import { EntityModalShell } from './EntityModalShell'
 
 interface PersonModalProps {
@@ -13,6 +18,7 @@ type PersonTab = 'roles' | 'works'
 export function PersonModal({ personId }: PersonModalProps) {
   const { canGoBack, goBack, closeAll, openAnime, openManga, openCharacter } =
     useEntityModal()
+  const charHover = useHoverPopover<CharacterHoverItem>()
   const [data, setData] = useState<PersonDetails | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -217,7 +223,21 @@ export function PersonModal({ personId }: PersonModalProps) {
                         <button
                           type="button"
                           className="mx-entity-voice-side"
-                          onClick={() => openCharacter(mainChar.id)}
+                          onMouseEnter={(e) =>
+                            charHover.triggerEnter(
+                              {
+                                id: mainChar.id,
+                                name: mainChar.name,
+                                image: mainChar.image,
+                              },
+                              e.currentTarget
+                            )
+                          }
+                          onMouseLeave={charHover.scheduleClose}
+                          onClick={() => {
+                            charHover.closeNow()
+                            openCharacter(mainChar.id)
+                          }}
                         >
                           <SafeImage
                             src={mainChar.image || ''}
@@ -339,6 +359,15 @@ export function PersonModal({ personId }: PersonModalProps) {
             </>
           )}
         </section>
+      )}
+      {charHover.active && (
+        <CharacterHoverTooltip
+          character={charHover.active.item}
+          anchorRect={charHover.active.rect}
+          onMouseEnter={charHover.cancelClose}
+          onMouseLeave={charHover.scheduleClose}
+          onClose={charHover.closeNow}
+        />
       )}
     </EntityModalShell>
   )
