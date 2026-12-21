@@ -18,15 +18,27 @@ const DevAgentation =
 // Инициализация токенов, геометрии и глобального конфига в DOM
 applyConfigToDOM()
 
-// PWA: регистрируем service worker в production-сборке
+// PWA: регистрируем service worker в production-сборке и автообновляем при новом релизе
 if (
   'serviceWorker' in navigator &&
   (import.meta.env.PROD || process.env.NODE_ENV === 'production')
 ) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch((err) => {
-      console.warn('Не удалось зарегистрировать service worker:', err)
+    const hadController = Boolean(navigator.serviceWorker.controller)
+    let reloading = false
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || reloading) return
+      reloading = true
+      window.location.reload()
     })
+    navigator.serviceWorker
+      .register('/sw.js', { updateViaCache: 'none' })
+      .then((reg) => {
+        void reg.update().catch(() => {})
+      })
+      .catch((err) => {
+        console.warn('Не удалось зарегистрировать service worker:', err)
+      })
   })
 }
 

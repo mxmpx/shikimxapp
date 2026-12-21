@@ -1,6 +1,6 @@
-const CACHE_NAME = 'shikimx-v12-full-site-turbo';
+const CACHE_NAME = 'shikimx-v13-full-site-turbo';
 const FONT_CACHE_NAME = 'shikimx-fonts-v1';
-const IMAGE_CACHE_NAME = 'shikimx-images-v1';
+const IMAGE_CACHE_NAME = 'shikimx-images-v2';
 const API_CACHE_NAME = 'shikimx-api-v2';
 
 const STATIC_ASSETS = [
