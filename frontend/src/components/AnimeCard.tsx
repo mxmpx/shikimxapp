@@ -155,7 +155,7 @@ export function AnimeCard({ anime, onSelect, scheduleBadge }: AnimeCardProps) {
 
         {!anime.is_manga && anime.content_type !== 'manga' && (
           <button
-            className="mx-action mx-later"
+            className={`mx-action mx-later${scheduleBadge ? 'mx-later--right' : ''}`}
             aria-label={
               saved ? 'Убрать из отложенного' : 'Отложить на этом устройстве'
             }
@@ -216,7 +216,10 @@ export function AnimeCard({ anime, onSelect, scheduleBadge }: AnimeCardProps) {
               fontWeight: 600,
               fontFamily: 'ui-monospace, SFMono-Regular, monospace',
               fontVariantNumeric: 'tabular-nums',
-              maxWidth: 'calc(100% - 16px)',
+              maxWidth:
+                !anime.is_manga && anime.content_type !== 'manga'
+                  ? 'calc(100% - 48px)'
+                  : 'calc(100% - 16px)',
               whiteSpace: 'nowrap',
               overflow: 'hidden',
               textOverflow: 'ellipsis',

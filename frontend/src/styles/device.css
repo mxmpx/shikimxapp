@@ -224,13 +224,25 @@
 }
 .mx-later {
   position: absolute;
-  bottom: 7px;
-  left: 6px;
+  bottom: 8px;
+  left: 8px;
   z-index: 6;
-  color: white;
-  background: rgb(0 0 0 / 80%);
-  font-size: 17px;
-  padding: 4px 9px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: rgb(10 11 15 / 84%);
+  backdrop-filter: blur(4px);
+  font-size: 16px;
+  line-height: 1;
+}
+.mx-later--right {
+  left: auto;
+  right: 8px;
 }
 .mx-oled body,
 .mx-oled #root,
@@ -326,8 +338,10 @@ html .responsive-card-grid {
     min-height: 40px;
   }
   .mx-later {
-    min-width: 36px;
-    min-height: 36px;
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    min-height: 32px;
   }
   .mx-device-order-btn {
     width: 34px;
