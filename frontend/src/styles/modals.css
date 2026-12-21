@@ -354,6 +354,13 @@ body.has-mini-player .reveal-on-scroll.is-revealed {
   transform: translateY(0) !important;
 }
 
+/* Keep any card with an open dropdown above sibling cards' stacking contexts */
+.reveal-on-scroll:has(.mx2-dropdown-trigger[aria-expanded='true']),
+.modal-sidebar > *:has(.mx2-dropdown-trigger[aria-expanded='true']) {
+  position: relative;
+  z-index: 40;
+}
+
 /* Stagger delays for cascading page entrance */
 .stagger-1 {
   animation-delay: 30ms !important;
