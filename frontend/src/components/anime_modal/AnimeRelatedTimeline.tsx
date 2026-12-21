@@ -1,5 +1,7 @@
 import React from 'react'
 import { SectionLabel } from '../AnimeModalIcons'
+import { AnimeHoverTooltip } from '../AnimeHoverTooltip'
+import { useHoverPopover } from '../EntityHoverTooltips'
 
 interface RelatedItem {
   id: number
@@ -50,15 +52,24 @@ export function AnimeRelatedTimeline({
   onOpenAnime,
   onOpenManga,
 }: AnimeRelatedTimelineProps) {
+  const relatedHover = useHoverPopover<{
+    item: RelatedItem
+    mediaType: 'anime' | 'manga'
+  }>()
+
   if (!related || related.length === 0) {
     return null
   }
 
-  const handleOpen = (item: RelatedItem) => {
-    const isManga = Boolean(
+  const isMangaItem = (item: RelatedItem) =>
+    Boolean(
       item.url &&
       (item.url.includes('/mangas/') || item.url.includes('/ranobe/'))
     )
+
+  const handleOpen = (item: RelatedItem) => {
+    relatedHover.closeNow()
+    const isManga = isMangaItem(item)
     if (isManga && onOpenManga) {
       onOpenManga(Number(item.id))
     } else if (!isManga && onOpenAnime) {
@@ -87,6 +98,18 @@ export function AnimeRelatedTimeline({
               type="button"
               className="mx-related-compact-card"
               onClick={() => handleOpen(item)}
+              onMouseEnter={(e) => {
+                if (item.id > 0) {
+                  relatedHover.triggerEnter(
+                    {
+                      item,
+                      mediaType: isMangaItem(item) ? 'manga' : 'anime',
+                    },
+                    e.currentTarget
+                  )
+                }
+              }}
+              onMouseLeave={relatedHover.scheduleClose}
               disabled={!clickable}
               title={item.name}
             >
@@ -121,6 +144,22 @@ export function AnimeRelatedTimeline({
           )
         })}
       </div>
+      {relatedHover.active && (
+        <AnimeHoverTooltip
+          anime={{
+            id: Number(relatedHover.active.item.item.id),
+            name: relatedHover.active.item.item.name,
+            russian: relatedHover.active.item.item.name,
+          }}
+          mediaType={relatedHover.active.item.mediaType}
+          anchorRect={relatedHover.active.rect}
+          zIndex={160}
+          onSelect={() => handleOpen(relatedHover.active!.item.item)}
+          onMouseEnter={relatedHover.cancelClose}
+          onMouseLeave={relatedHover.scheduleClose}
+          onClose={relatedHover.closeNow}
+        />
+      )}
     </div>
   )
 }
