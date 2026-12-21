@@ -469,4 +469,87 @@ def test_artwork_and_section_enrich_endpoints(client):
         assert "watch_order" not in data
 
 
+def test_poster_fallback_priority_and_disk_cache(client, tmp_path, monkeypatch):
+    """Poster fallback walks prioritized sources (AniList -> Ani.zip -> Kitsu -> Jikan) and caches to disk."""
+    from routes import media as media_mod
+
+    monkeypatch.setenv("IMG_CACHE_DIR", str(tmp_path))
+    media_mod._fallback_poster_cache.clear()
+    fake_jpeg = b"\xff\xd8\xff\xe0" + b"\x00" * 32
+
+    class _FakeResp:
+        status_code = 200
+        headers = {"Content-Type": "image/jpeg"}
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def iter_content(self, chunk_size=65536):
+            yield fake_jpeg
+
+    class _FakeSession:
+        def get(self, *args, **kwargs):
+            return _FakeResp()
+
+        def close(self):
+            pass
+
+    kitsu_url = "https://media.kitsu.app/anime/poster_images/9911/large.jpg"
+    with patch("routes.media._fetch_anilist_cover", return_value=None) as m_al, \
+         patch("routes.media._fetch_anizip_poster", return_value=None) as m_az, \
+         patch("routes.media._fetch_kitsu_cover", return_value=kitsu_url) as m_kitsu, \
+         patch("routes.media._fetch_jikan_cover", return_value="https://cdn.myanimelist.net/images/anime/1/1.jpg") as m_jikan, \
+         patch("routes.media._get_safe_media_session", return_value=_FakeSession()), \
+         patch("routes.media._media_sqlite_get", return_value=None), \
+         patch("routes.media._media_sqlite_set"):
+        res1 = client.get("/api/poster_fallback/anime/991122")
+        assert res1.status_code == 200
+        assert res1.data == fake_jpeg
+        assert "immutable" in (res1.headers.get("Cache-Control") or "")
+        assert m_al.called and m_az.called and m_kitsu.called
+        assert not m_jikan.called
+
+        # Second request must hit the local disk cache without calling any external providers
+        m_al.reset_mock()
+        m_kitsu.reset_mock()
+        res2 = client.get("/api/poster_fallback/anime/991122")
+        assert res2.status_code == 200
+        assert res2.data == fake_jpeg
+        assert not m_al.called
+        assert not m_kitsu.called
+
+
+def test_anime_screenshots_fallback_endpoint(client):
+    """GET /api/anime/<id>/screenshots_fallback returns prioritized, /cache/img-proxied stills."""
+    from routes import media as media_mod
+
+    media_mod._fallback_screenshots_cache.clear()
+    fake_anizip = {
+        "anime_id": 991133,
+        "episodes": {
+            "1": {"image": "https://artworks.thetvdb.com/banners/episodes/ep1.jpg"},
+            "2": {"image": "https://artworks.thetvdb.com/banners/episodes/ep2.jpg"},
+            "3": {"image": "https://artworks.thetvdb.com/banners/episodes/ep3.jpg"},
+            "4": {"image": "https://artworks.thetvdb.com/banners/episodes/ep4.jpg"},
+            "5": {"image": "https://artworks.thetvdb.com/banners/episodes/ep5.jpg"},
+            "6": {"image": "https://artworks.thetvdb.com/banners/episodes/ep6.jpg"},
+        },
+        "fanart": "https://artworks.thetvdb.com/banners/fanart/bg.jpg",
+        "banner": "",
+    }
+    with patch("services.anime_enrich_service.get_anizip_data", return_value=fake_anizip), \
+         patch("routes.media._media_sqlite_get", return_value=None), \
+         patch("routes.media._media_sqlite_set"):
+        res = client.get("/api/anime/991133/screenshots_fallback?limit=6")
+        assert res.status_code == 200
+        data = res.get_json()
+        assert data["sources"] == ["anizip"]
+        assert len(data["screenshots"]) == 6
+        assert all(u.startswith("/cache/img?url=") for u in data["screenshots"])
+
+
+
 

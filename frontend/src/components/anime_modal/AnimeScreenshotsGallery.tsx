@@ -1,8 +1,11 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { SectionLabel } from '../AnimeModalIcons'
 
 interface AnimeScreenshotsGalleryProps {
   screenshots?: string[]
+  loading?: boolean
+  fallbackActive?: boolean
+  onScreenshotsBroken?: () => void
   onOpenLightbox: (index: number) => void
 }
 
@@ -11,15 +14,27 @@ const MOBILE_LIMIT = 3
 
 export function AnimeScreenshotsGallery({
   screenshots,
+  loading = false,
+  fallbackActive = false,
+  onScreenshotsBroken,
   onOpenLightbox,
 }: AnimeScreenshotsGalleryProps) {
   const [expanded, setExpanded] = useState(false)
+  const failedCountRef = useRef(0)
+  const loadedCountRef = useRef(0)
+  const brokenTriggeredRef = useRef(false)
   const [isMobile, setIsMobile] = useState(() => {
     if (typeof window !== 'undefined') {
       return window.innerWidth <= 768
     }
     return false
   })
+
+  useEffect(() => {
+    failedCountRef.current = 0
+    loadedCountRef.current = 0
+    brokenTriggeredRef.current = false
+  }, [screenshots])
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -37,14 +52,79 @@ export function AnimeScreenshotsGallery({
     }
   }, [])
 
+  if (loading && (!screenshots || screenshots.length === 0)) {
+    return (
+      <div className="reveal-on-scroll">
+        <SectionLabel icon="ti ti-photo">КАДРЫ ИЗ АНИМЕ</SectionLabel>
+        <div
+          className="screenshots-grid"
+          style={{
+            display: 'grid',
+            gridTemplateColumns:
+              'repeat(auto-fill, minmax(min(140px, 100%), 1fr))',
+            gap: 12,
+            marginTop: 12,
+          }}
+        >
+          {[0, 1, 2, 3, 4, 5].map((n) => (
+            <div
+              key={n}
+              className="mx-skeleton"
+              style={{ aspectRatio: '16/9', borderRadius: 14 }}
+            />
+          ))}
+        </div>
+      </div>
+    )
+  }
+
   if (!screenshots || screenshots.length === 0) {
-    return null
+    return (
+      <div
+        style={{
+          padding: '24px 16px',
+          textAlign: 'center',
+          color: 'var(--text-dim)',
+          fontSize: 13,
+          background: 'var(--card-bg)',
+          border: '1px solid var(--card-border)',
+          borderRadius: 14,
+        }}
+      >
+        Кадры для этого тайтла пока недоступны.
+      </div>
+    )
   }
 
   const initialLimit = isMobile ? MOBILE_LIMIT : DESKTOP_LIMIT
   const hasMore = screenshots.length > initialLimit
   const visibleScreenshots =
     expanded || !hasMore ? screenshots : screenshots.slice(0, initialLimit)
+
+  const handleImageError = (
+    e: React.SyntheticEvent<HTMLImageElement>,
+    url: string
+  ) => {
+    const target = e.currentTarget
+    if (target.src !== url && !target.dataset.origTried) {
+      target.dataset.origTried = '1'
+      target.src = url
+      return
+    }
+    const parent = target.parentElement
+    if (parent) parent.style.display = 'none'
+    failedCountRef.current += 1
+    if (
+      !fallbackActive &&
+      !brokenTriggeredRef.current &&
+      onScreenshotsBroken &&
+      loadedCountRef.current === 0 &&
+      failedCountRef.current >= Math.min(2, visibleScreenshots.length)
+    ) {
+      brokenTriggeredRef.current = true
+      onScreenshotsBroken()
+    }
+  }
 
   return (
     <div className="reveal-on-scroll">
@@ -105,15 +185,10 @@ export function AnimeScreenshotsGallery({
               alt={`Кадр ${idx + 1}`}
               loading="lazy"
               decoding="async"
-              onError={(e) => {
-                const target = e.currentTarget as HTMLImageElement
-                if (target.src !== url) {
-                  target.src = url
-                } else {
-                  const parent = target.parentElement
-                  if (parent) parent.style.display = 'none'
-                }
+              onLoad={() => {
+                loadedCountRef.current += 1
               }}
+              onError={(e) => handleImageError(e, url)}
               style={{
                 width: '100%',
                 height: '100%',

@@ -1,15 +1,19 @@
 import os
 import re
+import json
 import time
 import uuid
+import shutil
 import hashlib
 import logging
 import threading
 import ipaddress
 import socket
 import requests
-from urllib.parse import urlparse, unquote, urljoin
+from requests.adapters import HTTPAdapter
+from urllib.parse import urlparse, unquote, urljoin, quote
 from flask import Blueprint, jsonify, request, send_from_directory, current_app
+from database import get_connection
 from utils import APP_NAME, unwrap_camo_url, background_executor, fetch_graphql
 from services.cache_utils import BoundedDict
 
@@ -27,9 +31,46 @@ FAILED_IMAGE_TTL_SEC = 900  # 15 минут
 _img_cache_last_cleanup = 0.0
 _img_cache_cleanup_lock = threading.Lock()
 _failed_image_urls = BoundedDict(maxsize=2000)
-_fallback_poster_cache = BoundedDict(maxsize=2000)
-_FALLBACK_POSTER_TTL_FOUND = 24 * 3600
+_fallback_poster_cache = BoundedDict(maxsize=4000)
+_fallback_screenshots_cache = BoundedDict(maxsize=1000)
+_FALLBACK_POSTER_TTL_FOUND = 7 * 24 * 3600
 _FALLBACK_POSTER_TTL_MISS = 900
+_FALLBACK_SHOTS_TTL_FOUND = 7 * 24 * 3600
+_FALLBACK_SHOTS_TTL_MISS = 900
+
+_meta_session = requests.Session()
+_meta_adapter = HTTPAdapter(pool_connections=12, pool_maxsize=24)
+_meta_session.mount("https://", _meta_adapter)
+_meta_session.mount("http://", _meta_adapter)
+_meta_session.headers.update({"User-Agent": APP_NAME, "Accept": "application/json"})
+
+
+def _media_sqlite_get(cache_key: str):
+    now = time.time()
+    try:
+        with get_connection() as conn:
+            row = conn.execute(
+                "SELECT data, expires_at FROM api_cache WHERE cache_key = ?",
+                (cache_key,),
+            ).fetchone()
+            if row and row["expires_at"] and float(row["expires_at"]) > now:
+                return json.loads(row["data"])
+    except Exception as exc:
+        logger.debug("media sqlite cache read failed (%s): %s", cache_key, exc)
+    return None
+
+
+def _media_sqlite_set(cache_key: str, payload, ttl: int) -> None:
+    exp = time.time() + ttl
+    try:
+        with get_connection() as conn:
+            conn.execute(
+                "INSERT OR REPLACE INTO api_cache (cache_key, data, expires_at) VALUES (?, ?, ?)",
+                (cache_key, json.dumps(payload, ensure_ascii=False), exp),
+            )
+            conn.commit()
+    except Exception as exc:
+        logger.debug("media sqlite cache write failed (%s): %s", cache_key, exc)
 
 _SHIKI_POSTER_ID_RE = re.compile(
     r"/(?:uploads/poster|system)/(animes|mangas|characters|people)/(?:(?:original|preview|x96|x48|main|main_2x)/)?(\d+)(?:[/.?]|$)",
@@ -70,107 +111,480 @@ def _is_mal_questionmark(url: str) -> bool:
     return "questionmark" in low or "qm_50" in low or "apple-touch-icon" in low
 
 
-def _resolve_fallback_poster_url(media_type: str, mal_id: int) -> str | None:
-    """Resolve a cover/portrait URL from AniList, Jikan (MyAnimeList), or Shikimori GraphQL by MAL ID."""
-    mtype = _FALLBACK_KIND_MAP.get(str(media_type).lower(), "ANIME")
-    cache_key = f"{mtype}:{mal_id}"
-    now = time.time()
-    cached = _fallback_poster_cache.get(cache_key)
-    if cached is not None and now < cached[1]:
-        return cached[0]
+def _fetch_anilist_cover(mtype: str, mal_id: int) -> str | None:
+    try:
+        resp = _meta_session.post(
+            "https://graphql.anilist.co",
+            json={
+                "query": "query ($id: Int, $type: MediaType) { Media(idMal: $id, type: $type) { coverImage { extraLarge large } } }",
+                "variables": {"id": int(mal_id), "type": mtype},
+            },
+            timeout=4.0,
+        )
+        if resp.status_code == 200:
+            media = ((resp.json() or {}).get("data") or {}).get("Media") or {}
+            cover = media.get("coverImage") or {}
+            raw = cover.get("extraLarge") or cover.get("large")
+            if isinstance(raw, str) and is_allowed_image_url(raw):
+                return raw
+    except Exception as exc:
+        logger.debug("AniList cover fallback failed for %s:%s: %s", mtype, mal_id, exc)
+    return None
 
-    candidate_url: str | None = None
 
-    if mtype in ("ANIME", "MANGA"):
-        # 1. AniList GraphQL (fast, high-res extraLarge covers)
+def _fetch_anizip_poster(mal_id: int) -> str | None:
+    try:
+        from services.anime_enrich_service import get_anizip_data
+        az = get_anizip_data(int(mal_id))
+        if isinstance(az, dict):
+            raw = az.get("poster")
+            if isinstance(raw, str) and raw and is_allowed_image_url(raw):
+                return raw
+    except Exception as exc:
+        logger.debug("Ani.zip poster fallback failed for ANIME:%s: %s", mal_id, exc)
+    return None
+
+
+def _lookup_kitsu_id(mtype: str, mal_id: int) -> int | None:
+    if mtype == "ANIME":
         try:
-            resp = requests.post(
-                "https://graphql.anilist.co",
-                json={
-                    "query": "query ($id: Int, $type: MediaType) { Media(idMal: $id, type: $type) { coverImage { extraLarge large } } }",
-                    "variables": {"id": int(mal_id), "type": mtype},
-                },
-                headers={"User-Agent": APP_NAME, "Accept": "application/json"},
-                timeout=4.5,
-            )
-            if resp.status_code == 200:
-                media = ((resp.json() or {}).get("data") or {}).get("Media") or {}
-                cover = media.get("coverImage") or {}
-                raw = cover.get("extraLarge") or cover.get("large")
-                if isinstance(raw, str) and is_allowed_image_url(raw):
-                    candidate_url = raw
-        except Exception as exc:
-            logger.debug("AniList cover fallback failed for %s:%s: %s", mtype, mal_id, exc)
+            from services.anime_enrich_service import get_fribb_mapping
+            fribb = get_fribb_mapping(int(mal_id))
+            kid = fribb.get("kitsu_id") if isinstance(fribb, dict) else None
+            if isinstance(kid, int) and kid > 0:
+                return kid
+        except Exception:
+            pass
+    site = "myanimelist/manga" if mtype == "MANGA" else "myanimelist/anime"
+    try:
+        resp = _meta_session.get(
+            "https://kitsu.app/api/edge/mappings",
+            params={
+                "filter[externalSite]": site,
+                "filter[externalId]": str(int(mal_id)),
+                "include": "item",
+            },
+            headers={"Accept": "application/vnd.api+json"},
+            timeout=4.0,
+        )
+        if resp.status_code == 200:
+            included = (resp.json() or {}).get("included") or []
+            if included and isinstance(included[0], dict):
+                kid = included[0].get("id")
+                if kid and str(kid).isdigit():
+                    return int(kid)
+    except Exception as exc:
+        logger.debug("Kitsu ID lookup failed for %s:%s: %s", mtype, mal_id, exc)
+    return None
 
-        # 2. Jikan v4 (MyAnimeList CDN fallback)
-        if not candidate_url:
-            jikan_kind = "manga" if mtype == "MANGA" else "anime"
+
+def _fetch_kitsu_cover(mtype: str, mal_id: int) -> str | None:
+    site = "myanimelist/manga" if mtype == "MANGA" else "myanimelist/anime"
+    kind_path = "manga" if mtype == "MANGA" else "anime"
+    try:
+        kitsu_id = None
+        if mtype == "ANIME":
             try:
-                resp = requests.get(
-                    f"https://api.jikan.moe/v4/{jikan_kind}/{int(mal_id)}",
-                    headers={"User-Agent": APP_NAME, "Accept": "application/json"},
-                    timeout=4.5,
-                )
-                if resp.status_code == 200:
-                    imgs = ((resp.json() or {}).get("data") or {}).get("images") or {}
-                    webp = imgs.get("webp") or {}
-                    jpg = imgs.get("jpg") or {}
-                    raw = (
-                        webp.get("large_image_url")
-                        or jpg.get("large_image_url")
-                        or webp.get("image_url")
-                        or jpg.get("image_url")
-                    )
-                    if isinstance(raw, str) and not _is_mal_questionmark(raw) and is_allowed_image_url(raw):
-                        candidate_url = raw
-            except Exception as exc:
-                logger.debug("Jikan cover fallback failed for %s:%s: %s", mtype, mal_id, exc)
-    else:
-        # CHARACTER / PERSON: 1. Jikan v4 (MAL character/person IDs match Shikimori 1:1)
-        jikan_kind = "characters" if mtype == "CHARACTER" else "people"
-        try:
-            resp = requests.get(
-                f"https://api.jikan.moe/v4/{jikan_kind}/{int(mal_id)}",
-                headers={"User-Agent": APP_NAME, "Accept": "application/json"},
-                timeout=4.5,
+                from services.anime_enrich_service import get_fribb_mapping
+                fribb = get_fribb_mapping(int(mal_id))
+                kid = fribb.get("kitsu_id") if isinstance(fribb, dict) else None
+                if isinstance(kid, int) and kid > 0:
+                    kitsu_id = kid
+            except Exception:
+                pass
+        if kitsu_id:
+            resp = _meta_session.get(
+                f"https://kitsu.app/api/edge/{kind_path}/{kitsu_id}",
+                headers={"Accept": "application/vnd.api+json"},
+                timeout=4.0,
             )
             if resp.status_code == 200:
-                imgs = ((resp.json() or {}).get("data") or {}).get("images") or {}
-                webp = imgs.get("webp") or {}
-                jpg = imgs.get("jpg") or {}
+                attrs = ((resp.json() or {}).get("data") or {}).get("attributes") or {}
+                poster = attrs.get("posterImage") or {}
+                raw = poster.get("large") or poster.get("original") or poster.get("medium")
+                if isinstance(raw, str) and is_allowed_image_url(raw):
+                    return raw
+        else:
+            resp = _meta_session.get(
+                "https://kitsu.app/api/edge/mappings",
+                params={
+                    "filter[externalSite]": site,
+                    "filter[externalId]": str(int(mal_id)),
+                    "include": "item",
+                },
+                headers={"Accept": "application/vnd.api+json"},
+                timeout=4.0,
+            )
+            if resp.status_code == 200:
+                included = (resp.json() or {}).get("included") or []
+                if included and isinstance(included[0], dict):
+                    poster = (included[0].get("attributes") or {}).get("posterImage") or {}
+                    raw = poster.get("large") or poster.get("original") or poster.get("medium")
+                    if isinstance(raw, str) and is_allowed_image_url(raw):
+                        return raw
+    except Exception as exc:
+        logger.debug("Kitsu cover fallback failed for %s:%s: %s", mtype, mal_id, exc)
+    return None
+
+
+def _fetch_jikan_cover(mtype: str, mal_id: int) -> str | None:
+    jikan_kind_map = {
+        "ANIME": "anime",
+        "MANGA": "manga",
+        "CHARACTER": "characters",
+        "PERSON": "people",
+    }
+    jikan_kind = jikan_kind_map.get(mtype, "anime")
+    try:
+        resp = _meta_session.get(
+            f"https://api.jikan.moe/v4/{jikan_kind}/{int(mal_id)}",
+            timeout=4.0,
+        )
+        if resp.status_code == 200:
+            imgs = ((resp.json() or {}).get("data") or {}).get("images") or {}
+            webp = imgs.get("webp") or {}
+            jpg = imgs.get("jpg") or {}
+            if mtype in ("ANIME", "MANGA"):
+                raw = (
+                    webp.get("large_image_url")
+                    or jpg.get("large_image_url")
+                    or webp.get("image_url")
+                    or jpg.get("image_url")
+                )
+            else:
                 raw = (
                     webp.get("image_url")
                     or jpg.get("image_url")
                     or webp.get("large_image_url")
                     or jpg.get("large_image_url")
                 )
-                if isinstance(raw, str) and not _is_mal_questionmark(raw) and is_allowed_image_url(raw):
-                    candidate_url = raw
-        except Exception as exc:
-            logger.debug("Jikan portrait fallback failed for %s:%s: %s", mtype, mal_id, exc)
+            if isinstance(raw, str) and not _is_mal_questionmark(raw) and is_allowed_image_url(raw):
+                return raw
+    except Exception as exc:
+        logger.debug("Jikan cover fallback failed for %s:%s: %s", mtype, mal_id, exc)
+    return None
 
-        # 2. Shikimori GraphQL poster fallback
-        if not candidate_url:
-            gql_field = "characters" if mtype == "CHARACTER" else "people"
-            try:
-                gql_data = fetch_graphql(
-                    f'query ($ids: String!) {{ {gql_field}(ids: $ids, limit: 1) {{ poster {{ originalUrl mainUrl }} }} }}',
-                    {"ids": str(int(mal_id))},
-                    headers={"User-Agent": APP_NAME},
-                    ttl=3600,
-                )
-                rows = gql_data.get(gql_field) if isinstance(gql_data, dict) else None
-                if isinstance(rows, list) and rows:
-                    poster = (rows[0] or {}).get("poster") or {}
-                    raw = poster.get("originalUrl") or poster.get("mainUrl")
-                    if isinstance(raw, str) and "missing_" not in raw and is_allowed_image_url(raw):
-                        candidate_url = raw
-            except Exception as exc:
-                logger.debug("Shikimori GraphQL portrait fallback failed for %s:%s: %s", mtype, mal_id, exc)
+
+def _fetch_shikimori_gql_cover(mtype: str, mal_id: int) -> str | None:
+    gql_field_map = {
+        "ANIME": "animes",
+        "MANGA": "mangas",
+        "CHARACTER": "characters",
+        "PERSON": "people",
+    }
+    gql_field = gql_field_map.get(mtype)
+    if not gql_field:
+        return None
+    try:
+        gql_data = fetch_graphql(
+            f'query ($ids: String!) {{ {gql_field}(ids: $ids, limit: 1) {{ poster {{ originalUrl mainUrl }} }} }}',
+            {"ids": str(int(mal_id))},
+            headers={"User-Agent": APP_NAME},
+            ttl=3600,
+        )
+        rows = gql_data.get(gql_field) if isinstance(gql_data, dict) else None
+        if isinstance(rows, list) and rows:
+            poster = (rows[0] or {}).get("poster") or {}
+            raw = poster.get("originalUrl") or poster.get("mainUrl")
+            if isinstance(raw, str) and "missing_" not in raw and is_allowed_image_url(raw):
+                return raw
+    except Exception as exc:
+        logger.debug("Shikimori GraphQL cover fallback failed for %s:%s: %s", mtype, mal_id, exc)
+    return None
+
+
+def _get_poster_fallback_providers(mtype: str):
+    """Prioritized list of (source_name, resolver_fn) for each media type."""
+    if mtype == "ANIME":
+        return [
+            ("anilist", lambda mid: _fetch_anilist_cover("ANIME", mid)),
+            ("anizip", _fetch_anizip_poster),
+            ("kitsu", lambda mid: _fetch_kitsu_cover("ANIME", mid)),
+            ("jikan", lambda mid: _fetch_jikan_cover("ANIME", mid)),
+            ("shikimori_gql", lambda mid: _fetch_shikimori_gql_cover("ANIME", mid)),
+        ]
+    if mtype == "MANGA":
+        return [
+            ("anilist", lambda mid: _fetch_anilist_cover("MANGA", mid)),
+            ("kitsu", lambda mid: _fetch_kitsu_cover("MANGA", mid)),
+            ("jikan", lambda mid: _fetch_jikan_cover("MANGA", mid)),
+            ("shikimori_gql", lambda mid: _fetch_shikimori_gql_cover("MANGA", mid)),
+        ]
+    return [
+        ("jikan", lambda mid: _fetch_jikan_cover(mtype, mid)),
+        ("shikimori_gql", lambda mid: _fetch_shikimori_gql_cover(mtype, mid)),
+    ]
+
+
+def _resolve_fallback_poster_url(media_type: str, mal_id: int) -> str | None:
+    """Resolve the highest-priority fallback cover/portrait URL (RAM + SQLite cached)."""
+    mtype = _FALLBACK_KIND_MAP.get(str(media_type).lower(), "ANIME")
+    cache_key = f"{mtype}:{int(mal_id)}"
+    sqlite_key = f"poster_fb:v2:{cache_key}"
+    now = time.time()
+
+    cached = _fallback_poster_cache.get(cache_key)
+    if cached is not None and now < cached[1]:
+        return cached[0]
+
+    disk = _media_sqlite_get(sqlite_key)
+    if isinstance(disk, dict) and "url" in disk:
+        url = disk.get("url") or None
+        ttl = _FALLBACK_POSTER_TTL_FOUND if url else _FALLBACK_POSTER_TTL_MISS
+        _fallback_poster_cache[cache_key] = (url, now + ttl)
+        return url
+
+    candidate_url: str | None = None
+    for _source_name, resolver in _get_poster_fallback_providers(mtype):
+        url = resolver(int(mal_id))
+        if url:
+            candidate_url = url
+            break
 
     ttl = _FALLBACK_POSTER_TTL_FOUND if candidate_url else _FALLBACK_POSTER_TTL_MISS
     _fallback_poster_cache[cache_key] = (candidate_url, now + ttl)
+    _media_sqlite_set(sqlite_key, {"url": candidate_url}, ttl)
     return candidate_url
+
+
+def _fetch_and_cache_fallback_poster(
+    media_type: str,
+    mal_id: int,
+    cache_dir: str,
+    target_filename: str,
+):
+    """Serve cached fallback poster from disk or walk prioritized sources until one downloads cleanly."""
+    mtype = _FALLBACK_KIND_MAP.get(str(media_type).lower(), "ANIME")
+    kind_lower = mtype.lower()
+    safe_cache_dir = os.path.normpath(os.path.realpath(cache_dir))
+    canonical_name = f"fallback_{kind_lower}_{int(mal_id)}.jpg"
+    canonical_path = os.path.normpath(os.path.join(safe_cache_dir, canonical_name))
+
+    # 1. Fast disk hit on canonical fallback file
+    if canonical_path.startswith(safe_cache_dir + os.sep) and os.path.exists(canonical_path):
+        if target_filename != canonical_name:
+            target_path = os.path.normpath(os.path.join(safe_cache_dir, target_filename))
+            if target_path.startswith(safe_cache_dir + os.sep) and not os.path.exists(target_path):
+                try:
+                    shutil.copyfile(canonical_path, target_path)
+                except OSError:
+                    pass
+        response = send_from_directory(safe_cache_dir, canonical_name)
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return response
+
+    cache_key = f"{mtype}:{int(mal_id)}"
+    sqlite_key = f"poster_fb:v2:{cache_key}"
+    now = time.time()
+    tried_urls: set[str] = set()
+
+    def _try_download(url: str):
+        if not url or url in tried_urls:
+            return None
+        tried_urls.add(url)
+        resp = _fetch_and_cache_allowed_image(url, safe_cache_dir, canonical_name)
+        if resp is not None:
+            _fallback_poster_cache[cache_key] = (url, now + _FALLBACK_POSTER_TTL_FOUND)
+            _media_sqlite_set(sqlite_key, {"url": url}, _FALLBACK_POSTER_TTL_FOUND)
+            if target_filename != canonical_name:
+                target_path = os.path.normpath(os.path.join(safe_cache_dir, target_filename))
+                if target_path.startswith(safe_cache_dir + os.sep):
+                    try:
+                        shutil.copyfile(canonical_path, target_path)
+                    except OSError:
+                        pass
+            return resp
+        return None
+
+    # 2. Try cached URL first (RAM or SQLite)
+    cached_entry = _fallback_poster_cache.get(cache_key)
+    cached_url = cached_entry[0] if (cached_entry is not None and now < cached_entry[1]) else None
+    if not cached_url:
+        disk = _media_sqlite_get(sqlite_key)
+        if isinstance(disk, dict) and disk.get("url"):
+            cached_url = disk.get("url")
+    if cached_url:
+        resp = _try_download(cached_url)
+        if resp is not None:
+            return resp
+
+    # 3. Walk prioritized providers until one succeeds in both resolution AND image download
+    for source_name, resolver in _get_poster_fallback_providers(mtype):
+        url = resolver(int(mal_id))
+        if not url:
+            continue
+        resp = _try_download(url)
+        if resp is not None:
+            logger.debug("Fallback poster resolved via %s for %s:%s", source_name, mtype, mal_id)
+            return resp
+
+    _fallback_poster_cache[cache_key] = (None, now + _FALLBACK_POSTER_TTL_MISS)
+    _media_sqlite_set(sqlite_key, {"url": None}, _FALLBACK_POSTER_TTL_MISS)
+    return None
+
+
+def _proxy_cached_url(url: str) -> str:
+    return f"/cache/img?url={quote(url, safe='')}"
+
+
+def resolve_anime_fallback_screenshots(mal_id: int, limit: int = 12) -> dict:
+    """Resolve prioritized fallback anime screenshots (Ani.zip -> Kitsu -> AniList -> Jikan/MAL), disk-cached via /cache/img."""
+    safe_id = int(mal_id)
+    safe_limit = max(1, min(int(limit or 12), 24))
+    now = time.time()
+
+    cached = _fallback_screenshots_cache.get(safe_id)
+    if cached is not None and now < cached["exp"]:
+        return {
+            "screenshots": cached["screenshots"][:safe_limit],
+            "sources": cached["sources"],
+        }
+
+    sqlite_key = f"shots_fb:v1:{safe_id}"
+    disk = _media_sqlite_get(sqlite_key)
+    if isinstance(disk, dict) and isinstance(disk.get("screenshots"), list):
+        ttl = _FALLBACK_SHOTS_TTL_FOUND if disk["screenshots"] else _FALLBACK_SHOTS_TTL_MISS
+        _fallback_screenshots_cache[safe_id] = {
+            "screenshots": disk["screenshots"],
+            "sources": disk.get("sources") or [],
+            "exp": now + ttl,
+        }
+        return {
+            "screenshots": disk["screenshots"][:safe_limit],
+            "sources": disk.get("sources") or [],
+        }
+
+    collected: list[str] = []
+    seen: set[str] = set()
+    sources_used: list[str] = []
+
+    def _add_urls(source_name: str, urls: list[str]) -> None:
+        added_any = False
+        for raw in urls:
+            if len(collected) >= 24:
+                break
+            if not isinstance(raw, str):
+                continue
+            u = raw.strip()
+            if not u or u in seen or _is_mal_questionmark(u) or not is_allowed_image_url(u):
+                continue
+            seen.add(u)
+            collected.append(_proxy_cached_url(u))
+            added_any = True
+        if added_any and source_name not in sources_used:
+            sources_used.append(source_name)
+
+    # Priority 1: Ani.zip (HD 16:9 episode stills + fanart/banner, already SQLite-cached)
+    try:
+        from services.anime_enrich_service import get_anizip_data
+        az = get_anizip_data(safe_id)
+        if isinstance(az, dict):
+            az_urls: list[str] = []
+            episodes = az.get("episodes") or {}
+            if isinstance(episodes, dict):
+                for ep_num in sorted(episodes.keys(), key=lambda x: int(x) if str(x).isdigit() else 999999):
+                    ep = episodes.get(ep_num) or {}
+                    if isinstance(ep, dict) and ep.get("image"):
+                        az_urls.append(ep["image"])
+                    if len(az_urls) >= 12:
+                        break
+            for extra_key in ("fanart", "banner"):
+                if az.get(extra_key):
+                    az_urls.append(az[extra_key])
+            _add_urls("anizip", az_urls)
+    except Exception as exc:
+        logger.debug("Ani.zip screenshots fallback failed for %s: %s", safe_id, exc)
+
+    # Priority 2: Kitsu episode thumbnails (stable media.kitsu.app CDN)
+    if len(collected) < 6:
+        try:
+            kitsu_id = _lookup_kitsu_id("ANIME", safe_id)
+            if kitsu_id:
+                resp = _meta_session.get(
+                    f"https://kitsu.app/api/edge/anime/{kitsu_id}/episodes",
+                    params={"page[limit]": "12", "sort": "number"},
+                    headers={"Accept": "application/vnd.api+json"},
+                    timeout=4.5,
+                )
+                if resp.status_code == 200:
+                    kitsu_urls: list[str] = []
+                    for ep in (resp.json() or {}).get("data") or []:
+                        thumb = ((ep or {}).get("attributes") or {}).get("thumbnail") or {}
+                        raw = thumb.get("original") or thumb.get("large") or thumb.get("medium")
+                        if isinstance(raw, str) and raw:
+                            kitsu_urls.append(raw)
+                    _add_urls("kitsu", kitsu_urls)
+        except Exception as exc:
+            logger.debug("Kitsu screenshots fallback failed for %s: %s", safe_id, exc)
+
+    # Priority 3: AniList streamingEpisodes thumbnails + bannerImage
+    if len(collected) < 6:
+        try:
+            resp = _meta_session.post(
+                "https://graphql.anilist.co",
+                json={
+                    "query": (
+                        "query ($id: Int) { Media(idMal: $id, type: ANIME) { "
+                        "bannerImage streamingEpisodes { thumbnail } } }"
+                    ),
+                    "variables": {"id": safe_id},
+                },
+                timeout=4.5,
+            )
+            if resp.status_code == 200:
+                media = ((resp.json() or {}).get("data") or {}).get("Media") or {}
+                al_urls: list[str] = []
+                for ep in media.get("streamingEpisodes") or []:
+                    thumb = (ep or {}).get("thumbnail")
+                    if isinstance(thumb, str) and thumb:
+                        al_urls.append(thumb)
+                if isinstance(media.get("bannerImage"), str) and media.get("bannerImage"):
+                    al_urls.append(media["bannerImage"])
+                _add_urls("anilist", al_urls)
+        except Exception as exc:
+            logger.debug("AniList screenshots fallback failed for %s: %s", safe_id, exc)
+
+    # Priority 4: Jikan v4 / MyAnimeList official pictures
+    if len(collected) < 6:
+        try:
+            resp = _meta_session.get(
+                f"https://api.jikan.moe/v4/anime/{safe_id}/pictures",
+                timeout=4.5,
+            )
+            if resp.status_code == 200:
+                jikan_urls: list[str] = []
+                for pic in (resp.json() or {}).get("data") or []:
+                    if not isinstance(pic, dict):
+                        continue
+                    webp = pic.get("webp") or {}
+                    jpg = pic.get("jpg") or {}
+                    raw = (
+                        webp.get("large_image_url")
+                        or jpg.get("large_image_url")
+                        or webp.get("image_url")
+                        or jpg.get("image_url")
+                    )
+                    if isinstance(raw, str) and raw:
+                        jikan_urls.append(raw)
+                _add_urls("jikan", jikan_urls)
+        except Exception as exc:
+            logger.debug("Jikan screenshots fallback failed for %s: %s", safe_id, exc)
+
+    ttl = _FALLBACK_SHOTS_TTL_FOUND if collected else _FALLBACK_SHOTS_TTL_MISS
+    _fallback_screenshots_cache[safe_id] = {
+        "screenshots": collected,
+        "sources": sources_used,
+        "exp": now + ttl,
+    }
+    _media_sqlite_set(
+        sqlite_key,
+        {"screenshots": collected, "sources": sources_used},
+        ttl,
+    )
+    return {
+        "screenshots": collected[:safe_limit],
+        "sources": sources_used,
+    }
 
 
 def _fetch_and_cache_allowed_image(fetch_url: str, cache_dir: str, filename: str):
@@ -286,6 +700,10 @@ ALLOWED_IMAGE_HOSTS = {
     "image.tmdb.org",
     "media.kitsu.app",
     "media.kitsu.io",
+    "cdn.anidb.net",
+    "img.anili.st",
+    "img1.ak.crunchyroll.com",
+    "static.crunchyroll.com",
     "raw.githubusercontent.com",
     "images.weserv.nl",
     "imgur.com",
@@ -314,6 +732,9 @@ ALLOWED_HOST_SUFFIXES = (
     ".tmdb.org",
     ".kitsu.app",
     ".kitsu.io",
+    ".anidb.net",
+    ".anili.st",
+    ".crunchyroll.com",
     ".imgur.com",
     ".userapi.com",
     ".vk.me",
@@ -587,10 +1008,6 @@ def cache_img():
 
     img_url = unwrap_camo_url(img_url)
 
-    # Быстрый возврат для ранее проверенных недоступных/битых картинок (с TTL)
-    if _is_failed_image_cached(img_url):
-        return jsonify({"error": "Image unavailable"}), 404
-
     # Защита от SSRF и Open Redirect: разрешены только домены из allowlist
     if not is_allowed_image_url(img_url):
         logger.warning("Disallowed image cache host attempted: %s", img_url)
@@ -628,6 +1045,16 @@ def cache_img():
         response = send_from_directory(cache_dir, filename)
         response.headers['Cache-Control'] = 'public, max-age=31536000, immutable'
         return response
+
+    # Быстрый возврат для ранее проверенных недоступных/битых картинок (с TTL)
+    # Но если это постер Shikimori — пробуем резервный источник вместо 404!
+    if _is_failed_image_cached(img_url):
+        media_info = _extract_shikimori_media_id(img_url)
+        if media_info:
+            fb_resp = _fetch_and_cache_fallback_poster(media_info[0], media_info[1], cache_dir, filename)
+            if fb_resp is not None:
+                return fb_resp
+        return jsonify({"error": "Image unavailable"}), 404
 
     max_img_bytes = 15 * 1024 * 1024  # 15MB
     max_redirects = 3
@@ -683,11 +1110,9 @@ def cache_img():
                     logger.warning("Image download failed (%s): %s", r.status_code, img_url)
                     media_info = _extract_shikimori_media_id(img_url)
                     if media_info:
-                        fb_url = _resolve_fallback_poster_url(media_info[0], media_info[1])
-                        if fb_url:
-                            fb_resp = _fetch_and_cache_allowed_image(fb_url, cache_dir, filename)
-                            if fb_resp is not None:
-                                return fb_resp
+                        fb_resp = _fetch_and_cache_fallback_poster(media_info[0], media_info[1], cache_dir, filename)
+                        if fb_resp is not None:
+                            return fb_resp
                     if r.status_code != 429 and r.status_code < 500:
                         _mark_failed_image(img_url, f"http_{r.status_code}")
                     return jsonify({"error": "Image unavailable"}), 404
@@ -718,6 +1143,11 @@ def cache_img():
                 content = b"".join(chunks)
                 if not is_valid_image_content(content, content_type):
                     logger.warning("Invalid image content or MIME type (%s) for %s", content_type, img_url)
+                    media_info = _extract_shikimori_media_id(img_url)
+                    if media_info:
+                        fb_resp = _fetch_and_cache_fallback_poster(media_info[0], media_info[1], cache_dir, filename)
+                        if fb_resp is not None:
+                            return fb_resp
                     _mark_failed_image(img_url, "invalid_content")
                     return jsonify({"error": "Invalid image format"}), 400
 
@@ -747,11 +1177,9 @@ def cache_img():
         logger.warning("Image cache network error for %s: %s", img_url, exc)
         media_info = _extract_shikimori_media_id(img_url)
         if media_info:
-            fb_url = _resolve_fallback_poster_url(media_info[0], media_info[1])
-            if fb_url:
-                fb_resp = _fetch_and_cache_allowed_image(fb_url, cache_dir, filename)
-                if fb_resp is not None:
-                    return fb_resp
+            fb_resp = _fetch_and_cache_fallback_poster(media_info[0], media_info[1], cache_dir, filename)
+            if fb_resp is not None:
+                return fb_resp
     except Exception as exc:
         logger.warning("Unexpected error caching image %s: %s", img_url, exc)
 
@@ -760,7 +1188,7 @@ def cache_img():
 
 @media_bp.route("/api/poster_fallback/<media_type>/<int:mal_id>")
 def poster_fallback(media_type, mal_id):
-    """Fetch and cache a fallback cover/portrait from AniList, MyAnimeList (Jikan), or Shikimori GraphQL."""
+    """Fetch and cache a fallback cover/portrait via prioritized multi-source waterfall."""
     allowed_kinds = {
         "anime": "anime",
         "manga": "manga",
@@ -786,16 +1214,19 @@ def poster_fallback(media_type, mal_id):
     if not filepath.startswith(cache_dir + os.sep):
         return jsonify({"error": "Invalid cache path"}), 400
 
-    if os.path.exists(filepath):
-        response = send_from_directory(cache_dir, filename)
-        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
-        return response
-
-    fb_url = _resolve_fallback_poster_url(safe_kind.upper(), safe_id)
-    if not fb_url:
-        return jsonify({"error": "Poster not found"}), 404
-
-    fb_resp = _fetch_and_cache_allowed_image(fb_url, cache_dir, filename)
+    fb_resp = _fetch_and_cache_fallback_poster(safe_kind.upper(), safe_id, cache_dir, filename)
     if fb_resp is not None:
         return fb_resp
     return jsonify({"error": "Poster unavailable"}), 404
+
+
+@media_bp.route("/api/anime/<int:anime_id>/screenshots_fallback", methods=["GET"])
+def anime_screenshots_fallback(anime_id):
+    """Return prioritized, disk-cached fallback screenshots for an anime (Ani.zip -> Kitsu -> AniList -> Jikan/MAL)."""
+    if anime_id <= 0:
+        return jsonify({"error": "Invalid anime ID"}), 400
+    limit = request.args.get("limit", default=12, type=int) or 12
+    data = resolve_anime_fallback_screenshots(anime_id, limit=limit)
+    resp = jsonify(data)
+    resp.headers["Cache-Control"] = "public, max-age=3600"
+    return resp

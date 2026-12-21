@@ -1046,6 +1046,46 @@ export async function fetchCharacterDetails(
   return promise
 }
 
+const _fallbackScreenshotsCache = new Map<
+  number,
+  { screenshots: string[]; sources: string[]; exp: number }
+>()
+
+export async function fetchAnimeFallbackScreenshots(
+  animeId: number,
+  limit = 12
+): Promise<{ screenshots: string[]; sources: string[] }> {
+  const now = Date.now()
+  const cached = _fallbackScreenshotsCache.get(animeId)
+  if (cached && now < cached.exp) {
+    return {
+      screenshots: cached.screenshots.slice(0, limit),
+      sources: cached.sources,
+    }
+  }
+  try {
+    const res = await fetch(
+      `/api/anime/${animeId}/screenshots_fallback?limit=${encodeURIComponent(String(limit))}`
+    )
+    if (!res.ok) return { screenshots: [], sources: [] }
+    const data = await res.json()
+    const screenshots = Array.isArray(data?.screenshots)
+      ? data.screenshots.filter((u: unknown): u is string => typeof u === 'string' && Boolean(u))
+      : []
+    const sources = Array.isArray(data?.sources)
+      ? data.sources.filter((s: unknown): s is string => typeof s === 'string')
+      : []
+    _fallbackScreenshotsCache.set(animeId, {
+      screenshots,
+      sources,
+      exp: now + (screenshots.length > 0 ? 30 * 60 * 1000 : 5 * 60 * 1000),
+    })
+    return { screenshots, sources }
+  } catch {
+    return { screenshots: [], sources: [] }
+  }
+}
+
 export function invalidateDetailsCache(
   targetId: number,
   targetType: 'Anime' | 'Manga' = 'Anime'

@@ -315,7 +315,9 @@ def test_poster_fallback_supports_character_and_person():
             "data": {"images": {"webp": {"image_url": "https://cdn.myanimelist.net/images/characters/1/42.webp"}}}
         },
     })()
-    with patch("routes.media.requests.get", return_value=mock_jikan_resp):
+    with patch("routes.media._meta_session.get", return_value=mock_jikan_resp), \
+         patch("routes.media._media_sqlite_get", return_value=None), \
+         patch("routes.media._media_sqlite_set"):
         url = _resolve_fallback_poster_url("character", 42)
         assert url == "https://cdn.myanimelist.net/images/characters/1/42.webp"
 
@@ -326,6 +328,8 @@ def test_poster_fallback_supports_character_and_person():
             "data": {"images": {"jpg": {"image_url": "https://cdn.myanimelist.net/images/voiceactors/1/100.jpg"}}}
         },
     })()
-    with patch("routes.media.requests.get", return_value=mock_person_resp):
+    with patch("routes.media._meta_session.get", return_value=mock_person_resp), \
+         patch("routes.media._media_sqlite_get", return_value=None), \
+         patch("routes.media._media_sqlite_set"):
         url = _resolve_fallback_poster_url("person", 100)
         assert url == "https://cdn.myanimelist.net/images/voiceactors/1/100.jpg"

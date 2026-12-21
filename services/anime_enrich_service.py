@@ -170,6 +170,7 @@ def get_anizip_data(mal_id: int) -> dict:
     result: dict = {
         "anime_id": int(mal_id),
         "mappings": {},
+        "poster": "",
         "clearlogo": "",
         "fanart": "",
         "banner": "",
@@ -202,7 +203,9 @@ def get_anizip_data(mal_id: int) -> dict:
                     url = str(img.get("url") or "").strip()
                     if not url.startswith(("http://", "https://")):
                         continue
-                    if ctype == "clearlogo" and not result["clearlogo"]:
+                    if ctype == "poster" and not result["poster"]:
+                        result["poster"] = url
+                    elif ctype == "clearlogo" and not result["clearlogo"]:
                         result["clearlogo"] = url
                     elif ctype == "fanart" and not result["fanart"]:
                         result["fanart"] = url
@@ -241,7 +244,7 @@ def get_anizip_data(mal_id: int) -> dict:
     except Exception as exc:
         logger.debug("Ani.zip fetch failed for %s: %s", mal_id, exc)
 
-    ttl = 86400 if (result["episodes"] or result["clearlogo"] or result["fanart"]) else 1800
+    ttl = 86400 if (result["episodes"] or result["poster"] or result["clearlogo"] or result["fanart"]) else 1800
     with _ram_lock:
         _anizip_ram[mal_id] = {"data": result, "exp": now + ttl}
     _sqlite_cache_set(cache_key, result, ttl)

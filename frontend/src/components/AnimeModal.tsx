@@ -1,7 +1,8 @@
 import { useAnimeDetails } from '../hooks/useAnimeDetails'
 import { useAnimeRating } from '../hooks/useAnimeRating'
 import { usePlaybackProgress } from '../hooks/usePlaybackProgress'
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef, useCallback } from 'react'
+import { fetchAnimeFallbackScreenshots } from '../api/anime'
 import { AnimeLightbox } from './anime_modal/AnimeLightbox'
 import { ContinueWatchingItem } from '../types/anime'
 import { useEntityModal } from '../context/ModalStackContext'
@@ -125,6 +126,41 @@ export function AnimeModal({
   // UI state
   const [lightbox, setLightbox] = useState<number | null>(null)
   const [activeTab, setActiveTab] = useState<AnimeDetailTab>('overview')
+  const [fallbackScreenshots, setFallbackScreenshots] = useState<string[] | null>(
+    null
+  )
+  const [fallbackShotsLoading, setFallbackShotsLoading] = useState(false)
+  const [fallbackShotsTried, setFallbackShotsTried] = useState(false)
+
+  useEffect(() => {
+    setFallbackScreenshots(null)
+    setFallbackShotsLoading(false)
+    setFallbackShotsTried(false)
+  }, [animeId])
+
+  const loadFallbackScreenshots = useCallback(async () => {
+    if (fallbackShotsTried || fallbackShotsLoading) return
+    setFallbackShotsTried(true)
+    setFallbackShotsLoading(true)
+    try {
+      const res = await fetchAnimeFallbackScreenshots(animeId, 12)
+      if (res.screenshots.length > 0) {
+        setFallbackScreenshots(res.screenshots)
+      }
+    } finally {
+      setFallbackShotsLoading(false)
+    }
+  }, [animeId, fallbackShotsTried, fallbackShotsLoading])
+
+  useEffect(() => {
+    if (
+      activeTab === 'screenshots' &&
+      (!anime?.screenshots || anime.screenshots.length === 0) &&
+      !fallbackShotsTried
+    ) {
+      void loadFallbackScreenshots()
+    }
+  }, [activeTab, anime?.screenshots, fallbackShotsTried, loadFallbackScreenshots])
 
   const scrollRef = useRef<HTMLDivElement>(null)
   const topVignetteRef = useRef<HTMLDivElement>(null)
@@ -445,6 +481,11 @@ export function AnimeModal({
     return parts.length > 0 ? parts.join(' • ') : anime.name
   })()
 
+  const effectiveScreenshots =
+    fallbackScreenshots && fallbackScreenshots.length > 0
+      ? fallbackScreenshots
+      : anime.screenshots || []
+
   // Fullscreen Gallery for Lightbox
   const galleryItems = [
     {
@@ -454,7 +495,7 @@ export function AnimeModal({
       url: anime.image,
       thumb: anime.image,
     },
-    ...(anime.screenshots || []).map((url, idx) => ({
+    ...effectiveScreenshots.map((url, idx) => ({
       id: `screenshot-${idx}`,
       type: 'screenshot' as const,
       title: `Кадр ${idx + 1}`,
@@ -1233,14 +1274,15 @@ export function AnimeModal({
                         count: anime.characters.length,
                       }
                     : null,
-                  anime.screenshots && anime.screenshots.length > 0
-                    ? {
-                        id: 'screenshots',
-                        label: 'Кадры',
-                        icon: 'ti-photo',
-                        count: anime.screenshots.length,
-                      }
-                    : null,
+                  {
+                    id: 'screenshots',
+                    label: 'Кадры',
+                    icon: 'ti-photo',
+                    count:
+                      effectiveScreenshots.length > 0
+                        ? effectiveScreenshots.length
+                        : undefined,
+                  },
                   anime.related && anime.related.length > 0
                     ? {
                         id: 'related',
@@ -1308,7 +1350,12 @@ export function AnimeModal({
             {activeTab === 'screenshots' && (
               <div className="mx-detail-tab-panel">
                 <AnimeScreenshotsGallery
-                  screenshots={anime.screenshots}
+                  screenshots={effectiveScreenshots}
+                  loading={fallbackShotsLoading}
+                  fallbackActive={Boolean(fallbackScreenshots?.length)}
+                  onScreenshotsBroken={() => {
+                    void loadFallbackScreenshots()
+                  }}
                   onOpenLightbox={setLightbox}
                 />
               </div>
