@@ -126,9 +126,9 @@ export function AnimeModal({
   // UI state
   const [lightbox, setLightbox] = useState<number | null>(null)
   const [activeTab, setActiveTab] = useState<AnimeDetailTab>('overview')
-  const [fallbackScreenshots, setFallbackScreenshots] = useState<string[] | null>(
-    null
-  )
+  const [fallbackScreenshots, setFallbackScreenshots] = useState<
+    string[] | null
+  >(null)
   const [fallbackShotsLoading, setFallbackShotsLoading] = useState(false)
   const [fallbackShotsTried, setFallbackShotsTried] = useState(false)
 
@@ -160,7 +160,12 @@ export function AnimeModal({
     ) {
       void loadFallbackScreenshots()
     }
-  }, [activeTab, anime?.screenshots, fallbackShotsTried, loadFallbackScreenshots])
+  }, [
+    activeTab,
+    anime?.screenshots,
+    fallbackShotsTried,
+    loadFallbackScreenshots,
+  ])
 
   const scrollRef = useRef<HTMLDivElement>(null)
   const topVignetteRef = useRef<HTMLDivElement>(null)

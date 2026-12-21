@@ -1070,7 +1070,9 @@ export async function fetchAnimeFallbackScreenshots(
     if (!res.ok) return { screenshots: [], sources: [] }
     const data = await res.json()
     const screenshots = Array.isArray(data?.screenshots)
-      ? data.screenshots.filter((u: unknown): u is string => typeof u === 'string' && Boolean(u))
+      ? data.screenshots.filter(
+          (u: unknown): u is string => typeof u === 'string' && Boolean(u)
+        )
       : []
     const sources = Array.isArray(data?.sources)
       ? data.sources.filter((s: unknown): s is string => typeof s === 'string')
