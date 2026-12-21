@@ -405,6 +405,12 @@ export const AppFooter: React.FC<AppFooterProps> = ({
           >
             О проекте
           </button>
+          <a className="mx-footer-meta-link" href="/privacy">
+            Конфиденциальность
+          </a>
+          <a className="mx-footer-meta-link" href="/terms">
+            Условия
+          </a>
           <a
             className="mx-footer-meta-link"
             href="https://shikimori.io"

@@ -138,6 +138,14 @@ _LEGAL_STYLE = """
 """
 
 
+@about_bp.route("/googlec8f21ab541ec6828.html", methods=["GET"])
+def google_site_verification():
+    return Response(
+        "google-site-verification: googlec8f21ab541ec6828.html",
+        mimetype="text/html; charset=utf-8",
+    )
+
+
 @about_bp.route("/privacy", methods=["GET"])
 def privacy_policy():
     html = f"""<!doctype html>
