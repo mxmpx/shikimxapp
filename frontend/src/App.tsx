@@ -96,6 +96,11 @@ const SettingsModal = lazy(() =>
 const AboutModal = lazy(() =>
   import('./components/AboutModal').then((m) => ({ default: m.AboutModal }))
 )
+const GoogleOneTap = lazy(() =>
+  import('./components/GoogleOneTap').then((m) => ({
+    default: m.GoogleOneTap,
+  }))
+)
 
 function ViewSkeleton() {
   return (
@@ -940,6 +945,24 @@ export default function App() {
           {/* About Modal */}
           {showAboutModal && (
             <AboutModal onClose={() => setShowAboutModal(false)} />
+          )}
+
+          {/* Google One Tap 1-click sign-in prompt for guests */}
+          {!profileLoading && !userProfile && (
+            <GoogleOneTap
+              isAuthenticated={Boolean(userProfile)}
+              profileLoading={profileLoading}
+              onSignedIn={() => {
+                fetchUserProfileWithStatus().then((res) => {
+                  if (res.status === 'authenticated') {
+                    setUserProfile(res.profile)
+                  }
+                })
+                fetchSettings()
+                  .then((s) => hydrateSettingsFromServer(s))
+                  .catch(() => {})
+              }}
+            />
           )}
         </Suspense>
 

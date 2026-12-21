@@ -370,6 +370,27 @@ MIGRATIONS = [
             FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
         );
         CREATE INDEX IF NOT EXISTS idx_local_history_user ON local_user_history(user_id, created_at DESC);
+    """),
+    (4, "fcm_web_push_tables", """
+        CREATE TABLE IF NOT EXISTS fcm_tokens (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            token TEXT NOT NULL UNIQUE,
+            user_agent TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_fcm_tokens_user ON fcm_tokens(user_id);
+
+        CREATE TABLE IF NOT EXISTS push_notified_episodes (
+            user_id INTEGER NOT NULL,
+            anime_id INTEGER NOT NULL,
+            episode INTEGER NOT NULL,
+            notified_at TEXT NOT NULL,
+            PRIMARY KEY (user_id, anime_id, episode),
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        );
     """)
 ]
 

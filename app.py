@@ -32,6 +32,7 @@ from routes.manga_reader import manga_reader_bp
 from routes.about import about_bp
 from routes.settings import settings_bp
 from routes.enrich import enrich_bp
+from routes.push import push_bp
 
 def _env_flag(name, default=False):
     """Parse a boolean environment variable robustly."""
@@ -157,11 +158,11 @@ def add_security_and_caching_headers(response):
     # Content-Security-Policy (CSP) protecting against XSS and injection while supporting embedded video players
     csp_directives = [
         "default-src 'self'",
-        "script-src 'self'",
-        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "script-src 'self' https://accounts.google.com/gsi/client https://www.gstatic.com/firebasejs/",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style",
         "img-src 'self' data: blob: https:",
         "font-src 'self' data: https://fonts.gstatic.com",
-        "connect-src 'self' blob: https://fonts.googleapis.com https://fonts.gstatic.com https://*.libria.fun https://*.anilibria.top https://*.anilibria.tv https://*.aniliberty.top https://*.anilibria.wtf",
+        "connect-src 'self' blob: https://fonts.googleapis.com https://fonts.gstatic.com https://accounts.google.com/gsi/ https://fcmregistrations.googleapis.com https://firebaseinstallations.googleapis.com https://fcm.googleapis.com https://*.libria.fun https://*.anilibria.top https://*.anilibria.tv https://*.aniliberty.top https://*.anilibria.wtf",
         "frame-src 'self' https:",
         "media-src 'self' blob: https://*.libria.fun https://*.anilibria.top https://*.anilibria.tv https://*.aniliberty.top https://*.anilibria.wtf https://*.animemusicquiz.com https://*.animethemes.moe https://www.sakugabooru.com https://sakugabooru.com",
         "worker-src 'self' blob:",
@@ -257,6 +258,7 @@ app.register_blueprint(manga_reader_bp)
 app.register_blueprint(about_bp)
 app.register_blueprint(settings_bp)
 app.register_blueprint(enrich_bp)
+app.register_blueprint(push_bp)
 
 
 @app.route('/health', methods=["GET"])
@@ -406,6 +408,42 @@ def _start_background_cache_warmup():
 
 
 _start_background_cache_warmup()
+
+
+def _start_fcm_episode_poller():
+    """Periodically check ongoing episodes and send FCM Web Push alerts when configured."""
+    if (
+        "pytest" in sys.modules
+        or os.getenv("PYTEST_CURRENT_TEST")
+        or os.getenv("DISABLE_FCM_POLLER") == "1"
+    ):
+        return
+
+    from services.fcm_service import check_and_push_new_episodes, is_fcm_sender_configured
+
+    if not is_fcm_sender_configured():
+        return
+
+    interval_min = max(10, int(os.getenv("FCM_POLL_INTERVAL_MIN") or "30"))
+
+    def _loop():
+        time.sleep(60)
+        while True:
+            try:
+                res = check_and_push_new_episodes()
+                if res.get("notifications_sent"):
+                    logger.info("FCM episode poller sent %d notifications", res["notifications_sent"])
+            except Exception as exc:
+                logger.debug("FCM episode poller cycle error: %s", exc)
+            time.sleep(interval_min * 60)
+
+    import threading
+
+    t = threading.Thread(target=_loop, name="fcm-episode-poller", daemon=True)
+    t.start()
+
+
+_start_fcm_episode_poller()
 
 if __name__ == "__main__":
     logger.info("Starting Shiki MX App server on http://127.0.0.1:5000")

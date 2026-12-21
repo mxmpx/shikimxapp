@@ -14,6 +14,7 @@ from services.local_account_service import is_google_session
 GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 GOOGLE_USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo"
+GOOGLE_TOKENINFO_URL = "https://oauth2.googleapis.com/tokeninfo"
 
 
 def _get_google_oauth_config():
@@ -144,6 +145,7 @@ def auth_status():
         "authenticated": is_authenticated,
         "auth_provider": provider,
         "google_enabled": bool(google_id and google_secret),
+        "google_client_id": google_id if (google_id and google_secret) else "",
         "shikimori_enabled": bool(CLIENT_ID),
         "user_id": session.get("user_id"),
         "db_user_id": session.get("db_user_id"),
@@ -432,6 +434,81 @@ def google_callback():
     logger.info("User authenticated via Google and saved to DB (db_id=%s)", user["id"])
 
     return redirect("/")
+
+
+@auth_bp.route("/api/auth/google/onetap", methods=["POST"])
+@api_route
+def google_onetap():
+    """Verify a Google One Tap / GIS JWT credential and create a local DB session."""
+    google_client_id, google_client_secret, _ = _get_google_oauth_config()
+    if not google_client_id or not google_client_secret:
+        raise AppError("Вход через Google не настроен на сервере", 503, logging.WARNING)
+
+    body = request.get_json(silent=True) or {}
+    credential = str(body.get("credential") or "").strip()
+    if not credential or len(credential) < 20:
+        raise AppError("Отсутствует токен авторизации Google", 400)
+
+    try:
+        verify_res = requests.get(
+            GOOGLE_TOKENINFO_URL,
+            params={"id_token": credential},
+            timeout=10,
+        )
+    except requests.RequestException as exc:
+        logger.error("Google One Tap tokeninfo network error: %s", exc)
+        raise AppError("Не удалось проверить токен Google", 502, logging.ERROR)
+
+    if verify_res.status_code != 200:
+        logger.warning("Google One Tap tokeninfo rejected token (%s)", verify_res.status_code)
+        raise AppError("Недействительный токен Google", 401)
+
+    info = verify_res.json() or {}
+    aud = str(info.get("aud") or "").strip()
+    iss = str(info.get("iss") or "").strip()
+    exp_raw = info.get("exp")
+    google_sub = str(info.get("sub") or "").strip()
+
+    if aud != google_client_id:
+        logger.warning("Google One Tap audience mismatch")
+        raise AppError("Токен Google не предназначен для этого приложения", 401)
+    if iss not in ("https://accounts.google.com", "accounts.google.com"):
+        logger.warning("Google One Tap issuer mismatch: %s", iss)
+        raise AppError("Неверный издатель токена Google", 401)
+    try:
+        if exp_raw is not None and float(exp_raw) < time.time():
+            raise AppError("Срок действия токена Google истёк", 401)
+    except (TypeError, ValueError):
+        raise AppError("Некорректное время действия токена Google", 401)
+    if not google_sub:
+        raise AppError("Токен Google не содержит идентификатор пользователя", 401)
+
+    email = (info.get("email") or "").strip()
+    name = (info.get("name") or info.get("given_name") or (email.split("@")[0] if email else "")).strip()
+    avatar = (info.get("picture") or "").strip()
+
+    user = get_or_create_user(
+        google_id=google_sub,
+        email=email,
+        name=name,
+        avatar=avatar,
+    )
+
+    session.pop("user_id", None)
+    session.pop("access_token", None)
+    session.pop("refresh_token", None)
+    session.pop("token_expires_at", None)
+    session["auth_provider"] = "google"
+    session["google_id"] = google_sub
+    session["db_user_id"] = user["id"]
+    logger.info("User authenticated via Google One Tap (db_id=%s)", user["id"])
+
+    return jsonify({
+        "success": True,
+        "auth_provider": "google",
+        "db_user_id": user["id"],
+        "name": user.get("name") or name,
+    })
 
 
 @auth_bp.route("/logout", methods=["POST"])

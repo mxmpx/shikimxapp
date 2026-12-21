@@ -1,4 +1,4 @@
-const CACHE_NAME = 'shikimx-v13-full-site-turbo';
+const CACHE_NAME = 'shikimx-v14-full-site-turbo';
 const FONT_CACHE_NAME = 'shikimx-fonts-v1';
 const IMAGE_CACHE_NAME = 'shikimx-images-v2';
 const API_CACHE_NAME = 'shikimx-api-v2';
@@ -80,6 +80,7 @@ self.addEventListener('fetch', event => {
     requestUrl.pathname.startsWith('/api/rate') ||
     requestUrl.pathname.startsWith('/api/profile') ||
     requestUrl.pathname.startsWith('/api/settings') ||
+    requestUrl.pathname.startsWith('/api/push') ||
     requestUrl.pathname.startsWith('/api/continue_watching') ||
     requestUrl.pathname.startsWith('/api/tab/rates') ||
     requestUrl.pathname.startsWith('/api/tab/favourites') ||
@@ -250,5 +251,60 @@ self.addEventListener('fetch', event => {
   // 7. Default Network-First with Cache fallback for all other API / dynamic GET requests (exact URL match)
   event.respondWith(
     fetch(request).catch(() => caches.match(request))
+  );
+});
+
+// Web Push (Firebase Cloud Messaging HTTP v1) handler
+self.addEventListener('push', event => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch (e) {
+    payload = { notification: { title: 'Shiki MX', body: event.data ? event.data.text() : '' } };
+  }
+
+  const notif = payload.notification || {};
+  const data = payload.data || {};
+  const title = notif.title || data.title || 'Shiki MX';
+  const body = notif.body || data.body || 'Вышла новая серия!';
+  const icon = notif.icon || data.icon || '/static/icons/icon-192.png?v=2';
+  const image = notif.image || data.image || undefined;
+  const targetUrl =
+    (payload.fcmOptions && payload.fcmOptions.link) ||
+    data.url ||
+    '/';
+
+  const options = {
+    body,
+    icon,
+    badge: '/static/icons/icon-192.png?v=2',
+    data: { url: targetUrl },
+    vibrate: [120, 60, 120],
+  };
+  if (image) {
+    options.image = image;
+  }
+
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || '/';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clientList => {
+      for (const client of clientList) {
+        if ('focus' in client) {
+          if (client.url.includes(self.location.origin)) {
+            client.navigate(targetUrl).catch(() => {});
+            return client.focus();
+          }
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+      return undefined;
+    })
   );
 });
