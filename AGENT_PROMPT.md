@@ -40,6 +40,10 @@ npm --prefix frontend run build
 - Не добавляй тяжёлые `backdrop-filter` внутрь `<header>` (выноси выпадающие панели в `createPortal(..., document.body)`).
 - Все пользовательские тексты, статусы, роли и чейнджлоги пиши на **русском языке**.
 - Не делай `git push` и не создавай GitHub Releases без явной команды пользователя (но всегда готовь `app_info.txt` и `README.md` к релизу).
+- Во **всех** коммитах, сделанных ИИ-агентом (Antigravity / Gemini), обязательно добавляй трейлер соавторства в конец сообщения коммита, чтобы совместный вклад учитывался в GitHub Contributors:
+  ```text
+  Co-authored-by: gemini-code-assist[bot] <176961590+gemini-code-assist[bot]@users.noreply.github.com>
+  ```
 
 ---
 
@@ -116,4 +120,5 @@ npm --prefix frontend run build
 - [ ] Обновлён `app_info.txt` (`VERSION`, `[CHANGELOG]`, при необходимости `[FEATURES]`).
 - [ ] Обновлена секция `## 🆕 Последние изменения` в `README.md` (1 в 1 с последней версией из `app_info.txt`).
 - [ ] Если менялся `app_info.txt` — перезапущен локальный Flask-сервер.
+- [ ] При коммитах добавлен трейлер `Co-authored-by: gemini-code-assist[bot] <176961590+gemini-code-assist[bot]@users.noreply.github.com>`.
 - [ ] При публикации на GitHub — созданы git-теги и GitHub Releases, полностью совпадающие с `app_info.txt`.
