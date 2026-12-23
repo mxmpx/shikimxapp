@@ -1,0 +1,13 @@
+title: "[Show & Tell]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Поделитесь своими настройками оформления, обоями, коллекциями, кастомными темами или опытом использования **Shiki MX App**!
+  - type: textarea
+    id: showcase
+    attributes:
+      label: Расскажите и покажите
+      placeholder: "Прикрепите скриншоты или описание вашей настройки..."
+    validations:
+      required: true

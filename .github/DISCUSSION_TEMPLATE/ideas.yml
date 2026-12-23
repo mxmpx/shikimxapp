@@ -1,0 +1,24 @@
+title: "[Идея]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Есть идея, как сделать **Shiki MX App** ещё удобнее и быстрее? Расскажите подробнее!
+  - type: textarea
+    id: idea
+    attributes:
+      label: Суть предложения
+      description: Какую функцию или улучшение вы предлагаете?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Зачем это нужно
+      description: Какую проблему или сценарий это решит?
+    validations:
+      required: true
+  - type: textarea
+    id: refs
+    attributes:
+      label: Примеры / скриншоты (необязательно)

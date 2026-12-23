@@ -1,0 +1,17 @@
+title: "[Вопрос]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Задайте вопрос по установке, настройке OAuth/Push, плееру или читалке манги **Shiki MX App**.
+  - type: textarea
+    id: question
+    attributes:
+      label: Ваш вопрос
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Платформа / браузер (необязательно)
+      placeholder: "Например: Windows 11, Edge / Android, Chrome / Self-hosted Docker"

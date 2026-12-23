@@ -1,0 +1,20 @@
+title: "[Анонс]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Опубликуйте новость о новом релизе или важном обновлении **Shiki MX App**.
+  - type: textarea
+    id: summary
+    attributes:
+      label: Что нового
+      placeholder: |
+        - Пункт 1
+        - Пункт 2
+    validations:
+      required: true
+  - type: textarea
+    id: links
+    attributes:
+      label: Полезные ссылки
+      placeholder: "https://shikimxapp.online"
