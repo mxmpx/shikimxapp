@@ -182,7 +182,7 @@ shikimxapp/
 ├── app.py / run.py / wsgi.py   # Flask-приложение, CSP, точки входа
 ├── database.py / security.py   # SQLite WAL, миграции, валидация
 ├── app_info.txt                # Единый источник версии и истории изменений
-├── routes/                     # 19 Flask Blueprints (auth, anime, enrich, manga_reader, catalog, settings...)
+├── routes/                     # 21 Flask Blueprint (auth, push, google_integrations, anime, enrich, manga_reader, catalog, settings...)
 ├── services/                   # GraphQL/REST клиенты, SWR-кэш, агрегатор потоков, клиент manga-bridge
 ├── manga-bridge/               # Kotlin/JVM-мост для kotatsu-parsers-redo (Gradle + Javalin)
 ├── frontend/src/               # React 19 + TypeScript SPA (components, views, hooks, utils)
