@@ -1,0 +1,37 @@
+name: Сообщить об ошибке (Bug Report)
+description: Помогите нам исправить проблему в Shiki MX App
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Описание ошибки
+      description: Кратко опишите, что пошло не так.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Шаги для воспроизведения
+      placeholder: |
+        1. Открыть раздел «...»
+        2. Нажать на «...»
+        3. Увидеть ошибку
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Ожидаемое поведение
+      description: Что должно было произойти вместо ошибки?
+  - type: input
+    id: environment
+    attributes:
+      label: Окружение
+      placeholder: "Например: Windows 11, Chrome 132 / Android 15, Chrome Mobile"
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Скриншоты или логи консоли
+      description: Прикрепите скриншот или текст ошибки, если есть.

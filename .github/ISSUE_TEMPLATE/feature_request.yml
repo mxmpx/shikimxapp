@@ -1,0 +1,24 @@
+name: Предложить улучшение (Feature Request)
+description: Идея новой функции или улучшения интерфейса Shiki MX App
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Какую задачу решает предложение?
+      description: Опишите сценарий использования или неудобство, которое хочется улучшить.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Предлагаемое решение
+      description: Как вы видите реализацию этой функции?
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Дополнительно / макеты
+      description: Ссылки, референсы или скриншоты (необязательно).
