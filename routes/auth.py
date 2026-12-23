@@ -342,11 +342,16 @@ def google_login():
             logging.WARNING,
         )
 
-    if google_redirect_uri and not current_app.config.get("TESTING"):
-        redirect_parsed = urlparse(google_redirect_uri)
-        if redirect_parsed.netloc and request.host != redirect_parsed.netloc:
+    configured_redirect = (os.getenv("GOOGLE_REDIRECT_URI") or "").strip()
+    if configured_redirect and not current_app.config.get("TESTING"):
+        redirect_parsed = urlparse(configured_redirect)
+        if (
+            redirect_parsed.scheme in ("http", "https")
+            and redirect_parsed.netloc
+            and request.host != redirect_parsed.netloc
+        ):
             target_url = f"{redirect_parsed.scheme}://{redirect_parsed.netloc}/login/google"
-            logger.info("Redirecting /login/google to canonical OAuth domain %s", redirect_parsed.netloc)
+            logger.info("Redirecting /login/google to canonical OAuth domain")
             return redirect(target_url)
 
     state = secrets.token_urlsafe(32)

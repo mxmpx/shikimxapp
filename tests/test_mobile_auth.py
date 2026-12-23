@@ -85,14 +85,15 @@ def test_mobile_oauth_browser_flow_and_exchange(client, monkeypatch):
     start_res = client.get(
         "/login/mobile?provider=google&redirect_uri=shikimx://auth/callback&device_name=Android"
     )
-    assert start_res.status_code == 302
-    loc = start_res.headers["Location"]
-    assert "accounts.google.com" in loc
-
     # Extract state from redirect URL
     from urllib.parse import parse_qs, urlparse
 
-    state = parse_qs(urlparse(loc).query)["state"][0]
+    assert start_res.status_code == 302
+    loc = start_res.headers["Location"]
+    parsed_loc = urlparse(loc)
+    assert parsed_loc.hostname == "accounts.google.com"
+
+    state = parse_qs(parsed_loc.query)["state"][0]
 
     # 2. Simulate Google callback
     token_resp = MagicMock()

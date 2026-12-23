@@ -1,6 +1,7 @@
 import logging
+import os
 import secrets
-from urllib.parse import urlparse
+from urllib.parse import urlencode, urlparse
 
 import requests
 from flask import Blueprint, current_app, jsonify, redirect, request, session
@@ -53,16 +54,20 @@ def google_connect():
     if not google_client_id or not google_client_secret:
         raise AppError("Google OAuth не настроен на сервере", 503)
 
-    scope_key = (request.args.get("scope") or "all").strip().lower()
+    raw_scope = (request.args.get("scope") or "all").strip().lower()
+    scope_key = raw_scope if raw_scope in ("drive", "calendar", "all") else "all"
     next_url = _safe_next_url(request.args.get("next") or "/")
 
-    if google_redirect_uri and not current_app.config.get("TESTING"):
-        redirect_parsed = urlparse(google_redirect_uri)
-        if redirect_parsed.netloc and request.host != redirect_parsed.netloc:
-            target = (
-                f"{redirect_parsed.scheme}://{redirect_parsed.netloc}"
-                f"/auth/google/connect?scope={scope_key}&next={next_url}"
-            )
+    configured_redirect = (os.getenv("GOOGLE_REDIRECT_URI") or "").strip()
+    if configured_redirect and not current_app.config.get("TESTING"):
+        redirect_parsed = urlparse(configured_redirect)
+        if (
+            redirect_parsed.scheme in ("http", "https")
+            and redirect_parsed.netloc
+            and request.host != redirect_parsed.netloc
+        ):
+            qs = urlencode({"scope": scope_key, "next": next_url})
+            target = f"{redirect_parsed.scheme}://{redirect_parsed.netloc}/auth/google/connect?{qs}"
             return redirect(target)
 
     scopes = ["openid", "email", "profile"]
