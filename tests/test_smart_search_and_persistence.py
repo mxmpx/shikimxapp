@@ -24,10 +24,52 @@ def test_normalize_and_punctuation_stripping():
 
 def test_keyboard_layout_and_typo_variants():
     assert fix_keyboard_layout("yfhenj") == "наруто"
-    variants = build_query_variants("атака титаноф")
-    assert "shingeki no kyojin" in variants
-    variants2 = build_query_variants("ре зеро")
-    assert "re zero" in variants2
+    assert build_query_variants("yfhenj")[0] == "Naruto"
+    assert build_query_variants("fbfrf nbn")[0] == "Shingeki no Kyojin"
+    assert build_query_variants(",kbx")[0] == "Bleach"
+    assert build_query_variants("ре зеро")[0] == "Re:Zero"
+    assert build_query_variants("резеро")[0] == "Re:Zero"
+    assert build_query_variants("ванпис")[0] == "One Piece"
+    assert build_query_variants("атака титаноф")[0] == "Shingeki no Kyojin"
+    assert build_query_variants("валибол")[0] == "Haikyuu!!"
+    assert build_query_variants("берсирк")[0] == "Berserk"
+
+
+def test_franchise_grouping_prevents_old_unrelated_anime_hijack():
+    items = [
+        {
+            "id": 3834,
+            "name": "Hoshi no Ko Chobin",
+            "russian": "Звёздное дитя Чобин",
+            "franchise": "chobin",
+            "kind": "TV",
+            "score": 6.2,
+            "year": "1974",
+            "_aired_tuple": (1974, 4, 5),
+        },
+        {
+            "id": 52034,
+            "name": "Oshi no Ko",
+            "russian": "Звёздное дитя",
+            "franchise": "oshi_no_ko",
+            "kind": "TV",
+            "score": 8.6,
+            "year": "2023",
+            "_aired_tuple": (2023, 4, 12),
+        },
+        {
+            "id": 55791,
+            "name": "Oshi no Ko 2nd Season",
+            "russian": "Звёздное дитя 2",
+            "franchise": "oshi_no_ko",
+            "kind": "TV",
+            "score": 8.7,
+            "year": "2024",
+            "_aired_tuple": (2024, 7, 3),
+        },
+    ]
+    ranked = rank_search_results(items, "Звёздное дитя")
+    assert [it["id"] for it in ranked] == [52034, 55791, 3834]
 
 
 def test_season_ordering_puts_season_1_first_then_chronological():
