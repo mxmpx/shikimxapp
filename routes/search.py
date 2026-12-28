@@ -234,6 +234,18 @@ def search():
                 if aid not in anime_map:
                     anime_map[aid] = it
 
+    # 3b. If Shikimori is down and manga_map is empty, also fetch MANGA fallback from AniList (exact idMal only)
+    if gql_data is None and not manga_map and (time.monotonic() - started_at) < 4.8:
+        anilist_manga_term = next((v for v in variants if v and len(v) >= 3), primary_q)
+        for v in variants:
+            if v and all(ord(c) < 128 for c in v) and len(v) >= 3:
+                anilist_manga_term = v
+                break
+        for it in fetch_anilist_search_items(anilist_manga_term, media_type="MANGA", limit=6):
+            mid = str(it["id"])
+            if mid not in manga_map:
+                manga_map[mid] = it
+
     # 4. REST fallback if GraphQL is completely unavailable
     if not anime_map and not manga_map and gql_data is None:
         headers = {"User-Agent": APP_NAME}

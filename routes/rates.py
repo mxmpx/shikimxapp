@@ -483,7 +483,11 @@ def grid_data():
                         "score": item.get("score"),
                         "image": fix_image_url(poster)
                     }
-        logger.debug("Grid data loaded via GraphQL: type=animes, count=%d", len(items_dict))
+        missing_ids = [i for i in ids_list if i not in items_dict]
+        if missing_ids:
+            from services.fallback_catalog_service import fetch_grid_data_fallback
+            items_dict.update(fetch_grid_data_fallback("animes", missing_ids))
+        logger.debug("Grid data loaded: type=animes, count=%d", len(items_dict))
         return jsonify([items_dict[i] for i in ids_list if i in items_dict])
 
     if grid_type == "characters":
@@ -551,7 +555,11 @@ def grid_data():
                         "score": item.get("score"),
                         "image": fix_image_url(poster)
                     }
-        logger.debug("Grid data loaded via GraphQL: type=mangas, count=%d", len(items_dict))
+        missing_ids = [i for i in ids_list if i not in items_dict]
+        if missing_ids:
+            from services.fallback_catalog_service import fetch_grid_data_fallback
+            items_dict.update(fetch_grid_data_fallback("mangas", missing_ids))
+        logger.debug("Grid data loaded: type=mangas, count=%d", len(items_dict))
         return jsonify([items_dict[i] for i in ids_list if i in items_dict])
 
     logger.warning("Unknown grid type requested: %s", grid_type)

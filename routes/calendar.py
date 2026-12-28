@@ -22,7 +22,15 @@ def _fetch_calendar_raw():
     url = f"{SHIKIMORI_BASE}/api/calendar"
     headers = {"User-Agent": APP_NAME}
     data = fetch_cached_api(url, headers, ttl=CALENDAR_CACHE_TTL)
-    if not isinstance(data, list):
+    if not isinstance(data, list) or not data:
+        try:
+            from services.fallback_catalog_service import fetch_calendar_fallback
+            fb_items = fetch_calendar_fallback()
+            if fb_items:
+                logger.info("Airing calendar loaded via AniList fallback: %d items", len(fb_items))
+                return fb_items
+        except Exception as exc:
+            logger.warning("Calendar AniList fallback failed: %s", exc)
         return []
 
     anime_ids = [

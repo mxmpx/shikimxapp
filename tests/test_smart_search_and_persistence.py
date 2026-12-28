@@ -209,3 +209,33 @@ def test_ru_titles_cache_and_sequel_localization():
     assert localized[0]["russian"] == "Атака титанов"
     assert localized[1]["russian"] == "Атака титанов 3. Часть 2"
     assert localized[2]["russian"] == "Атака титанов: Финал"
+
+
+def test_fallback_catalog_strict_exact_id_guarantees(monkeypatch):
+    from services import fallback_catalog_service as fb
+
+    # Records without positive idMal MUST be dropped (zero random/mismatched IDs)
+    assert fb._parse_anilist_media_card({"idMal": None, "title": {"romaji": "NoMal"}}) is None
+    assert fb._parse_anilist_media_card({"idMal": 0, "title": {"romaji": "ZeroMal"}}) is None
+    card = fb._parse_anilist_media_card({
+        "idMal": 16498,
+        "title": {"romaji": "Shingeki no Kyojin", "english": "Attack on Titan"},
+        "format": "TV",
+        "status": "FINISHED",
+        "averageScore": 85,
+        "episodes": 25,
+        "startDate": {"year": 2013},
+        "coverImage": {"large": "https://s4.anilist.co/cover.jpg"},
+        "genres": ["Action", "Drama"],
+    })
+    assert card is not None
+    assert card["id"] == 16498
+    assert card["genres"] == ["Экшен", "Драма"]
+    assert card["score"] == 8.5
+
+    # Mismatched idMal on single-entity anime fallback MUST be rejected
+    monkeypatch.setattr(fb, "_anilist_post", lambda q, v, timeout=5.0: {"Media": {"idMal": 99999, "title": {"romaji": "Wrong"}}})
+    monkeypatch.setattr(fb, "_jikan_get", lambda p, timeout=5.0: {"data": {"mal_id": 88888, "title": "AlsoWrong"}})
+    assert fb.fetch_anime_details_fallback(16498) is None
+    assert fb.fetch_character_details_fallback(12345) is None
+    assert fb.fetch_person_details_fallback(54321) is None

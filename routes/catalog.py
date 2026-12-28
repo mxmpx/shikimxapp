@@ -158,8 +158,22 @@ def get_catalog():
     query_str = "&".join(f"{k}={requests.utils.quote(str(v))}" for k, v in params.items())
     url = f"{SHIKIMORI_BASE}/api/animes?{query_str}"
     data = fetch_cached_api(url, headers, ttl=600) or []
-    if not isinstance(data, list):
-        logger.warning("Catalog REST fallback returned non-list")
+    if not isinstance(data, list) or not data:
+        from services.fallback_catalog_service import fetch_catalog_fallback
+        fb_res = fetch_catalog_fallback(
+            page=page,
+            limit=limit,
+            order=order,
+            kind=kind,
+            status=status,
+            season=season,
+            score=score,
+            search_q=normalized_search or search_q,
+        )
+        if fb_res:
+            logger.info("Catalog page=%s returned %d items via AniList fallback", page, len(fb_res))
+            return jsonify(fb_res)
+        logger.warning("Catalog REST fallback returned empty")
         return jsonify([])
 
     anime_ids = [str(item["id"]) for item in data if item.get("id")]
@@ -300,6 +314,12 @@ def get_recommendations():
         url = f"{SHIKIMORI_BASE}/api/animes?order=popularity&page={page}&limit={limit}&score=7&kind=tv,movie"
         items = fetch_cached_api(url, headers, ttl=3600) or []
 
+    if not items:
+        from services.fallback_catalog_service import fetch_recommendations_fallback
+        fb_recs = fetch_recommendations_fallback(page=page, limit=limit)
+        if fb_recs:
+            return jsonify(fb_recs)
+
     results = []
     seen_ids = set()
     for item in items:
@@ -378,6 +398,12 @@ def get_top100():
             else:
                 url = f"{SHIKIMORI_BASE}/api/mangas?order=ranked&page={page}&limit={limit}"
                 items = fetch_cached_api(url, headers, ttl=1800) or []
+
+        if not items:
+            from services.fallback_catalog_service import fetch_top100_fallback
+            fb_top_m = fetch_top100_fallback("manga", page=page, limit=limit)
+            if fb_top_m:
+                return jsonify(fb_top_m)
 
         results = []
         base_rank = (page - 1) * limit
@@ -462,6 +488,12 @@ def get_top100():
         else:
             url = f"{SHIKIMORI_BASE}/api/animes?order=ranked&page={page}&limit={limit}{kind_q}{status_q}"
             items = fetch_cached_api(url, headers, ttl=1800) or []
+
+    if not items:
+        from services.fallback_catalog_service import fetch_top100_fallback
+        fb_top = fetch_top100_fallback(top_type, page=page, limit=limit)
+        if fb_top:
+            return jsonify(fb_top)
 
     results = []
     base_rank = (page - 1) * limit
@@ -558,6 +590,13 @@ def get_manga_catalog():
     query_str = "&".join(f"{k}={requests.utils.quote(str(v))}" for k, v in params.items())
     url = f"{SHIKIMORI_BASE}/api/mangas?{query_str}"
     data = fetch_cached_api(url, headers, ttl=600) or []
+    if not isinstance(data, list) or not data:
+        from services.fallback_catalog_service import fetch_manga_catalog_fallback
+        fb_manga_cat = fetch_manga_catalog_fallback(
+            page=page, limit=limit, order=order, kind=kind, status=status, search_q=search_q, is_ranobe=False
+        )
+        if fb_manga_cat:
+            return jsonify(fb_manga_cat)
     results = []
     if isinstance(data, list):
         for item in data:
@@ -596,6 +635,13 @@ def get_ranobe_catalog():
     query_str = "&".join(f"{k}={requests.utils.quote(str(v))}" for k, v in params.items())
     url = f"{SHIKIMORI_BASE}/api/ranobe?{query_str}"
     data = fetch_cached_api(url, headers, ttl=600) or []
+    if not isinstance(data, list) or not data:
+        from services.fallback_catalog_service import fetch_manga_catalog_fallback
+        fb_ranobe = fetch_manga_catalog_fallback(
+            page=page, limit=limit, order=order, status=status, search_q=search_q, is_ranobe=True
+        )
+        if fb_ranobe:
+            return jsonify(fb_ranobe)
     results = []
     if isinstance(data, list):
         for item in data:

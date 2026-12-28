@@ -167,6 +167,17 @@ def _fetch_explore_feed_raw():
             "genres": ", ".join(genres[:2]) if genres else ""
         })
 
+    if not on_screens or not anime_updates:
+        try:
+            from services.fallback_catalog_service import fetch_explore_fallback
+            fb = fetch_explore_fallback()
+            if not on_screens and fb.get("on_screens"):
+                on_screens = fb["on_screens"]
+            if not anime_updates and fb.get("anime_updates"):
+                anime_updates = fb["anime_updates"]
+        except Exception as exc:
+            logger.warning("Explore AniList fallback failed: %s", exc)
+
     content_items = []
     for t in results.get("collections", []):
         content_items.append(parse_topic_item(t, "Коллекция"))

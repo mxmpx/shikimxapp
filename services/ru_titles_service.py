@@ -491,7 +491,7 @@ def localize_anime_items_ru(items: List[Dict[str, Any]], time_budget: float = 2.
                         if r > best_ratio:
                             best_ratio = r
                             best_ru = al_ru
-                if best_ru and best_ratio >= 0.80:
+                if best_ru and best_ratio >= 0.88:
                     _apply(it, best_ru, persist=True)
                 else:
                     still_rem.append(it)

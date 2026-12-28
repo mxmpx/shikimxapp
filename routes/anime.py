@@ -427,6 +427,14 @@ def get_anime_details(anime_id):
 
     data = fetch_cached_api(anime_url, headers, ttl=3600)
     if not data or not isinstance(data, dict):
+        from services.fallback_catalog_service import fetch_anime_details_fallback
+        fb_anime = fetch_anime_details_fallback(anime_id)
+        if fb_anime:
+            logger.info("Anime details served via exact-ID AniList/Jikan fallback: anime_id=%s", anime_id)
+            _save_anime_persistent(anime_id, fb_anime, ttl=900)
+            resp = dict(fb_anime)
+            resp["user_rate"] = fetch_user_rate(anime_id, "Anime")
+            return jsonify(resp)
         logger.warning("Anime data unavailable for anime_id=%s", anime_id)
         raise AppError("Не удалось получить данные с Shikimori", 502)
 
@@ -672,6 +680,11 @@ def get_character_details(char_id):
 
     data = fetch_cached_api(url, headers, ttl=3600)
     if not data or not isinstance(data, dict):
+        from services.fallback_catalog_service import fetch_character_details_fallback
+        fb_char = fetch_character_details_fallback(char_id)
+        if fb_char:
+            logger.info("Character details served via exact-ID Jikan fallback: char_id=%s", char_id)
+            return jsonify(fb_char)
         logger.warning("Character data unavailable for char_id=%s", char_id)
         raise AppError("Не удалось получить данные о персонаже", 502)
 
@@ -757,6 +770,11 @@ def get_person_details(person_id):
 
     data = fetch_cached_api(url, headers, ttl=3600)
     if not data or not isinstance(data, dict):
+        from services.fallback_catalog_service import fetch_person_details_fallback
+        fb_person = fetch_person_details_fallback(person_id)
+        if fb_person:
+            logger.info("Person details served via exact-ID Jikan fallback: person_id=%s", person_id)
+            return jsonify(fb_person)
         logger.warning("Person data unavailable for person_id=%s", person_id)
         raise AppError("Не удалось получить данные о персоне", 502)
 

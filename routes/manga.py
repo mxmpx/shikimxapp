@@ -259,6 +259,14 @@ def get_manga_details(manga_id):
         related_data = f_related.result() or []
 
     if not data or not isinstance(data, dict):
+        from services.fallback_catalog_service import fetch_manga_details_fallback
+        fb_manga = fetch_manga_details_fallback(manga_id)
+        if fb_manga:
+            logger.info("Manga details served via exact-ID AniList fallback: manga_id=%s", manga_id)
+            _save_manga_persistent(manga_id, fb_manga, ttl=900)
+            res = dict(fb_manga)
+            res["user_rate"] = fetch_user_rate(manga_id, "Manga")
+            return jsonify(res)
         logger.warning("Manga data unavailable for manga_id=%s", manga_id)
         raise AppError("Не удалось получить данные о манге", 502)
 
