@@ -12,6 +12,7 @@ from services.smart_search_service import (
     normalize_search_text,
     rank_search_results,
 )
+from services.ru_titles_service import save_ru_titles_batch
 from errors import AppError, api_route
 
 logger = logging.getLogger("shikimxapp.catalog")
@@ -136,6 +137,7 @@ def get_catalog():
             })
         if search_q and page == 1:
             results = rank_search_results(results, search_q, search_variants)
+        save_ru_titles_batch(results, source="shikimori")
         results = [
             {k: v for k, v in r.items() if k not in ("synonyms", "franchise", "_aired_tuple")}
             for r in results

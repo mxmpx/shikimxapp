@@ -13,6 +13,10 @@ from services.smart_search_service import (
     normalize_search_text,
     rank_search_results,
 )
+from services.ru_titles_service import (
+    localize_anime_items_ru,
+    save_ru_titles_batch,
+)
 from errors import AppError, api_route
 
 logger = logging.getLogger("shikimxapp.search")
@@ -288,6 +292,10 @@ def search():
 
     ranked_animes = rank_search_results(list(anime_map.values()), raw_q, variants)[:10]
     ranked_mangas = rank_search_results(list(manga_map.values()), raw_q, variants)[:6]
+
+    # Harvest Russian titles from Shikimori responses into SQLite, and localize any English fallback items
+    save_ru_titles_batch(ranked_animes, source="shikimori")
+    localize_anime_items_ru(ranked_animes, time_budget=2.0)
 
     formatted = _strip_internal_fields(ranked_animes) + _strip_internal_fields(ranked_mangas)
     logger.debug("Smart search q=%r (variants=%d) returned %d results", raw_q, len(variants), len(formatted))

@@ -422,6 +422,15 @@ MIGRATIONS = [
     (7, "shikimori_persistent_tokens", """
         ALTER TABLE users ADD COLUMN refresh_token TEXT;
         ALTER TABLE users ADD COLUMN token_expires_at REAL;
+    """),
+    (8, "anime_ru_titles_cache", """
+        CREATE TABLE IF NOT EXISTS anime_ru_titles (
+            mal_id INTEGER PRIMARY KEY,
+            russian TEXT NOT NULL,
+            name TEXT NOT NULL DEFAULT '',
+            source TEXT NOT NULL DEFAULT 'shikimori',
+            updated_at REAL NOT NULL
+        );
     """)
 ]
 

@@ -191,3 +191,21 @@ def test_persistent_session_config_and_token_storage():
     assert reloaded["access_token"] == "tok_refreshed"
     assert reloaded["refresh_token"] == "ref_rotated"
     assert float(reloaded["token_expires_at"]) == pytest.approx(exp + 3600, rel=1e-3)
+
+
+def test_ru_titles_cache_and_sequel_localization():
+    from services.ru_titles_service import localize_anime_items_ru, save_ru_titles_batch
+
+    save_ru_titles_batch(
+        [{"id": 16498, "name": "Shingeki no Kyojin", "russian": "Атака титанов", "content_type": "anime"}],
+        source="shikimori",
+    )
+    items = [
+        {"id": 16498, "name": "Shingeki no Kyojin", "russian": "Attack on Titan", "content_type": "anime"},
+        {"id": 38524, "name": "Shingeki no Kyojin Season 3 Part 2", "russian": "Attack on Titan Season 3 Part 2", "content_type": "anime"},
+        {"id": 40028, "name": "Shingeki no Kyojin: The Final Season", "russian": "Attack on Titan Final Season", "content_type": "anime"},
+    ]
+    localized = localize_anime_items_ru(items, time_budget=0.0)
+    assert localized[0]["russian"] == "Атака титанов"
+    assert localized[1]["russian"] == "Атака титанов 3. Часть 2"
+    assert localized[2]["russian"] == "Атака титанов: Финал"
