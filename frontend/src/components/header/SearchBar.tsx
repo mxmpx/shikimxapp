@@ -84,8 +84,10 @@ export function SearchBar({ onOpenAnime, onOpenManga }: SearchBarProps) {
       return
     }
     const controller = new AbortController()
+    let timeoutId: number | null = null
     const timer = setTimeout(async () => {
       setIsSearching(true)
+      timeoutId = window.setTimeout(() => controller.abort(), 7000)
       try {
         const results = await searchAnime(trimmed, controller.signal)
         if (!controller.signal.aborted) {
@@ -96,13 +98,13 @@ export function SearchBar({ onOpenAnime, onOpenManga }: SearchBarProps) {
           console.error('Search error:', err)
         }
       } finally {
-        if (!controller.signal.aborted) {
-          setIsSearching(false)
-        }
+        if (timeoutId !== null) window.clearTimeout(timeoutId)
+        setIsSearching(false)
       }
     }, 280)
     return () => {
       clearTimeout(timer)
+      if (timeoutId !== null) window.clearTimeout(timeoutId)
       controller.abort()
     }
   }, [searchQuery])

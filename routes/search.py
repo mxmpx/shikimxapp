@@ -1,4 +1,5 @@
 import logging
+import time
 import requests
 from flask import Blueprint, jsonify, request
 from utils import (
@@ -8,7 +9,7 @@ from utils import (
 from services.smart_search_service import (
     build_query_variants,
     compute_text_relevance,
-    fetch_anilist_mal_ids,
+    fetch_anilist_search_items,
     normalize_search_text,
     rank_search_results,
 )
@@ -152,21 +153,26 @@ def search():
 
     variants = build_query_variants(raw_q)
     primary_q = variants[0] if variants else raw_q
+    started_at = time.monotonic()
+    budget_sec = 2.6
 
     anime_map: dict[str, dict] = {}
     manga_map: dict[str, dict] = {}
 
-    # 1. Primary normalized (punctuation-free) search via Shikimori GraphQL
+    # 1. Primary normalized (punctuation-free / layout-corrected) search via Shikimori GraphQL
+    #    Use fast timeout + single attempt so autocomplete never hangs when Shikimori is slow.
     gql_data = fetch_graphql(
         _GQL_SEARCH_QUERY,
         {"search": primary_q, "animeLimit": 24, "mangaLimit": 12},
         ttl=300,
+        timeout=3.5,
+        max_attempts=1,
     )
     if gql_data and isinstance(gql_data, dict):
         _merge_gql_results(gql_data, anime_map, manga_map)
 
-    # 2. If primary query returned few/weak results, try smart fallback variants
-    #    (alias expansion, keyboard layout fix, stemmed typo relaxation, transliteration)
+    # 2. If primary query returned few/weak results AND Shikimori responded AND we still have budget,
+    #    try at most 2 smart fallback variants so live search never hangs.
     def _has_strong_hit() -> bool:
         if len(anime_map) >= 3:
             best_rel = max(
@@ -177,39 +183,52 @@ def search():
                 return True
         return False
 
-    if not _has_strong_hit() and len(variants) > 1:
-        for alt_q in variants[1:4]:
+    if gql_data is not None and not _has_strong_hit() and len(variants) > 1:
+        for alt_q in variants[1:3]:
+            if time.monotonic() - started_at >= budget_sec:
+                break
             if len(alt_q) < 2:
                 continue
             alt_data = fetch_graphql(
                 _GQL_SEARCH_QUERY,
                 {"search": alt_q, "animeLimit": 18, "mangaLimit": 8},
                 ttl=300,
+                timeout=3.0,
+                max_attempts=1,
             )
             if alt_data and isinstance(alt_data, dict):
                 _merge_gql_results(alt_data, anime_map, manga_map)
                 if _has_strong_hit():
                     break
 
-    # 3. If still very few anime hits (e.g. severe typo or English/Romaji title),
-    #    query AniList fuzzy search to recover MAL/Shikimori IDs and hydrate via Shikimori GraphQL
-    if not _has_strong_hit():
+    # 3. If still no anime hits (either typo/English query OR Shikimori is down/slow),
+    #    query AniList fuzzy search (~300ms) as both typo-recovery AND resilient fallback!
+    if not anime_map and (time.monotonic() - started_at) < 4.5:
         anilist_term = next((v for v in variants if v and len(v) >= 3), primary_q)
-        # Prefer Latin / alias variant for AniList if available
-        for v in variants[1:]:
+        for v in variants:
             if v and all(ord(c) < 128 for c in v) and len(v) >= 3:
                 anilist_term = v
                 break
-        mal_ids = fetch_anilist_mal_ids(anilist_term, media_type="ANIME", limit=8)
-        missing_ids = [str(mid) for mid in mal_ids if str(mid) not in anime_map]
-        if missing_ids:
-            hydrated = fetch_graphql(
-                _GQL_ANIME_BY_IDS_QUERY,
-                {"ids": ",".join(missing_ids[:10]), "limit": len(missing_ids[:10])},
-                ttl=600,
-            )
-            if hydrated and isinstance(hydrated, dict):
-                _merge_gql_results(hydrated, anime_map, manga_map)
+        anilist_items = fetch_anilist_search_items(anilist_term, media_type="ANIME", limit=10)
+        if anilist_items:
+            # Try hydrating Russian titles from Shikimori only if Shikimori was healthy and we have time
+            if gql_data is not None and (time.monotonic() - started_at) < budget_sec + 0.8:
+                missing_ids = [str(it["id"]) for it in anilist_items if str(it["id"]) not in anime_map]
+                if missing_ids:
+                    hydrated = fetch_graphql(
+                        _GQL_ANIME_BY_IDS_QUERY,
+                        {"ids": ",".join(missing_ids[:10]), "limit": len(missing_ids[:10])},
+                        ttl=600,
+                        timeout=2.5,
+                        max_attempts=1,
+                    )
+                    if hydrated and isinstance(hydrated, dict):
+                        _merge_gql_results(hydrated, anime_map, manga_map)
+            # Fill any remaining (or all, if Shikimori is down) directly from AniList
+            for it in anilist_items:
+                aid = str(it["id"])
+                if aid not in anime_map:
+                    anime_map[aid] = it
 
     # 4. REST fallback if GraphQL is completely unavailable
     if not anime_map and not manga_map and gql_data is None:

@@ -420,6 +420,8 @@ def fetch_graphql(
     variables: Optional[Dict[str, Any]] = None,
     headers: Optional[Dict[str, str]] = None,
     ttl: int = 1800,
+    timeout: float = 6.0,
+    max_attempts: int = 3,
 ) -> Optional[Any]:
     """Execute cached, rate-limited Shikimori GraphQL query."""
     _cleanup_api_cache()
@@ -441,7 +443,8 @@ def fetch_graphql(
         endpoint = f"{SHIKIMORI_BASE}/api/graphql"
         local_data = None
         start_t = time.monotonic()
-        gql_attempts = 3
+        gql_attempts = max(1, min(int(max_attempts), 3))
+        req_timeout = max(1.5, float(timeout))
 
         for attempt in range(gql_attempts):
             if time.monotonic() - start_t >= _FETCH_MAX_ELAPSED:
@@ -455,7 +458,7 @@ def fetch_graphql(
                     endpoint,
                     json={"query": query, "variables": variables or {}},
                     headers=req_headers,
-                    timeout=6,
+                    timeout=req_timeout,
                     proxies=get_shiki_proxies(),
                 )
                 logger.info("Shikimori GraphQL status=%s elapsed_ms=%.1f", r.status_code, (time.perf_counter() - started) * 1000)

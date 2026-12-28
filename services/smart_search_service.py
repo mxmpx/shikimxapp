@@ -365,12 +365,46 @@ def compute_text_relevance(query_variants: Sequence[str], item: Dict[str, Any]) 
     return min(1.0, best)
 
 
+def _looks_like_wrong_ru_layout(text: str) -> bool:
+    """Detect Latin text that is almost certainly Russian typed on an EN keyboard (e.g. 'fnfrf nbnfyjd', 'yfhenj')."""
+    tokens = [t for t in normalize_search_text(text).split() if len(t) >= 3]
+    if not tokens:
+        return False
+    vowels = set("aeiouy")
+    suspicious = 0
+    for tok in tokens:
+        v_count = sum(1 for ch in tok if ch in vowels)
+        # Normal English/Romaji words have >= 25% vowels; EN-layout Russian often has 0-1 vowels (f,n,r,k,b,j,d,h...)
+        if v_count == 0 or (len(tok) >= 5 and v_count / len(tok) < 0.18):
+            suspicious += 1
+    return suspicious >= max(1, (len(tokens) + 1) // 2)
+
+
+def _match_alias(text: str) -> Optional[str]:
+    if not text:
+        return None
+    if text in _COMMON_ALIASES:
+        return _COMMON_ALIASES[text]
+    best_alias_key = None
+    best_alias_ratio = 0.0
+    for ak in _COMMON_ALIASES:
+        if abs(len(ak) - len(text)) > 4:
+            continue
+        r = difflib.SequenceMatcher(None, text, ak).ratio()
+        if r > best_alias_ratio:
+            best_alias_ratio = r
+            best_alias_key = ak
+    if best_alias_key and best_alias_ratio >= 0.78:
+        return _COMMON_ALIASES[best_alias_key]
+    return None
+
+
 def build_query_variants(raw_query: str) -> List[str]:
     """
     Build ordered list of normalized query variants to try against Shikimori / scoring:
-    1. Cleaned punctuation-free query
-    2. Curated alias (exact or fuzzy match against _COMMON_ALIASES)
-    3. Keyboard layout fix (EN -> RU) if applicable
+    1. If query looks like Russian typed in EN layout (e.g. 'fnfrf nbnfyjd'), put RU layout + alias FIRST
+    2. Cleaned punctuation-free query
+    3. Curated alias (exact or fuzzy match against _COMMON_ALIASES)
     4. Stemmed/relaxed query (trimmed word endings for Russian typos)
     5. Transliterated RU -> LAT variant
     """
@@ -378,7 +412,7 @@ def build_query_variants(raw_query: str) -> List[str]:
     if not norm:
         return []
 
-    variants: List[str] = [norm]
+    variants: List[str] = []
 
     def _add(v: Optional[str]) -> None:
         if v:
@@ -386,39 +420,40 @@ def build_query_variants(raw_query: str) -> List[str]:
             if vn and vn not in variants:
                 variants.append(vn)
 
-    # Exact alias hit
-    if norm in _COMMON_ALIASES:
-        _add(_COMMON_ALIASES[norm])
-    else:
-        # Fuzzy alias hit for typos in very popular titles (e.g. "атака титаноф", "тетрадь смрети")
-        best_alias_key = None
-        best_alias_ratio = 0.0
-        for ak in _COMMON_ALIASES:
-            if abs(len(ak) - len(norm)) > 3:
-                continue
-            r = difflib.SequenceMatcher(None, norm, ak).ratio()
-            if r > best_alias_ratio:
-                best_alias_ratio = r
-                best_alias_key = ak
-        if best_alias_key and best_alias_ratio >= 0.82:
-            _add(_COMMON_ALIASES[best_alias_key])
-
-    # Keyboard layout fix (e.g. "yfhenj" -> "наруто")
     layout_fixed = fix_keyboard_layout(raw_query)
-    if layout_fixed:
+    wrong_layout = bool(layout_fixed and _looks_like_wrong_ru_layout(raw_query))
+
+    if wrong_layout and layout_fixed:
+        layout_alias = _match_alias(layout_fixed)
+        if layout_alias:
+            _add(layout_alias)
         _add(layout_fixed)
-        if layout_fixed in _COMMON_ALIASES:
-            _add(_COMMON_ALIASES[layout_fixed])
+
+    # Exact or fuzzy alias hit on normalized query
+    norm_alias = _match_alias(norm)
+    if norm_alias and wrong_layout:
+        _add(norm_alias)
+
+    _add(norm)
+
+    if norm_alias:
+        _add(norm_alias)
+
+    if layout_fixed and not wrong_layout:
+        layout_alias = _match_alias(layout_fixed)
+        if layout_alias:
+            _add(layout_alias)
+        _add(layout_fixed)
 
     # Stemmed/prefix-relaxed tokens (helps Shikimori find "нарута" -> "нарут", "атака титаноф" -> "атак титан")
-    tokens = norm.split()
+    base_for_stem = layout_fixed if (wrong_layout and layout_fixed) else norm
+    tokens = base_for_stem.split()
     stemmed = [t[:-1] if len(t) >= 5 else t for t in tokens]
     stemmed_str = " ".join(stemmed)
-    if stemmed_str != norm and len(stemmed_str) >= 3:
+    if stemmed_str != base_for_stem and len(stemmed_str) >= 3:
         _add(stemmed_str)
 
     if len(tokens) >= 2:
-        # Also try just the longest reliable word(s) trimmed by 1 char when multi-word has a typo
         long_tokens = sorted(tokens, key=len, reverse=True)
         if len(long_tokens[0]) >= 5:
             _add(long_tokens[0][:-1])
@@ -432,8 +467,11 @@ def build_query_variants(raw_query: str) -> List[str]:
     return variants
 
 
-def fetch_anilist_mal_ids(search_term: str, media_type: str = "ANIME", limit: int = 8) -> List[int]:
-    """Query AniList GraphQL fuzzy search to recover MAL/Shikimori IDs for typo/English queries."""
+def fetch_anilist_search_items(search_term: str, media_type: str = "ANIME", limit: int = 10) -> List[Dict[str, Any]]:
+    """
+    Query AniList GraphQL fuzzy search and return ready-to-render items (with MAL/Shikimori IDs).
+    Works both for typo recovery and as a fast fallback when Shikimori API is slow or unavailable.
+    """
     if not search_term or len(search_term) < 2:
         return []
     query = """
@@ -441,6 +479,15 @@ def fetch_anilist_mal_ids(search_term: str, media_type: str = "ANIME", limit: in
       Page(page: 1, perPage: $perPage) {
         media(search: $search, type: $type, sort: [SEARCH_MATCH, POPULARITY_DESC]) {
           idMal
+          format
+          status
+          averageScore
+          seasonYear
+          startDate { year month day }
+          title { romaji english }
+          synonyms
+          genres
+          coverImage { large medium }
         }
       }
     }
@@ -450,20 +497,57 @@ def fetch_anilist_mal_ids(search_term: str, media_type: str = "ANIME", limit: in
             "https://graphql.anilist.co",
             json={"query": query, "variables": {"search": search_term, "type": media_type, "perPage": limit}},
             headers={"User-Agent": "ShikiMXApp/1.0", "Accept": "application/json"},
-            timeout=3.5,
+            timeout=2.2,
         )
         if resp.status_code != 200:
             return []
         media = (((resp.json() or {}).get("data") or {}).get("Page") or {}).get("media") or []
-        ids: List[int] = []
+        ctype = "manga" if media_type == "MANGA" else "anime"
+        items: List[Dict[str, Any]] = []
+        seen: set[int] = set()
         for m in media:
             mid = m.get("idMal")
-            if isinstance(mid, int) and mid > 0 and mid not in ids:
-                ids.append(mid)
-        return ids
+            if not isinstance(mid, int) or mid <= 0 or mid in seen:
+                continue
+            seen.add(mid)
+            t = m.get("title") or {}
+            romaji = t.get("romaji") or t.get("english") or ""
+            english = t.get("english") or romaji
+            sd = m.get("startDate") or {}
+            year_val = sd.get("year") or m.get("seasonYear")
+            aired_tuple = (
+                int(year_val) if year_val else 9999,
+                int(sd.get("month")) if sd.get("month") else 12,
+                int(sd.get("day")) if sd.get("day") else 31,
+            )
+            score_raw = m.get("averageScore")
+            score_val = round(float(score_raw) / 10.0, 2) if isinstance(score_raw, (int, float)) and score_raw > 0 else None
+            cover = (m.get("coverImage") or {}).get("large") or (m.get("coverImage") or {}).get("medium") or ""
+            items.append({
+                "id": mid,
+                "content_type": ctype,
+                "name": romaji,
+                "russian": english or romaji,
+                "kind": str(m.get("format") or "").upper(),
+                "score": score_val,
+                "year": str(year_val or ""),
+                "status": str(m.get("status") or "").lower(),
+                "genres": list(m.get("genres") or []),
+                "image": cover,
+                "url": f"https://shikimori.io/{ctype}s/{mid}",
+                "synonyms": list(m.get("synonyms") or []),
+                "franchise": "",
+                "_aired_tuple": aired_tuple,
+            })
+        return items
     except Exception as exc:
         logger.debug("AniList fuzzy search failed for %r: %s", search_term, exc)
         return []
+
+
+def fetch_anilist_mal_ids(search_term: str, media_type: str = "ANIME", limit: int = 8) -> List[int]:
+    """Query AniList GraphQL fuzzy search to recover MAL/Shikimori IDs."""
+    return [int(it["id"]) for it in fetch_anilist_search_items(search_term, media_type=media_type, limit=limit)]
 
 
 def _aired_sort_key(item: Dict[str, Any]) -> Tuple[int, int, int]:
