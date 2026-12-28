@@ -418,7 +418,13 @@ export function RatesView({
                 transition: 'background-color 0.15s ease',
               }}
             >
-              <span style={{ color: '#02A9FF', fontWeight: 800 }}>AL</span>
+              <img
+                src="/static/icons/anilist.png"
+                alt=""
+                width={18}
+                height={18}
+                style={{ borderRadius: 4, display: 'block' }}
+              />
               <span>Войти через AniList</span>
             </a>
             <a
@@ -438,7 +444,13 @@ export function RatesView({
                 transition: 'background-color 0.15s ease',
               }}
             >
-              <span style={{ color: '#60A5FA', fontWeight: 800 }}>MAL</span>
+              <img
+                src="/static/icons/mal.png"
+                alt=""
+                width={18}
+                height={18}
+                style={{ borderRadius: 4, display: 'block' }}
+              />
               <span>Войти через MAL</span>
             </a>
           </div>

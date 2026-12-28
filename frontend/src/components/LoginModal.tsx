@@ -57,15 +57,21 @@ const PROVIDERS: ProviderOption[] = [
     name: 'AniList',
     subtitle: 'Двусторонняя синхронизация списков и избранного',
     href: '/api/auth/anilist/login',
-    accentBg: 'rgba(2, 169, 255, 0.14)',
+    accentBg: 'transparent',
     icon: (
-      <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-        <path
-          fill="#02A9FF"
-          d="M6.36 2.91 0 21.09h4.69l1.08-3.25h5.27l1.05 3.25h4.67L10.42 2.91H6.36zm.61 11.44 1.44-4.76 1.49 4.76H6.97z"
-        />
-        <path fill="#38BDF8" d="M14.37 2.91v18.18H24v-3.54h-5.38V2.91h-4.25z" />
-      </svg>
+      <img
+        src="/static/icons/anilist.png"
+        alt="AniList"
+        width={38}
+        height={38}
+        style={{
+          width: 38,
+          height: 38,
+          borderRadius: 10,
+          display: 'block',
+          objectFit: 'cover',
+        }}
+      />
     ),
   },
   {
@@ -73,20 +79,21 @@ const PROVIDERS: ProviderOption[] = [
     name: 'MyAnimeList',
     subtitle: 'Двусторонняя синхронизация списков аниме и манги',
     href: '/api/auth/mal/login',
-    accentBg: '#2E51A2',
+    accentBg: 'transparent',
     icon: (
-      <span
-        aria-hidden="true"
+      <img
+        src="/static/icons/mal.png"
+        alt="MyAnimeList"
+        width={38}
+        height={38}
         style={{
-          color: '#ffffff',
-          fontSize: 10,
-          fontWeight: 900,
-          letterSpacing: '-0.04em',
-          lineHeight: 1,
+          width: 38,
+          height: 38,
+          borderRadius: 10,
+          display: 'block',
+          objectFit: 'cover',
         }}
-      >
-        MAL
-      </span>
+      />
     ),
   },
 ]
