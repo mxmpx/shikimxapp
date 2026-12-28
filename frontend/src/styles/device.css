@@ -451,6 +451,10 @@ html .responsive-card-grid {
   border-color: rgba(var(--accent-rgb), 0.4);
   background: rgba(var(--accent-rgb), 0.08);
 }
+.mx-presets-chip.is-active {
+  border-color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.16);
+}
 .mx-presets-chip-apply {
   display: inline-flex;
   align-items: center;
