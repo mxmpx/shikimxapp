@@ -156,11 +156,32 @@ _SPECIAL_QUERY_KEYWORDS_RE = re.compile(
     re.IGNORECASE,
 )
 
-# Strip trailing season/part markers to get the "base" title for matching
-_STRIP_SEASON_SUFFIX_RE = re.compile(
-    r"(?:\s*[:\-–—]?\s*(?:(?:\d{1,2}(?:st|nd|rd|th)?\s*)?(?:сезон|season|часть|part|cour)(?:\s*\d{1,2})?|(?:ii|iii|iv|v|vi)|финал(?:ьный сезон)?|final(?:\s+season)?|the\s+final|продолжение|ova|ona|movie|фильм|спецвыпуск|special))+\s*$",
-    re.IGNORECASE,
-)
+# Trailing season/part words stripped via linear O(n) token scan (no backtracking regex)
+_SUFFIX_SINGLE_WORDS = frozenset({
+    "сезон",
+    "season",
+    "часть",
+    "part",
+    "cour",
+    "ii",
+    "iii",
+    "iv",
+    "v",
+    "vi",
+    "vii",
+    "viii",
+    "финал",
+    "финальный",
+    "final",
+    "продолжение",
+    "ova",
+    "ona",
+    "movie",
+    "фильм",
+    "спецвыпуск",
+    "special",
+})
+_ORDINAL_TOKEN_RE = re.compile(r"^\d{1,2}(?:st|nd|rd|th)?$")
 
 # Kind priority when user didn't ask for movie/ova/special
 _KIND_PRIORITY = {
@@ -309,9 +330,25 @@ def strip_season_suffix(text: str) -> str:
     norm = normalize_search_text(text)
     if not norm:
         return ""
-    base = _STRIP_SEASON_SUFFIX_RE.sub("", norm).strip()
-    base = _TRAILING_SEASON_DIGIT_RE.sub("", base).strip()
-    return base or norm
+    tokens = norm.split()
+    popped_final = False
+    while len(tokens) > 1:
+        last = tokens[-1]
+        if last in _SUFFIX_SINGLE_WORDS:
+            popped_final = popped_final or (last == "final")
+            tokens.pop()
+            continue
+        if last == "the" and popped_final:
+            tokens.pop()
+            popped_final = False
+            continue
+        if _ORDINAL_TOKEN_RE.match(last):
+            num_str = last.rstrip("stndrh")
+            if num_str.isdigit() and 1 <= int(num_str) <= 12:
+                tokens.pop()
+                continue
+        break
+    return " ".join(tokens) or norm
 
 
 def _best_token_fuzzy_score(q_tokens: List[str], t_tokens: List[str]) -> float:
