@@ -7,6 +7,44 @@ interface AboutModalProps {
   onClose: () => void
 }
 
+const INLINE_MD_RE = /(\*\*[^*]+\*\*|`[^`]+`)/g
+
+function renderInlineMarkdown(text: string): React.ReactNode {
+  const parts = text.split(INLINE_MD_RE)
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong
+          key={idx}
+          style={{ color: 'var(--text-primary)', fontWeight: 600 }}
+        >
+          {part.slice(2, -2)}
+        </strong>
+      )
+    }
+    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
+      return (
+        <code
+          key={idx}
+          style={{
+            padding: '1px 5px',
+            borderRadius: 5,
+            background: 'rgba(255, 255, 255, 0.08)',
+            border: '1px solid rgba(255, 255, 255, 0.1)',
+            color: 'var(--text-primary)',
+            fontSize: '0.92em',
+            fontFamily:
+              'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+          }}
+        >
+          {part.slice(1, -1)}
+        </code>
+      )
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>
+  })
+}
+
 export function AboutModal({ onClose }: AboutModalProps) {
   const [info, setInfo] = useState<AppInfo | null>(null)
   const [tab, setTab] = useState<'overview' | 'changelog'>('overview')
@@ -297,7 +335,7 @@ export function AboutModal({ onClose }: AboutModalProps) {
                           flexShrink: 0,
                         }}
                       />
-                      <span>{feat}</span>
+                      <span>{renderInlineMarkdown(feat)}</span>
                     </div>
                   ))}
                 </div>
@@ -403,17 +441,43 @@ export function AboutModal({ onClose }: AboutModalProps) {
                     <ul
                       style={{
                         margin: 0,
-                        paddingLeft: 18,
+                        paddingLeft: 0,
+                        listStyle: 'none',
                         display: 'flex',
                         flexDirection: 'column',
-                        gap: 5,
+                        gap: 8,
                         fontSize: 12.5,
-                        lineHeight: 1.5,
+                        lineHeight: 1.55,
                         color: 'var(--text-secondary)',
                       }}
                     >
                       {rel.changes.map((c, i) => (
-                        <li key={i}>{c}</li>
+                        <li
+                          key={i}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'flex-start',
+                            gap: 9,
+                          }}
+                        >
+                          <span
+                            aria-hidden="true"
+                            style={{
+                              width: 5,
+                              height: 5,
+                              borderRadius: '50%',
+                              background:
+                                idx === 0
+                                  ? 'var(--accent)'
+                                  : 'rgba(255, 255, 255, 0.35)',
+                              marginTop: 7,
+                              flexShrink: 0,
+                            }}
+                          />
+                          <span style={{ flex: 1, minWidth: 0 }}>
+                            {renderInlineMarkdown(c)}
+                          </span>
+                        </li>
                       ))}
                     </ul>
                   </div>
