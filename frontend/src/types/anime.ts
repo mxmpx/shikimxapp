@@ -75,6 +75,7 @@ export interface AnimeDetail {
   genres: string[]
   themes?: string[]
   studios: string[]
+  studio_details?: { id?: number | null; name: string }[]
   franchise?: string
   description: string
   shikimori_url?: string

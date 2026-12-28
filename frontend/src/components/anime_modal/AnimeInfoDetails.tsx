@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react'
 import { AnimeDetail } from '../../types/anime'
+import { StudioBadge } from './StudioBadge'
 import { useToast } from '../../context/ToastContext'
 import { SectionLabel, Pill } from '../AnimeModalIcons'
 import { sanitizeHtml } from '../../utils/sanitizeHtml'
@@ -350,11 +351,28 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
               <span className="info-key">Студия:</span>
               <span
                 className="info-val"
-                style={{ color: 'var(--accent)', fontWeight: 600 }}
+                style={{
+                  color: 'var(--accent)',
+                  fontWeight: 600,
+                  display: 'inline-flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  gap: '6px 10px',
+                }}
               >
-                {anime.studios && anime.studios.length > 0
-                  ? anime.studios.join(', ')
-                  : '—'}
+                {anime.studio_details && anime.studio_details.length > 0
+                  ? anime.studio_details.map((st, idx) => (
+                      <StudioBadge
+                        key={`${st.id ?? st.name}-${idx}`}
+                        id={st.id}
+                        name={st.name}
+                      />
+                    ))
+                  : anime.studios && anime.studios.length > 0
+                    ? anime.studios.map((st, idx) => (
+                        <StudioBadge key={`${st}-${idx}`} name={st} />
+                      ))
+                    : '—'}
               </span>
             </div>
             {anime.source && (

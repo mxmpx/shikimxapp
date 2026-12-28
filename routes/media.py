@@ -719,6 +719,7 @@ ALLOWED_IMAGE_HOSTS = {
     "youtube.com",
     "www.youtube.com",
     "cdn.myanimelist.net",
+    "upload.wikimedia.org",
     "s4.anilist.co",
     "artworks.thetvdb.com",
     "assets.fanart.tv",
@@ -1283,4 +1284,87 @@ def anime_screenshots_fallback(anime_id):
     data = resolve_anime_fallback_screenshots(anime_id, limit=limit)
     resp = jsonify(data)
     resp.headers["Cache-Control"] = "public, max-age=3600"
+    return resp
+
+
+_studio_logo_cache = BoundedDict(maxsize=2000)
+_STUDIO_LOGO_TTL_FOUND = 30 * 24 * 3600
+_STUDIO_LOGO_TTL_MISS = 24 * 3600
+
+
+def _resolve_studio_logo_url(studio_id: int | None, studio_name: str) -> str:
+    """Resolve an official anime studio logo via Jikan/MAL (exact studio ID or exact name)."""
+    if studio_id and studio_id > 0:
+        try:
+            r = _meta_session.get(
+                f"https://api.jikan.moe/v4/producers/{int(studio_id)}",
+                timeout=6,
+            )
+            if r.status_code == 200:
+                data = (r.json() or {}).get("data") or {}
+                img = ((data.get("images") or {}).get("jpg") or {}).get("image_url") or ""
+                if img and not _is_mal_questionmark(img) and is_allowed_image_url(img):
+                    return img
+        except Exception as exc:
+            logger.debug("Jikan producer by id=%s failed: %s", studio_id, exc)
+
+    clean_name = (studio_name or "").strip()
+    if clean_name:
+        try:
+            r = _meta_session.get(
+                "https://api.jikan.moe/v4/producers",
+                params={"q": clean_name, "limit": 5},
+                timeout=6,
+            )
+            if r.status_code == 200:
+                target_norm = clean_name.lower()
+                for item in (r.json() or {}).get("data") or []:
+                    titles = [
+                        (t.get("title") or "").strip().lower()
+                        for t in (item.get("titles") or [])
+                        if isinstance(t, dict)
+                    ]
+                    if target_norm in titles:
+                        img = ((item.get("images") or {}).get("jpg") or {}).get("image_url") or ""
+                        if img and not _is_mal_questionmark(img) and is_allowed_image_url(img):
+                            return img
+        except Exception as exc:
+            logger.debug("Jikan producer search failed: %s", exc)
+
+    return ""
+
+
+@media_bp.route("/api/studio/logo", methods=["GET"])
+def api_studio_logo():
+    """Return a cached proxied logo URL for an anime studio."""
+    raw_id = (request.args.get("id") or "").strip()
+    studio_name = (request.args.get("name") or "").strip()[:120]
+    studio_id = int(raw_id) if raw_id.isdigit() and int(raw_id) > 0 else None
+
+    if not studio_id and not studio_name:
+        return jsonify({"url": ""})
+
+    cache_key = f"studio_logo:{studio_id or studio_name.lower()}"
+    now = time.time()
+
+    mem = _studio_logo_cache.get(cache_key)
+    if mem and now < mem["expires_at"]:
+        return jsonify({"url": mem["url"]})
+
+    db_hit = _media_sqlite_get(cache_key)
+    if isinstance(db_hit, dict) and "url" in db_hit:
+        _studio_logo_cache[cache_key] = {
+            "url": db_hit["url"],
+            "expires_at": now + (_STUDIO_LOGO_TTL_FOUND if db_hit["url"] else _STUDIO_LOGO_TTL_MISS),
+        }
+        return jsonify({"url": db_hit["url"]})
+
+    raw_url = _resolve_studio_logo_url(studio_id, studio_name)
+    proxied = f"/cache/img?url={quote(raw_url, safe='')}" if raw_url else ""
+    ttl = _STUDIO_LOGO_TTL_FOUND if proxied else _STUDIO_LOGO_TTL_MISS
+
+    _studio_logo_cache[cache_key] = {"url": proxied, "expires_at": now + ttl}
+    _media_sqlite_set(cache_key, {"url": proxied}, ttl=ttl)
+    resp = jsonify({"url": proxied})
+    resp.headers["Cache-Control"] = "public, max-age=86400"
     return resp

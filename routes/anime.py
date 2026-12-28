@@ -63,6 +63,11 @@ def _build_anime_from_graphql(a, anime_id):
 
     genres = [g.get("russian") or g.get("name") for g in a.get("genres", []) if g]
     studios = [s.get("name") for s in a.get("studios", []) if s and s.get("name")]
+    studio_details = [
+        {"id": int(s["id"]) if str(s.get("id") or "").isdigit() else None, "name": s["name"]}
+        for s in (a.get("studios") or [])
+        if isinstance(s, dict) and s.get("name")
+    ]
 
     characters = []
     seen_ids = set()
@@ -154,6 +159,7 @@ def _build_anime_from_graphql(a, anime_id):
         "genres": genres_only if themes else genres,
         "themes": themes,
         "studios": studios,
+        "studio_details": studio_details,
         "fandate": None,
         "franchise": a.get("franchise"),
         "description": a.get("descriptionHtml") or a.get("description") or "Описание отсутствует.",
@@ -180,6 +186,11 @@ def _build_anime_result(data, anime_id, characters_data=None):
 
     genres = [g.get("russian") or g.get("name") for g in data.get("genres", [])]
     studios = [s.get("name") for s in data.get("studios", [])]
+    studio_details = [
+        {"id": int(s["id"]) if str(s.get("id") or "").isdigit() else None, "name": s["name"]}
+        for s in (data.get("studios") or [])
+        if isinstance(s, dict) and s.get("name")
+    ]
 
     status_map = {'released': 'Вышло', 'ongoing': 'Онгоинг', 'anons': 'Анонс'}
     kind_map = {'tv': 'ТВ Сериал', 'movie': 'Фильм', 'ova': 'OVA', 'ona': 'ONA', 'special': 'Спешл', 'music': 'Клип'}
@@ -232,6 +243,7 @@ def _build_anime_result(data, anime_id, characters_data=None):
             if isinstance(g, dict) and (g.get("kind") or "").lower() == "theme"
         ],
         "studios": studios,
+        "studio_details": studio_details,
         "fandate": data.get("fandate"),
         "franchise": data.get("franchise"),
         "description": data.get("description_html") or data.get("description") or "Описание отсутствует.",
