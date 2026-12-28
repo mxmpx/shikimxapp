@@ -22,7 +22,6 @@ export const blocks = [
   'Рекомендации',
   'Продолжить чтение',
   'Отложено',
-  'Топ недели на устройстве',
   'Новости',
   'Онгоинги',
   'Каталог',
@@ -38,7 +37,14 @@ const defaults = {
   preview: false,
   prefetch: false,
 }
-let prefs = { ...defaults, ...readLocal('mx.device', {}) }
+const savedDevice = readLocal<Partial<typeof defaults>>('mx.device', {})
+let prefs = {
+  ...defaults,
+  ...savedDevice,
+  order: (savedDevice.order || blocks).filter(
+    (b) => b !== 'Топ недели на устройстве'
+  ),
+}
 export function device() {
   return prefs
 }

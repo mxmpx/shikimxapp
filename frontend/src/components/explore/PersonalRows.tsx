@@ -1,4 +1,3 @@
-import { historyEntries, weeklyTop } from '../../utils/watchHistory'
 import { useEffect, useState } from 'react'
 import { useEntityModal } from '../../context/ModalStackContext'
 import { fetchCalendar, fetchRates } from '../../api/client'
@@ -61,7 +60,6 @@ export function PersonalRows({
   }, [userId, enabled.join('|')])
   const today = new Date().toDateString()
   const rows: Record<string, Bookmark[]> = {
-    'Топ недели на устройстве': weeklyTop(historyEntries()),
     Отложено: readLocal('mx.later', []),
     'Продолжить чтение': readLocal('mx.read', []),
     Сегодня: calendar
