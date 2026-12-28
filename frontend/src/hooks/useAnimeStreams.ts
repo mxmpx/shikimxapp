@@ -1,5 +1,5 @@
 import { bestSource, sourceScore } from '../utils/sourceHealth'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimeDetail, AnicliStreamData } from '../types/anime'
 import {
   AniLibertyTorrent,
@@ -87,6 +87,22 @@ function pickPreferredDub(animeId: number, dubNames: string[]): string {
   return dubNames[0]
 }
 
+function isKodikSource(s: { player: string; url?: string }): boolean {
+  return /kodik/i.test(s.player) || /kodik/i.test(s.url || '')
+}
+
+function orderSourcesWithKodikFirst<T extends { player: string; url?: string }>(
+  items: T[]
+): T[] {
+  const hasKodik = items.some(isKodikSource)
+  const hasAniLibriaCdn = items.some((s) => s.player === 'AniLibria CDN')
+  if (!hasKodik || !hasAniLibriaCdn) return items
+  return [
+    ...items.filter(isKodikSource),
+    ...items.filter((s) => !isKodikSource(s)),
+  ]
+}
+
 export function useAnimeStreams(
   animeId: number,
   anime: AnimeDetail | null,
@@ -103,8 +119,14 @@ export function useAnimeStreams(
   const [loadingStream, setLoadingStream] = useState(false)
   const [selectedEpisode, setSelectedEpisode] = useState(resume?.episode || 1)
   const [selectedDub, setSelectedDub] = useState('')
-  const [selectedSource, setSelectedSource] = useState('')
+  const [selectedSource, setSelectedSourceState] = useState('')
+  const manualSourceRef = useRef(false)
   const [isPlaying, setIsPlaying] = useState(!!resume)
+
+  const setSelectedSource = useCallback((source: string) => {
+    manualSourceRef.current = true
+    setSelectedSourceState(source)
+  }, [])
 
   // Reset and fetch streams whenever anime data arrives for animeId
   useEffect(() => {
@@ -115,7 +137,8 @@ export function useAnimeStreams(
       resume?.episode || Math.max(1, anime.user_rate?.episodes || 1)
     setSelectedEpisode(initialEp)
     setSelectedDub(resume?.translation || '')
-    setSelectedSource('')
+    manualSourceRef.current = false
+    setSelectedSourceState('')
     setLoadingStream(true)
     setHlsEpisodes([])
     setHlsTorrents([])
@@ -171,7 +194,7 @@ export function useAnimeStreams(
       { player: string; url: string; quality?: string; source?: string }[]
     > = {}
     if (hlsEp) {
-      mergedDubs['AniLibria'] = [
+      mergedDubs['AniLibria'] = orderSourcesWithKodikFirst([
         {
           player: 'AniLibria CDN',
           url: hlsEp.sources[0]?.url || '',
@@ -179,11 +202,11 @@ export function useAnimeStreams(
           source: 'anilibria_hls',
         },
         ...(baseDubs['AniLibria'] || []),
-      ]
+      ])
     }
     for (const [dub, srcs] of Object.entries(baseDubs)) {
       if (dub === 'AniLibria' && hlsEp) continue
-      mergedDubs[dub] = srcs
+      mergedDubs[dub] = orderSourcesWithKodikFirst(srcs)
     }
     const dubNames = Object.keys(mergedDubs)
     if (dubNames.length === 0) return
@@ -194,15 +217,20 @@ export function useAnimeStreams(
       const chosenDub = pickPreferredDub(animeId, dubNames)
       setSelectedDub(chosenDub)
       if (mergedDubs[chosenDub]?.length > 0) {
-        setSelectedSource(bestSource(mergedDubs[chosenDub]))
+        setSelectedSourceState(bestSource(mergedDubs[chosenDub]))
       }
     } else {
       const srcs = mergedDubs[selectedDub] || []
-      if (
-        srcs.length > 0 &&
-        (!selectedSource || !srcs.some((s) => s.player === selectedSource))
-      ) {
-        setSelectedSource(bestSource(srcs))
+      if (srcs.length > 0) {
+        const currentMissing =
+          !selectedSource || !srcs.some((s) => s.player === selectedSource)
+        const kodikArrivedAfterHls =
+          !manualSourceRef.current &&
+          selectedSource === 'AniLibria CDN' &&
+          srcs.some((s) => isKodikSource(s) && sourceScore(s.player) >= 0)
+        if (currentMissing || kodikArrivedAfterHls) {
+          setSelectedSourceState(bestSource(srcs))
+        }
       }
     }
   }, [
@@ -316,7 +344,7 @@ export function useAnimeStreams(
       { player: string; url: string; quality?: string; source?: string }[]
     > = {}
     if (activeHlsEpisode) {
-      map['AniLibria'] = [
+      map['AniLibria'] = orderSourcesWithKodikFirst([
         {
           player: 'AniLibria CDN',
           url: activeHlsEpisode.sources[0]?.url || '',
@@ -324,11 +352,11 @@ export function useAnimeStreams(
           source: 'anilibria_hls',
         },
         ...(baseEpDubs['AniLibria'] || []),
-      ]
+      ])
     }
     for (const [dub, srcs] of Object.entries(baseEpDubs)) {
       if (dub === 'AniLibria' && activeHlsEpisode) continue
-      map[dub] = srcs
+      map[dub] = orderSourcesWithKodikFirst(srcs)
     }
     return map
   }, [streamData, selectedEpisode, activeHlsEpisode])
@@ -383,10 +411,11 @@ export function useAnimeStreams(
     const dubStr = String(newDub)
     setSelectedDub(dubStr)
     savePreferredDub(animeId, dubStr)
+    manualSourceRef.current = false
     const sources = currentEpDubs[dubStr] || []
     if (sources.length > 0) {
       const hasSource = sources.some((s) => s.player === selectedSource)
-      setSelectedSource(hasSource ? selectedSource : bestSource(sources))
+      setSelectedSourceState(hasSource ? selectedSource : bestSource(sources))
     }
   }
 
