@@ -14,7 +14,7 @@ from errors import api_route
 logger = logging.getLogger("shikimxapp.explore")
 explore_bp = Blueprint('explore', __name__)
 
-EXPLORE_FEED_CACHE_KEY = "explore:tab_feed_v4"
+EXPLORE_FEED_CACHE_KEY = "explore:tab_feed_v5"
 EXPLORE_FEED_TTL = 1800  # 30 minutes
 
 _explore_mem_lock = threading.Lock()
