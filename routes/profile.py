@@ -45,6 +45,22 @@ def api_profile():
 
     profile = get_fast_user_profile(user_id, headers)
     if not profile:
+        # Fallback to locally cached user record in SQLite so a brief Shikimori
+        # API hiccup never makes the user look logged out.
+        try:
+            from database import get_user_by_shikimori_id
+            db_user = get_user_by_shikimori_id(user_id)
+            if db_user:
+                return jsonify({
+                    "authenticated": True,
+                    "auth_provider": "shikimori",
+                    "id": user_id,
+                    "nickname": db_user.get("name") or f"User #{user_id}",
+                    "avatar": fix_image_url(db_user.get("avatar") or "") if db_user.get("avatar") else "",
+                    "stats": None,
+                })
+        except Exception:
+            pass
         return jsonify({"error": "Profile temporarily unavailable"}), 502
 
     avatar = profile.get("avatar")

@@ -295,17 +295,32 @@ def callback():
         logger.error("Whoami failed (%s): %s", whoami_res.status_code, whoami_res.text[:200])
         raise AppError("Не удалось получить профиль пользователя от Shikimori", whoami_res.status_code, logging.ERROR)
 
-    user_id = whoami_res.json().get("id")
+    whoami_payload = whoami_res.json() or {}
+    user_id = whoami_payload.get("id")
+    shiki_nickname = (whoami_payload.get("nickname") or "").strip() or None
+    shiki_avatar = (whoami_payload.get("avatar") or "").strip() or None
+    if not shiki_avatar and isinstance(whoami_payload.get("image"), dict):
+        shiki_avatar = (
+            whoami_payload["image"].get("x160")
+            or whoami_payload["image"].get("x80")
+            or whoami_payload["image"].get("original")
+        )
+
+    session.permanent = True
     session["auth_provider"] = "shikimori"
     session.pop("google_id", None)
     session["access_token"] = access_token
     session["user_id"] = user_id
 
-    # Create or update user in database
+    # Create or update user in database (including refresh_token + expiry for race-safe refresh)
     try:
         user = get_or_create_user(
             shikimori_id=user_id,
+            name=shiki_nickname,
+            avatar=shiki_avatar,
             access_token=access_token,
+            refresh_token=refresh_token,
+            token_expires_at=session.get("token_expires_at"),
         )
         session["db_user_id"] = user["id"]
         logger.info("User authenticated and saved to DB (shikimori_id=%s, db_id=%s)", user_id, user["id"])
@@ -472,6 +487,7 @@ def google_callback():
         avatar=avatar,
     )
 
+    session.permanent = True
     session.pop("user_id", None)
     session.pop("access_token", None)
     session.pop("refresh_token", None)
@@ -556,6 +572,7 @@ def google_onetap():
         avatar=avatar,
     )
 
+    session.permanent = True
     session.pop("user_id", None)
     session.pop("access_token", None)
     session.pop("refresh_token", None)

@@ -27,8 +27,8 @@ class InboundRateLimiter:
         self.default_limit = default_limit
         self.window_sec = window_sec
         self.route_limits: Dict[str, int] = {
-            "/api/search": 40,
-            "/cache/img": 60,
+            "/api/search": 90,
+            "/cache/img": 1500,
             "/api/rate": 60,
             "/api/manga_reader/image": 600,
         }
@@ -66,8 +66,12 @@ class InboundRateLimiter:
             return True, 0
 
         ip = self._get_client_ip()
-        limit = self.route_limits.get(path, self.default_limit)
-        key = f"{ip}:{path}"
+        if path.startswith("/api/poster_fallback/"):
+            limit = 600
+            key = f"{ip}:/api/poster_fallback"
+        else:
+            limit = self.route_limits.get(path, self.default_limit)
+            key = f"{ip}:{path}"
         now = time.time()
         window_start = now - self.window_sec
 

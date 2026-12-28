@@ -326,6 +326,11 @@ export function SearchBar({ onOpenAnime, onOpenManga }: SearchBarProps) {
                 >
                   <SafeImage
                     src={item.image}
+                    fallbackSrc={
+                      item.id
+                        ? `/api/poster_fallback/${item.content_type === 'manga' ? 'manga' : 'anime'}/${item.id}`
+                        : undefined
+                    }
                     alt={item.name}
                     fallbackIcon="ti-movie"
                     fallbackIconSize={16}
@@ -563,6 +568,11 @@ export function SearchBar({ onOpenAnime, onOpenManga }: SearchBarProps) {
                   >
                     <SafeImage
                       src={item.image}
+                      fallbackSrc={
+                        item.id
+                          ? `/api/poster_fallback/${item.content_type === 'manga' ? 'manga' : 'anime'}/${item.id}`
+                          : undefined
+                      }
                       alt={item.name}
                       fallbackIcon="ti-movie"
                       fallbackIconSize={16}

@@ -216,51 +216,124 @@ def _cleanup_api_cache(force: bool = False):
         logger.error("Error cleaning API cache: %s", exc)
 
 
+_token_refresh_locks: Dict[str, threading.Lock] = {}
+_token_refresh_locks_guard = threading.Lock()
+
+
+def _get_user_refresh_lock(user_key: str) -> threading.Lock:
+    with _token_refresh_locks_guard:
+        if len(_token_refresh_locks) > 2000:
+            _token_refresh_locks.clear()
+        lock = _token_refresh_locks.get(user_key)
+        if lock is None:
+            lock = threading.Lock()
+            _token_refresh_locks[user_key] = lock
+        return lock
+
+
 def refresh_access_token() -> Optional[str]:
-    """Exchange the stored refresh token for a new access token."""
-    refresh_token = session.get("refresh_token")
-    if not refresh_token or not CLIENT_ID or not CLIENT_SECRET:
-        return None
-    try:
-        response = requests.post(
-            TOKEN_URL,
-            headers={"User-Agent": APP_NAME},
-            data={
-                "grant_type": "refresh_token",
-                "client_id": CLIENT_ID,
-                "client_secret": CLIENT_SECRET,
-                "refresh_token": refresh_token,
-            },
-            timeout=10,
-        )
-    except requests.RequestException as exc:
-        logger.warning("OAuth token refresh failed: %s", exc)
-        return None
+    """Exchange the stored refresh token for a new access token (race-safe across concurrent requests)."""
+    user_id = session.get("user_id")
+    lock_key = str(user_id or session.get("db_user_id") or "anon")
+    lock = _get_user_refresh_lock(lock_key)
 
-    if response.status_code != 200:
-        logger.warning("OAuth token refresh returned %s", response.status_code)
-        return None
+    with lock:
+        # 1. Check if another concurrent request already refreshed and saved a fresh token in SQLite
+        db_refresh_token = None
+        if user_id:
+            try:
+                from database import get_user_by_shikimori_id
+                db_user = get_user_by_shikimori_id(user_id)
+                if db_user:
+                    db_access = db_user.get("access_token")
+                    db_refresh_token = db_user.get("refresh_token")
+                    db_exp = db_user.get("token_expires_at")
+                    if db_access and db_exp is not None and time.time() < float(db_exp) - 60:
+                        session["access_token"] = db_access
+                        if db_refresh_token:
+                            session["refresh_token"] = db_refresh_token
+                        session["token_expires_at"] = float(db_exp)
+                        session.permanent = True
+                        return db_access
+            except Exception as exc:
+                logger.debug("DB token lookup during refresh failed: %s", exc)
 
-    payload = response.json()
-    access_token = payload.get("access_token")
-    if not access_token:
-        return None
+        refresh_token = db_refresh_token or session.get("refresh_token")
+        if not refresh_token or not CLIENT_ID or not CLIENT_SECRET:
+            return None
+        try:
+            response = requests.post(
+                TOKEN_URL,
+                headers={"User-Agent": APP_NAME},
+                data={
+                    "grant_type": "refresh_token",
+                    "client_id": CLIENT_ID,
+                    "client_secret": CLIENT_SECRET,
+                    "refresh_token": refresh_token,
+                },
+                timeout=10,
+            )
+        except requests.RequestException as exc:
+            logger.warning("OAuth token refresh failed: %s", exc)
+            return None
 
-    session["access_token"] = access_token
-    if payload.get("refresh_token"):
-        session["refresh_token"] = payload["refresh_token"]
-    expires_in = payload.get("expires_in")
-    try:
-        session["token_expires_at"] = time.time() + int(expires_in)
-    except (TypeError, ValueError):
-        session.pop("token_expires_at", None)
-    logger.info("OAuth access token refreshed successfully")
-    return access_token
+        if response.status_code != 200:
+            logger.warning("OAuth token refresh returned %s", response.status_code)
+            return None
+
+        payload = response.json()
+        access_token = payload.get("access_token")
+        if not access_token:
+            return None
+
+        new_refresh = payload.get("refresh_token") or refresh_token
+        session["access_token"] = access_token
+        session["refresh_token"] = new_refresh
+        session.permanent = True
+        expires_in = payload.get("expires_in")
+        new_expires_at = None
+        try:
+            new_expires_at = time.time() + int(expires_in)
+            session["token_expires_at"] = new_expires_at
+        except (TypeError, ValueError):
+            session.pop("token_expires_at", None)
+
+        if user_id:
+            try:
+                from database import update_user_tokens
+                update_user_tokens(
+                    user_id,
+                    access_token=access_token,
+                    refresh_token=new_refresh,
+                    token_expires_at=new_expires_at,
+                )
+            except Exception as exc:
+                logger.debug("Failed persisting refreshed token to DB: %s", exc)
+
+        logger.info("OAuth access token refreshed successfully")
+        return access_token
 
 
 def get_auth_headers() -> Optional[Dict[str, str]]:
     """Return Authorization headers if user is logged into Shikimori in the active session."""
     access_token = session.get("access_token")
+    user_id = session.get("user_id")
+
+    # Recover latest token from SQLite if cookie was missing/out-of-date
+    if user_id and session.get("auth_provider") != "google" and not access_token:
+        try:
+            from database import get_user_by_shikimori_id
+            db_user = get_user_by_shikimori_id(user_id)
+            if db_user and db_user.get("access_token"):
+                access_token = db_user["access_token"]
+                session["access_token"] = access_token
+                if db_user.get("refresh_token"):
+                    session["refresh_token"] = db_user["refresh_token"]
+                if db_user.get("token_expires_at") is not None:
+                    session["token_expires_at"] = float(db_user["token_expires_at"])
+        except Exception:
+            pass
+
     if not access_token:
         return None
 

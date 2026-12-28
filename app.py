@@ -4,6 +4,7 @@ import sys
 import time
 import logging
 import secrets
+from datetime import timedelta
 
 from flask import Flask, jsonify, request, send_file, Response, session, g
 from flask_compress import Compress
@@ -68,6 +69,9 @@ _startup_time = time.time()
 # Session Secret Key & Cookie Configuration:
 app.config['SESSION_COOKIE_HTTPONLY'] = True
 app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+app.config['SESSION_COOKIE_PATH'] = '/'
+app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(days=365)
+app.config['SESSION_REFRESH_EACH_REQUEST'] = True
 _default_secure_cookie = os.getenv("SHIKIMORI_REDIRECT_URI", "").strip().lower().startswith("https://")
 app.config['SESSION_COOKIE_SECURE'] = _env_flag("SESSION_COOKIE_SECURE", default=_default_secure_cookie)
 # Never accept default placeholder strings which permit session forgery
@@ -160,6 +164,11 @@ def security_checks():
                 if resolved["access_token"]:
                     session["access_token"] = resolved["access_token"]
             session.modified = False
+    elif session.get("db_user_id") or session.get("user_id") or session.get("google_id"):
+        # Ensure logged-in browser sessions stay persistent (rolling 365-day cookie)
+        # so logins never reset when closing the browser/PWA until explicit logout.
+        if not session.permanent:
+            session.permanent = True
 
 
 @app.after_request

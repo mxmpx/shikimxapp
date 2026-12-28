@@ -7,6 +7,11 @@ from utils import (
     SHIKIMORI_BASE, APP_NAME, fetch_cached_api, fix_image_url,
     fetch_graphql, resolve_posters_graphql, parse_news_topic
 )
+from services.smart_search_service import (
+    build_query_variants,
+    normalize_search_text,
+    rank_search_results,
+)
 from errors import AppError, api_route
 
 logger = logging.getLogger("shikimxapp.catalog")
@@ -58,12 +63,17 @@ def get_catalog():
         status
         episodes
         episodesAired
-        airedOn { year }
+        airedOn { year month day }
+        synonyms
+        franchise
         poster { mainUrl originalUrl }
         genres { id name russian }
       }
     }
     """
+    search_variants = build_query_variants(search_q) if search_q else []
+    normalized_search = search_variants[0] if search_variants else search_q
+
     gql_vars = {
         "page": page,
         "limit": limit,
@@ -78,16 +88,36 @@ def get_catalog():
             logger.warning("Ignoring invalid season parameter: %r", season)
     if score and str(score).isdigit(): gql_vars["score"] = int(score)
     if genre: gql_vars["genre"] = str(genre)
-    if search_q: gql_vars["search"] = search_q
+    if normalized_search: gql_vars["search"] = normalized_search
 
     gql_data = fetch_graphql(query, gql_vars, ttl=600)
+    if (
+        normalized_search
+        and page == 1
+        and len(search_variants) > 1
+        and (not gql_data or not gql_data.get("animes"))
+    ):
+        for alt_q in search_variants[1:4]:
+            alt_vars = dict(gql_vars)
+            alt_vars["search"] = alt_q
+            alt_data = fetch_graphql(query, alt_vars, ttl=600)
+            if alt_data and isinstance(alt_data.get("animes"), list) and alt_data["animes"]:
+                gql_data = alt_data
+                break
+
     if gql_data and isinstance(gql_data.get("animes"), list):
         results = []
         for item in gql_data["animes"]:
             p = item.get("poster") or {}
             poster = p.get("mainUrl") or p.get("originalUrl") or ""
             genres = [g.get("russian") or g.get("name") for g in item.get("genres", []) if g]
-            year = str(item.get("airedOn", {}).get("year") or "") if isinstance(item.get("airedOn"), dict) else ""
+            aired = item.get("airedOn") if isinstance(item.get("airedOn"), dict) else {}
+            year = str(aired.get("year") or "")
+            aired_tuple = (
+                int(aired.get("year")) if aired.get("year") else 9999,
+                int(aired.get("month")) if aired.get("month") else 12,
+                int(aired.get("day")) if aired.get("day") else 31,
+            )
             results.append({
                 "id": item.get("id"),
                 "name": item.get("name"),
@@ -100,7 +130,16 @@ def get_catalog():
                 "episodes_aired": item.get("episodesAired") or item.get("episodes_aired"),
                 "year": year,
                 "genres": genres,
+                "synonyms": item.get("synonyms") or [],
+                "franchise": item.get("franchise") or "",
+                "_aired_tuple": aired_tuple,
             })
+        if search_q and page == 1:
+            results = rank_search_results(results, search_q, search_variants)
+        results = [
+            {k: v for k, v in r.items() if k not in ("synonyms", "franchise", "_aired_tuple")}
+            for r in results
+        ]
         logger.debug("Catalog page=%s returned %d items via GraphQL", page, len(results))
         return jsonify(results)
 

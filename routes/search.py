@@ -5,100 +5,218 @@ from utils import (
     SHIKIMORI_BASE, APP_NAME, fetch_cached_api, fix_image_url,
     fetch_graphql, resolve_posters_graphql
 )
+from services.smart_search_service import (
+    build_query_variants,
+    compute_text_relevance,
+    fetch_anilist_mal_ids,
+    normalize_search_text,
+    rank_search_results,
+)
 from errors import AppError, api_route
 
 logger = logging.getLogger("shikimxapp.search")
 search_bp = Blueprint('search', __name__)
 
+_GQL_SEARCH_QUERY = """
+query GlobalSearch($search: String!, $animeLimit: Int!, $mangaLimit: Int!) {
+  animes(search: $search, limit: $animeLimit) {
+    id
+    name
+    russian
+    synonyms
+    franchise
+    kind
+    score
+    status
+    airedOn { year month day }
+    poster {
+      mainUrl
+      originalUrl
+    }
+    genres {
+      name
+      russian
+    }
+  }
+  mangas(search: $search, limit: $mangaLimit) {
+    id
+    name
+    russian
+    synonyms
+    franchise
+    kind
+    score
+    status
+    airedOn { year month day }
+    poster {
+      mainUrl
+      originalUrl
+    }
+    genres {
+      name
+      russian
+    }
+  }
+}
+"""
+
+_GQL_ANIME_BY_IDS_QUERY = """
+query AnimeByIds($ids: String!, $limit: Int!) {
+  animes(ids: $ids, limit: $limit) {
+    id
+    name
+    russian
+    synonyms
+    franchise
+    kind
+    score
+    status
+    airedOn { year month day }
+    poster {
+      mainUrl
+      originalUrl
+    }
+    genres {
+      name
+      russian
+    }
+  }
+}
+"""
+
+
+def _format_gql_item(item: dict, content_type: str) -> dict:
+    p = item.get("poster") or {}
+    poster_url = p.get("mainUrl") or p.get("originalUrl") or ""
+    genres = [g.get("russian") or g.get("name") for g in item.get("genres", []) if g]
+    aired = item.get("airedOn") if isinstance(item.get("airedOn"), dict) else {}
+    year_val = aired.get("year")
+    month_val = aired.get("month")
+    day_val = aired.get("day")
+    year_str = str(year_val or "")
+    aired_tuple = (
+        int(year_val) if year_val else 9999,
+        int(month_val) if month_val else 12,
+        int(day_val) if day_val else 31,
+    )
+    return {
+        "id": item.get("id"),
+        "content_type": content_type,
+        "name": item.get("name", ""),
+        "russian": item.get("russian") or item.get("name", ""),
+        "kind": (item.get("kind") or "").upper(),
+        "score": item.get("score"),
+        "year": year_str,
+        "status": item.get("status", ""),
+        "genres": genres,
+        "image": fix_image_url(poster_url),
+        "url": f"https://shikimori.io/{content_type}s/{item.get('id')}",
+        # Internal ranking metadata (stripped before JSON response)
+        "synonyms": item.get("synonyms") or [],
+        "franchise": item.get("franchise") or "",
+        "_aired_tuple": aired_tuple,
+    }
+
+
+def _strip_internal_fields(items: list[dict]) -> list[dict]:
+    cleaned = []
+    for it in items:
+        copy = {k: v for k, v in it.items() if k not in ("synonyms", "franchise", "_aired_tuple")}
+        cleaned.append(copy)
+    return cleaned
+
+
+def _merge_gql_results(gql_data: dict, anime_map: dict, manga_map: dict) -> None:
+    if not isinstance(gql_data, dict):
+        return
+    for item in gql_data.get("animes", []) or []:
+        if not item or not item.get("id"):
+            continue
+        aid = str(item["id"])
+        if aid not in anime_map:
+            anime_map[aid] = _format_gql_item(item, "anime")
+    for item in gql_data.get("mangas", []) or []:
+        if not item or not item.get("id"):
+            continue
+        mid = str(item["id"])
+        if mid not in manga_map:
+            manga_map[mid] = _format_gql_item(item, "manga")
+
 
 @search_bp.route("/api/search", methods=["GET"])
 @api_route
 def search():
-    q = request.args.get("q", "").strip()
-    if not q or len(q) < 2:
+    raw_q = request.args.get("q", "").strip()
+    if not raw_q or len(raw_q) < 2:
         return jsonify([])
 
-    query = """
-    query GlobalSearch($search: String!) {
-      animes(search: $search, limit: 8) {
-        id
-        name
-        russian
-        kind
-        score
-        status
-        airedOn { year }
-        poster {
-          mainUrl
-          originalUrl
-        }
-        genres {
-          name
-          russian
-        }
-      }
-      mangas(search: $search, limit: 8) {
-        id
-        name
-        russian
-        kind
-        score
-        status
-        airedOn { year }
-        poster {
-          mainUrl
-          originalUrl
-        }
-        genres {
-          name
-          russian
-        }
-      }
-    }
-    """
-    gql_data = fetch_graphql(query, {"search": q}, ttl=300)
-    formatted = []
+    variants = build_query_variants(raw_q)
+    primary_q = variants[0] if variants else raw_q
 
+    anime_map: dict[str, dict] = {}
+    manga_map: dict[str, dict] = {}
+
+    # 1. Primary normalized (punctuation-free) search via Shikimori GraphQL
+    gql_data = fetch_graphql(
+        _GQL_SEARCH_QUERY,
+        {"search": primary_q, "animeLimit": 24, "mangaLimit": 12},
+        ttl=300,
+    )
     if gql_data and isinstance(gql_data, dict):
-        for item in gql_data.get("animes", []) or []:
-            p = item.get("poster") or {}
-            poster_url = p.get("mainUrl") or p.get("originalUrl") or ""
-            genres = [g.get("russian") or g.get("name") for g in item.get("genres", []) if g]
-            year = str(item.get("airedOn", {}).get("year") or "") if isinstance(item.get("airedOn"), dict) else ""
-            formatted.append({
-                "id": item.get("id"),
-                "content_type": "anime",
-                "name": item.get("name", ""),
-                "russian": item.get("russian") or item.get("name", ""),
-                "kind": (item.get("kind") or "").upper(),
-                "year": year,
-                "status": item.get("status", ""),
-                "genres": genres,
-                "image": fix_image_url(poster_url),
-                "url": f"https://shikimori.io/animes/{item.get('id')}"
-            })
+        _merge_gql_results(gql_data, anime_map, manga_map)
 
-        for item in gql_data.get("mangas", []) or []:
-            p = item.get("poster") or {}
-            poster_url = p.get("mainUrl") or p.get("originalUrl") or ""
-            genres = [g.get("russian") or g.get("name") for g in item.get("genres", []) if g]
-            year = str(item.get("airedOn", {}).get("year") or "") if isinstance(item.get("airedOn"), dict) else ""
-            formatted.append({
-                "id": item.get("id"),
-                "content_type": "manga",
-                "name": item.get("name", ""),
-                "russian": item.get("russian") or item.get("name", ""),
-                "kind": (item.get("kind") or "").upper(),
-                "year": year,
-                "status": item.get("status", ""),
-                "genres": genres,
-                "image": fix_image_url(poster_url),
-                "url": f"https://shikimori.io/mangas/{item.get('id')}"
-            })
-    else:
+    # 2. If primary query returned few/weak results, try smart fallback variants
+    #    (alias expansion, keyboard layout fix, stemmed typo relaxation, transliteration)
+    def _has_strong_hit() -> bool:
+        if len(anime_map) >= 3:
+            best_rel = max(
+                (compute_text_relevance(variants, it) for it in anime_map.values()),
+                default=0.0,
+            )
+            if best_rel >= 0.78:
+                return True
+        return False
+
+    if not _has_strong_hit() and len(variants) > 1:
+        for alt_q in variants[1:4]:
+            if len(alt_q) < 2:
+                continue
+            alt_data = fetch_graphql(
+                _GQL_SEARCH_QUERY,
+                {"search": alt_q, "animeLimit": 18, "mangaLimit": 8},
+                ttl=300,
+            )
+            if alt_data and isinstance(alt_data, dict):
+                _merge_gql_results(alt_data, anime_map, manga_map)
+                if _has_strong_hit():
+                    break
+
+    # 3. If still very few anime hits (e.g. severe typo or English/Romaji title),
+    #    query AniList fuzzy search to recover MAL/Shikimori IDs and hydrate via Shikimori GraphQL
+    if not _has_strong_hit():
+        anilist_term = next((v for v in variants if v and len(v) >= 3), primary_q)
+        # Prefer Latin / alias variant for AniList if available
+        for v in variants[1:]:
+            if v and all(ord(c) < 128 for c in v) and len(v) >= 3:
+                anilist_term = v
+                break
+        mal_ids = fetch_anilist_mal_ids(anilist_term, media_type="ANIME", limit=8)
+        missing_ids = [str(mid) for mid in mal_ids if str(mid) not in anime_map]
+        if missing_ids:
+            hydrated = fetch_graphql(
+                _GQL_ANIME_BY_IDS_QUERY,
+                {"ids": ",".join(missing_ids[:10]), "limit": len(missing_ids[:10])},
+                ttl=600,
+            )
+            if hydrated and isinstance(hydrated, dict):
+                _merge_gql_results(hydrated, anime_map, manga_map)
+
+    # 4. REST fallback if GraphQL is completely unavailable
+    if not anime_map and not manga_map and gql_data is None:
         headers = {"User-Agent": APP_NAME}
-        anime_url = f"{SHIKIMORI_BASE}/api/animes?search={requests.utils.quote(q)}&limit=8"
-        manga_url = f"{SHIKIMORI_BASE}/api/mangas?search={requests.utils.quote(q)}&limit=8"
+        search_term = normalize_search_text(raw_q) or raw_q
+        anime_url = f"{SHIKIMORI_BASE}/api/animes?search={requests.utils.quote(search_term)}&limit=16"
+        manga_url = f"{SHIKIMORI_BASE}/api/mangas?search={requests.utils.quote(search_term)}&limit=8"
         anime_data = fetch_cached_api(anime_url, headers, ttl=300) or []
         manga_data = fetch_cached_api(manga_url, headers, ttl=300) or []
         combined = []
@@ -115,22 +233,45 @@ def search():
         poster_map = resolve_posters_graphql(anime_ids, headers)
         for item in combined:
             aid = str(item.get("id"))
-            poster = poster_map.get(aid) if item.get("content_type") == "anime" else fix_image_url(item.get("image"))
+            ctype = item.get("content_type") or "anime"
+            poster = poster_map.get(aid) if ctype == "anime" else fix_image_url(item.get("image"))
             genres = [g.get("russian") or g.get("name") for g in item.get("genres", [])]
-            formatted.append({
+            aired_str = str(item.get("aired_on") or "")
+            try:
+                parts = [int(p) for p in aired_str.split("-") if p.isdigit()]
+                aired_tuple = (
+                    parts[0] if len(parts) > 0 else 9999,
+                    parts[1] if len(parts) > 1 else 12,
+                    parts[2] if len(parts) > 2 else 31,
+                )
+            except Exception:
+                aired_tuple = (9999, 12, 31)
+            entry = {
                 "id": item.get("id"),
-                "content_type": item.get("content_type"),
+                "content_type": ctype,
                 "name": item.get("name", ""),
                 "russian": item.get("russian") or item.get("name", ""),
                 "kind": (item.get("kind") or "").upper(),
-                "year": (item.get("aired_on") or "")[:4],
+                "score": item.get("score"),
+                "year": aired_str[:4],
                 "status": item.get("status", ""),
                 "genres": genres,
                 "image": poster,
-                "url": f"https://shikimori.io/{item.get('content_type')}s/{item.get('id')}"
-            })
+                "url": f"https://shikimori.io/{ctype}s/{item.get('id')}",
+                "synonyms": [],
+                "franchise": "",
+                "_aired_tuple": aired_tuple,
+            }
+            if ctype == "manga":
+                manga_map[aid] = entry
+            else:
+                anime_map[aid] = entry
 
-    logger.debug("Search q=%r returned %d results via GraphQL", q, len(formatted))
+    ranked_animes = rank_search_results(list(anime_map.values()), raw_q, variants)[:10]
+    ranked_mangas = rank_search_results(list(manga_map.values()), raw_q, variants)[:6]
+
+    formatted = _strip_internal_fields(ranked_animes) + _strip_internal_fields(ranked_mangas)
+    logger.debug("Smart search q=%r (variants=%d) returned %d results", raw_q, len(variants), len(formatted))
     return jsonify(formatted)
 
 

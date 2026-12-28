@@ -418,6 +418,10 @@ MIGRATIONS = [
         );
         CREATE INDEX IF NOT EXISTS idx_api_tokens_user ON api_tokens(user_id);
         CREATE INDEX IF NOT EXISTS idx_api_tokens_hash ON api_tokens(token_hash);
+    """),
+    (7, "shikimori_persistent_tokens", """
+        ALTER TABLE users ADD COLUMN refresh_token TEXT;
+        ALTER TABLE users ADD COLUMN token_expires_at REAL;
     """)
 ]
 
@@ -470,7 +474,16 @@ def init_db():
     cleanup_expired_cache()
 
 
-def get_or_create_user(shikimori_id=None, google_id=None, email=None, name=None, avatar=None, access_token=None) -> Dict[str, Any]:
+def get_or_create_user(
+    shikimori_id=None,
+    google_id=None,
+    email=None,
+    name=None,
+    avatar=None,
+    access_token=None,
+    refresh_token=None,
+    token_expires_at=None,
+) -> Dict[str, Any]:
     """
     Get existing user or create a new one.
     Returns user dict with id and other fields.
@@ -496,31 +509,51 @@ def get_or_create_user(shikimori_id=None, google_id=None, email=None, name=None,
 
         if user:
             # Update existing user with static parameterized SQL (no dynamic column interpolation)
-            new_email = email if email else user["email"]
-            new_name = name if name else user["name"]
-            new_avatar = avatar if avatar else user["avatar"]
-            new_access_token = access_token if access_token else user["access_token"]
+            user_dict = dict(user)
+            new_email = email if email else user_dict.get("email")
+            new_name = name if name else user_dict.get("name")
+            new_avatar = avatar if avatar else user_dict.get("avatar")
+            new_access_token = access_token if access_token else user_dict.get("access_token")
+            new_refresh_token = refresh_token if refresh_token else user_dict.get("refresh_token")
+            new_token_expires_at = (
+                float(token_expires_at)
+                if token_expires_at is not None
+                else user_dict.get("token_expires_at")
+            )
             conn.execute(
                 """UPDATE users
-                   SET email = ?, name = ?, avatar = ?, access_token = ?, updated_at = ?
+                   SET email = ?, name = ?, avatar = ?, access_token = ?,
+                       refresh_token = ?, token_expires_at = ?, updated_at = ?
                    WHERE id = ?""",
-                (new_email, new_name, new_avatar, new_access_token, now, user["id"]),
+                (
+                    new_email,
+                    new_name,
+                    new_avatar,
+                    new_access_token,
+                    new_refresh_token,
+                    new_token_expires_at,
+                    now,
+                    user_dict["id"],
+                ),
             )
             conn.commit()
-            user = dict(user)
-            user.update({
+            user_dict.update({
                 "email": new_email,
                 "name": new_name,
                 "avatar": new_avatar,
                 "access_token": new_access_token,
+                "refresh_token": new_refresh_token,
+                "token_expires_at": new_token_expires_at,
                 "updated_at": now,
             })
+            user = user_dict
         else:
             # Create new user
+            exp_val = float(token_expires_at) if token_expires_at is not None else None
             cur = conn.execute(
-                """INSERT INTO users (shikimori_id, google_id, email, name, avatar, access_token, updated_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                (shikimori_id, google_id, email, name, avatar, access_token, now)
+                """INSERT INTO users (shikimori_id, google_id, email, name, avatar, access_token, refresh_token, token_expires_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (shikimori_id, google_id, email, name, avatar, access_token, refresh_token, exp_val, now)
             )
             conn.commit()
             user_id = cur.lastrowid
@@ -532,11 +565,46 @@ def get_or_create_user(shikimori_id=None, google_id=None, email=None, name=None,
                 "name": name,
                 "avatar": avatar,
                 "access_token": access_token,
+                "refresh_token": refresh_token,
+                "token_expires_at": exp_val,
                 "created_at": now,
                 "updated_at": now,
             }
 
         return user
+    finally:
+        conn.close()
+
+
+def update_user_tokens(
+    shikimori_id,
+    access_token: str,
+    refresh_token: Optional[str] = None,
+    token_expires_at: Optional[float] = None,
+) -> None:
+    """Persist refreshed Shikimori OAuth tokens in SQLite so concurrent requests never lose them."""
+    if not shikimori_id or not access_token:
+        return
+    conn = get_connection()
+    try:
+        now = datetime.now(timezone.utc).isoformat()
+        if refresh_token:
+            conn.execute(
+                """UPDATE users
+                   SET access_token = ?, refresh_token = ?, token_expires_at = ?, updated_at = ?
+                   WHERE shikimori_id = ?""",
+                (access_token, refresh_token, token_expires_at, now, shikimori_id),
+            )
+        else:
+            conn.execute(
+                """UPDATE users
+                   SET access_token = ?, token_expires_at = ?, updated_at = ?
+                   WHERE shikimori_id = ?""",
+                (access_token, token_expires_at, now, shikimori_id),
+            )
+        conn.commit()
+    except Exception as exc:
+        logger.warning("Failed to persist refreshed tokens for shikimori_id=%s: %s", shikimori_id, exc)
     finally:
         conn.close()
 

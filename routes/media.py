@@ -50,7 +50,7 @@ def _media_sqlite_get(cache_key: str):
     try:
         with get_connection() as conn:
             row = conn.execute(
-                "SELECT data, expires_at FROM api_cache WHERE cache_key = ?",
+                "SELECT data, expires_at FROM api_cache WHERE url = ?",
                 (cache_key,),
             ).fetchone()
             if row and row["expires_at"] and float(row["expires_at"]) > now:
@@ -65,7 +65,7 @@ def _media_sqlite_set(cache_key: str, payload, ttl: int) -> None:
     try:
         with get_connection() as conn:
             conn.execute(
-                "INSERT OR REPLACE INTO api_cache (cache_key, data, expires_at) VALUES (?, ?, ?)",
+                "INSERT OR REPLACE INTO api_cache (url, data, expires_at) VALUES (?, ?, ?)",
                 (cache_key, json.dumps(payload, ensure_ascii=False), exp),
             )
             conn.commit()
@@ -605,15 +605,42 @@ def _fetch_and_cache_allowed_image(fetch_url: str, cache_dir: str, filename: str
     safe_fetch_url = f"{parsed_cur.scheme}://{cur_host}{cur_port}{parsed_cur.path or '/'}{cur_query}"
 
     max_img_bytes = 15 * 1024 * 1024
+    max_redirects = 3
     sess = _get_safe_media_session()
     try:
-        with sess.get(
-            safe_fetch_url,
-            headers={"User-Agent": APP_NAME},
-            timeout=5.0,
-            stream=True,
-            allow_redirects=False,
-        ) as r:
+        current_url = fetch_url
+        r = None
+        for _hop in range(max_redirects + 1):
+            if not is_allowed_image_url(current_url):
+                return None
+            parsed_cur = urlparse(current_url)
+            cur_host = (parsed_cur.hostname or "").lower()
+            cur_port = f":{parsed_cur.port}" if parsed_cur.port else ""
+            cur_query = f"?{parsed_cur.query}" if parsed_cur.query else ""
+            safe_fetch_url = f"{parsed_cur.scheme}://{cur_host}{cur_port}{parsed_cur.path or '/'}{cur_query}"
+
+            r = sess.get(
+                safe_fetch_url,
+                headers={"User-Agent": APP_NAME},
+                timeout=6.0,
+                stream=True,
+                allow_redirects=False,
+            )
+            if r.status_code in (301, 302, 303, 307, 308):
+                location = r.headers.get("Location")
+                r.close()
+                if not location:
+                    return None
+                next_url = unwrap_camo_url(urljoin(current_url, location))
+                if not is_allowed_image_url(next_url):
+                    return None
+                current_url = next_url
+                continue
+            break
+        else:
+            return None
+
+        with r:
             if r.status_code != 200:
                 return None
             content_type = r.headers.get("Content-Type", "")
@@ -649,8 +676,6 @@ def _fetch_and_cache_allowed_image(fetch_url: str, cache_dir: str, filename: str
     except Exception as exc:
         logger.debug("Fallback image download failed for %s: %s", fetch_url, exc)
         return None
-    finally:
-        sess.close()
 
 
 def _is_failed_image_cached(url):
@@ -820,13 +845,35 @@ class SafeHTTPAdapter(HTTPAdapter):
         }
 
 
+_shared_safe_media_session = None
+_shared_safe_media_lock = threading.Lock()
+_inflight_img_locks: dict[str, threading.Lock] = {}
+_inflight_img_guard = threading.Lock()
+
+
+def _get_inflight_lock(key: str) -> threading.Lock:
+    with _inflight_img_guard:
+        if len(_inflight_img_locks) > 2000:
+            _inflight_img_locks.clear()
+        lock = _inflight_img_locks.get(key)
+        if lock is None:
+            lock = threading.Lock()
+            _inflight_img_locks[key] = lock
+        return lock
+
+
 def _get_safe_media_session() -> requests.Session:
-    """Session equipped with per-socket SSRF DNS rebinding protection."""
-    sess = requests.Session()
-    adapter = SafeHTTPAdapter()
-    sess.mount("http://", adapter)
-    sess.mount("https://", adapter)
-    return sess
+    """Return a shared pooled session equipped with per-socket SSRF DNS rebinding protection."""
+    global _shared_safe_media_session
+    if _shared_safe_media_session is None:
+        with _shared_safe_media_lock:
+            if _shared_safe_media_session is None:
+                sess = requests.Session()
+                adapter = SafeHTTPAdapter(pool_connections=32, pool_maxsize=64)
+                sess.mount("http://", adapter)
+                sess.mount("https://", adapter)
+                _shared_safe_media_session = sess
+    return _shared_safe_media_session
 
 
 def _is_private_host(hostname: str) -> bool:
@@ -1060,9 +1107,16 @@ def cache_img():
 
     max_img_bytes = 15 * 1024 * 1024  # 15MB
     max_redirects = 3
-    try:
-        sess = _get_safe_media_session()
+    inflight_lock = _get_inflight_lock(filename)
+    with inflight_lock:
+        if os.path.exists(filepath):
+            logger.debug("Image cache hit (after inflight wait): %s", filename)
+            response = send_from_directory(cache_dir, filename)
+            response.headers['Cache-Control'] = 'public, max-age=31536000, immutable'
+            return response
+
         try:
+            sess = _get_safe_media_session()
             current_url = img_url
             r = None
             for _hop in range(max_redirects + 1):
@@ -1081,7 +1135,7 @@ def cache_img():
                 r = sess.get(
                     safe_fetch_url,
                     headers=req_headers,
-                    timeout=5.0,
+                    timeout=6.0,
                     stream=True,
                     allow_redirects=False,
                 )
@@ -1172,18 +1226,16 @@ def cache_img():
                 response = send_from_directory(cache_dir, filename)
                 response.headers['Cache-Control'] = 'public, max-age=31536000, immutable'
                 return response
-        finally:
-            sess.close()
 
-    except requests.RequestException as exc:
-        logger.warning("Image cache network error for %s: %s", img_url, exc)
-        media_info = _extract_shikimori_media_id(img_url)
-        if media_info:
-            fb_resp = _fetch_and_cache_fallback_poster(media_info[0], media_info[1], cache_dir, filename)
-            if fb_resp is not None:
-                return fb_resp
-    except Exception as exc:
-        logger.warning("Unexpected error caching image %s: %s", img_url, exc)
+        except requests.RequestException as exc:
+            logger.warning("Image cache network error for %s: %s", img_url, exc)
+            media_info = _extract_shikimori_media_id(img_url)
+            if media_info:
+                fb_resp = _fetch_and_cache_fallback_poster(media_info[0], media_info[1], cache_dir, filename)
+                if fb_resp is not None:
+                    return fb_resp
+        except Exception as exc:
+            logger.warning("Unexpected error caching image %s: %s", img_url, exc)
 
     return jsonify({"error": "Image error"}), 404
 
