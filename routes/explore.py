@@ -14,7 +14,7 @@ from errors import api_route
 logger = logging.getLogger("shikimxapp.explore")
 explore_bp = Blueprint('explore', __name__)
 
-EXPLORE_FEED_CACHE_KEY = "explore:tab_feed_v3"
+EXPLORE_FEED_CACHE_KEY = "explore:tab_feed_v4"
 EXPLORE_FEED_TTL = 1800  # 30 minutes
 
 _explore_mem_lock = threading.Lock()
@@ -67,7 +67,7 @@ def _fetch_explore_feed_raw():
 
     gql_query = """
     query HomeExploreData {
-      on_screens: animes(status: "ongoing", order: popularity, limit: 16) {
+      on_screens: animes(status: "ongoing", order: popularity, limit: 16, kind: "tv,ona,movie") {
         id
         name
         russian
@@ -138,7 +138,8 @@ def _fetch_explore_feed_raw():
             if isinstance(sc, dict) and sc.get("originalUrl"):
                 banner = sc["originalUrl"]
                 break
-        studios = ", ".join([s["name"] for s in a.get("studios", []) if s.get("name")])
+        studio_names = [s["name"] for s in a.get("studios", []) if s.get("name")]
+        studios = ", ".join(studio_names[:2])
         on_screens.append({
             "id": a.get("id"),
             "name": a.get("name"),

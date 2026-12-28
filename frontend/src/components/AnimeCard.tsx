@@ -302,7 +302,12 @@ export function AnimeCard({ anime, onSelect, scheduleBadge }: AnimeCardProps) {
                   formatStatus(anime.status) === 'Онгоинг'
                     ? 'var(--accent)'
                     : 'var(--text-dim)',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+                minWidth: 0,
               }}
+              title={formatStatus(anime.status)}
             >
               {formatStatus(anime.status)}
             </span>
