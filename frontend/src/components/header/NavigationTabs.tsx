@@ -20,6 +20,7 @@ export type TabKey =
   | 'favourites'
   | 'friends'
   | 'history'
+  | 'status'
 
 interface NavigationTabsProps {
   activeTab: TabKey
@@ -45,6 +46,7 @@ export const TAB_CONFIG: Record<TabKey, { label: string; icon: string }> =
     favourites: { label: 'Избранное', icon: 'ti-heart' },
     friends: { label: 'Друзья', icon: 'ti-users' },
     history: { label: 'История', icon: 'ti-history' },
+    status: { label: 'Статус', icon: 'ti-activity-heartbeat' },
   }
 
 const MENU_GROUPS = [

@@ -401,6 +401,28 @@ export const AppFooter: React.FC<AppFooterProps> = ({
           <button
             type="button"
             className="mx-footer-meta-link"
+            onClick={() => {
+              setActiveTab('status')
+              window.scrollTo({ top: 0, behavior: 'smooth' })
+            }}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+          >
+            <span
+              aria-hidden="true"
+              style={{
+                width: 7,
+                height: 7,
+                borderRadius: '50%',
+                background: '#34d399',
+                boxShadow: '0 0 8px rgba(52, 211, 153, 0.7)',
+                display: 'inline-block',
+              }}
+            />
+            <span>Статус</span>
+          </button>
+          <button
+            type="button"
+            className="mx-footer-meta-link"
             onClick={onOpenAbout}
           >
             О проекте

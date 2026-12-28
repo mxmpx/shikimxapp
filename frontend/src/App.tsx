@@ -78,6 +78,9 @@ const FriendsView = lazy(() =>
 const HistoryView = lazy(() =>
   import('./views/HistoryView').then((m) => ({ default: m.HistoryView }))
 )
+const StatusView = lazy(() =>
+  import('./views/StatusView').then((m) => ({ default: m.StatusView }))
+)
 
 const AnimeModal = lazy(() =>
   import('./components/AnimeModal').then((m) => ({ default: m.AnimeModal }))
@@ -154,6 +157,7 @@ const VALID_TABS = new Set<TabKey>([
   'favourites',
   'friends',
   'history',
+  'status',
 ])
 
 const PATH_TO_TAB: Record<string, TabKey> = {
@@ -176,6 +180,7 @@ const PATH_TO_TAB: Record<string, TabKey> = {
   '/favourites': 'favourites',
   '/friends': 'friends',
   '/history': 'history',
+  '/status': 'status',
   '/settings': 'profile',
 }
 
@@ -822,6 +827,8 @@ export default function App() {
                     onOpenManga={handleOpenManga}
                   />
                 )}
+
+                {activeTab === 'status' && <StatusView />}
               </Suspense>
             </ErrorBoundary>
           )}

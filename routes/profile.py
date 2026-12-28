@@ -116,6 +116,7 @@ def api_profile():
 @profile_bp.route("/ranobe", methods=["GET"])
 @profile_bp.route("/manga", methods=["GET"])
 @profile_bp.route("/settings", methods=["GET"])
+@profile_bp.route("/status", methods=["GET"])
 @profile_bp.route("/", methods=["GET"])
 def index(
     anime_id=None,

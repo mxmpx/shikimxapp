@@ -708,6 +708,14 @@ export const appConfig: AppConfig = {
       enabled: true,
       order: 17,
     },
+    status: {
+      id: 'status',
+      label: 'Статус',
+      icon: 'ti-activity-heartbeat',
+      group: 'misc',
+      enabled: true,
+      order: 18,
+    },
   },
 
   // ── 31. Сетевые настройки и API ──
