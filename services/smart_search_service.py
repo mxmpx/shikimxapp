@@ -228,11 +228,14 @@ def extract_item_season_number(russian: str, name: str) -> int:
     Extract season number from title. Returns 1 for Season 1 / unspecified main title,
     2, 3, 4... for sequels, 90 for Final season without number.
     """
+    season_only_patterns = _EXPLICIT_SEASON_NUM_PATTERNS[:2] + [_EXPLICIT_SEASON_NUM_PATTERNS[4]]
+    part_patterns = _EXPLICIT_SEASON_NUM_PATTERNS[2:4]
+
     for title in (russian or "", name or ""):
         norm = normalize_search_text(title)
         if not norm:
             continue
-        for pat in _EXPLICIT_SEASON_NUM_PATTERNS:
+        for pat in season_only_patterns:
             m = pat.search(norm)
             if m:
                 try:
@@ -247,19 +250,31 @@ def extract_item_season_number(russian: str, name: str) -> int:
             if val:
                 return val
 
-    # Check trailing digit only when preceded by at least 1 word and not part of known numeric title
+    # Check trailing digit before Part/Cour suffix (e.g. "Атака титанов 3. Часть 2" -> season 3)
     for title in (russian or "", name or ""):
         norm = normalize_search_text(title)
-        tokens = norm.split()
+        norm_no_part = re.sub(r"\b(?:часть|part|cour)\s*\d{1,2}\b", "", norm, flags=re.IGNORECASE).strip()
+        tokens = norm_no_part.split()
         if len(tokens) >= 2:
-            m_trail = _TRAILING_SEASON_DIGIT_RE.search(norm)
+            m_trail = _TRAILING_SEASON_DIGIT_RE.search(norm_no_part)
             if m_trail:
-                # Guard against titles like "Steins;Gate 0" (regex only matches 2..12 anyway)
                 return int(m_trail.group(1))
 
     combined = f"{russian or ''} {name or ''}"
     if _FINAL_KEYWORDS_RE.search(combined):
         return 90
+
+    for title in (russian or "", name or ""):
+        norm = normalize_search_text(title)
+        for pat in part_patterns:
+            m = pat.search(norm)
+            if m:
+                try:
+                    num = int(m.group(1))
+                    if 1 <= num <= 20:
+                        return num
+                except ValueError:
+                    pass
 
     return 1
 
