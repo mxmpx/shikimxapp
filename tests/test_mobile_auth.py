@@ -112,7 +112,8 @@ def test_mobile_oauth_browser_flow_and_exchange(client, monkeypatch):
         patch("routes.auth.requests.post", return_value=token_resp),
         patch("routes.auth.requests.get", return_value=userinfo_resp),
     ):
-        cb = client.get(f"/auth/google/callback?code=fake_code_777&state={state}")
+        import uuid
+        cb = client.get(f"/auth/google/callback?code=fake_code_{uuid.uuid4().hex[:8]}&state={state}")
     assert cb.status_code == 302
     cb_loc = cb.headers["Location"]
     assert cb_loc.startswith("shikimx://auth/callback?")

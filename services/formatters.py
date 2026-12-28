@@ -157,20 +157,23 @@ def parse_news_topic(t: dict) -> Optional[dict]:
     }
 
 
-def parse_topic_item(t, default_tag=""):
+def resolve_topic_title_ru(t: dict, fallback: str = "") -> str:
+    """Return Russian linked entity title when a topic title is just the English/Romaji entity name."""
     raw_title = (t.get("topic_title") or t.get("title") or "").strip()
     linked = t.get("linked") if isinstance(t.get("linked"), dict) else None
     linked_ru = (linked.get("russian") or "").strip() if linked else ""
     linked_name = (linked.get("name") or "").strip() if linked else ""
-    # Prefer Russian linked entity name when topic title is just the English/Romaji entity name
     if linked_ru and (
         not raw_title
         or raw_title.lower() == linked_name.lower()
         or not any("а" <= ch <= "я" or "А" <= ch <= "Я" or ch in ("ё", "Ё") for ch in raw_title)
     ):
-        title = linked_ru
-    else:
-        title = raw_title
+        return linked_ru
+    return raw_title or fallback
+
+
+def parse_topic_item(t, default_tag=""):
+    title = resolve_topic_title_ru(t)
     topic_id = t.get("id")
     forum = (t.get("forum") or {}).get("name") or "" if isinstance(t.get("forum"), dict) else ""
 

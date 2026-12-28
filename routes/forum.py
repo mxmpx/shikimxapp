@@ -5,6 +5,7 @@ from flask import Blueprint, jsonify, request
 from utils import (
     SHIKIMORI_BASE, APP_NAME, fetch_cached_api, fix_image_url, build_topic_url, get_auth_headers
 )
+from services.formatters import resolve_topic_title_ru
 from errors import AppError, api_route
 
 logger = logging.getLogger("shikimxapp.forum")
@@ -34,7 +35,7 @@ def get_forum_topics():
     results = []
     if isinstance(data, list):
         for t in data:
-            title = t.get("topic_title") or t.get("title") or ""
+            title = resolve_topic_title_ru(t)
             href = build_topic_url(t)
             created_at = t.get("created_at", "")
             user = t.get("user") or {}
@@ -263,7 +264,7 @@ def get_topic_details(topic_id):
                 continue
             related_topics.append({
                 "id": rt.get("id"),
-                "title": rt.get("topic_title") or rt.get("title") or "Тема",
+                "title": resolve_topic_title_ru(rt, "Тема"),
                 "comments_count": rt.get("comments_count") or 0,
                 "created_at": (rt.get("created_at") or "")[:10],
             })
