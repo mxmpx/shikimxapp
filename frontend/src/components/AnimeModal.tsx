@@ -814,9 +814,13 @@ export function AnimeModal({
                       style={{
                         flex: 1.6,
                         display: 'flex',
-                        alignItems: 'stretch',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 6,
+                        padding: '5px 10px',
                         borderRadius: 8,
-                        overflow: 'hidden',
+                        background: '#ffffff',
+                        color: '#111827',
                         boxShadow: '0 2px 8px rgba(0,0,0,0.28)',
                         transition: 'transform 0.15s ease',
                       }}
@@ -829,29 +833,29 @@ export function AnimeModal({
                     >
                       <button
                         type="button"
-                        title={`Shikimori / MyAnimeList: ${combinedScore} (открыть на Shikimori)`}
+                        title={`Открыть на Shikimori (${combinedScore})`}
                         onClick={() =>
                           window.open(shikiUrl, '_blank', 'noopener,noreferrer')
                         }
                         style={{
-                          flex: 1,
-                          display: 'flex',
+                          display: 'inline-flex',
                           alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: 5,
-                          padding: '5px 8px',
-                          background: '#ffffff',
-                          color: '#111827',
+                          padding: 0,
+                          background: 'none',
                           border: 'none',
-                          fontSize: 13,
-                          fontWeight: 700,
-                          fontVariantNumeric: 'tabular-nums',
                           cursor: 'pointer',
                         }}
                       >
                         <ShikimoriIcon size={16} color="#111827" />
-                        <span>{combinedScore}</span>
                       </button>
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          width: 1,
+                          height: 12,
+                          background: 'rgba(17, 24, 39, 0.18)',
+                        }}
+                      />
                       <button
                         type="button"
                         title={`Открыть на MyAnimeList (${combinedScore})`}
@@ -860,17 +864,35 @@ export function AnimeModal({
                           window.open(malUrl, '_blank', 'noopener,noreferrer')
                         }
                         style={{
-                          display: 'flex',
+                          display: 'inline-flex',
                           alignItems: 'center',
-                          justifyContent: 'center',
-                          padding: '5px 9px',
+                          padding: '2px 5px',
+                          borderRadius: 4,
                           background: '#2e51a2',
-                          color: '#ffffff',
                           border: 'none',
                           cursor: 'pointer',
                         }}
                       >
-                        <MalIcon width={24} height={11} color="#ffffff" />
+                        <MalIcon width={22} height={10} color="#ffffff" />
+                      </button>
+                      <button
+                        type="button"
+                        title={`Shikimori / MyAnimeList: ${combinedScore}`}
+                        onClick={() =>
+                          window.open(shikiUrl, '_blank', 'noopener,noreferrer')
+                        }
+                        style={{
+                          padding: 0,
+                          background: 'none',
+                          border: 'none',
+                          color: '#111827',
+                          fontSize: 13,
+                          fontWeight: 700,
+                          fontVariantNumeric: 'tabular-nums',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {combinedScore}
                       </button>
                     </div>
                   )
