@@ -7,7 +7,7 @@ import { fetchAnimeFallbackScreenshots } from '../api/anime'
 import { AnimeLightbox } from './anime_modal/AnimeLightbox'
 import { ContinueWatchingItem } from '../types/anime'
 import { useEntityModal } from '../context/ModalStackContext'
-import { useAnimeStreams } from '../hooks/useAnimeStreams'
+import { isUnreleasedAnime, useAnimeStreams } from '../hooks/useAnimeStreams'
 
 import { isEditableEventTarget } from '../utils/keyboard'
 import { useToast } from '../context/ToastContext'
@@ -512,6 +512,7 @@ export function AnimeModal({
     })),
   ]
 
+  const isUnreleased = isUnreleasedAnime(anime)
   const shikiScore = anime.score ? Number(anime.score).toFixed(2) : '—'
   const firstTrailer = (anime.video || []).find((v) => v && v.url)
 
@@ -949,43 +950,70 @@ export function AnimeModal({
                 className="sidebar-actions-col reveal-on-scroll stagger-3"
                 style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
               >
-                <button
-                  onClick={() => {
-                    setPlayerOpen(true)
-                    setIsPlaying(true)
-                    document
-                      .querySelector<HTMLVideoElement>(
-                        '#player-section .sp-video'
-                      )
-                      ?.play()
-                      ?.catch(() => {})
-                    setFocusPlayer(true)
-                  }}
-                  style={{
-                    width: '100%',
-                    padding: '12px 14px',
-                    borderRadius: 10,
-                    border: 'none',
-                    fontWeight: 600,
-                    fontSize: 13,
-                    cursor: 'pointer',
-                    background: 'var(--accent)',
-                    color: '#fff',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 8,
-                    transition: 'opacity 0.15s ease',
-                  }}
-                  onMouseEnter={(e) => (e.currentTarget.style.opacity = '0.9')}
-                  onMouseLeave={(e) => (e.currentTarget.style.opacity = '1')}
-                >
-                  <i
-                    className="ti ti-player-play-filled"
-                    style={{ fontSize: 16 }}
-                  />
-                  <span>Смотреть онлайн</span>
-                </button>
+                {isUnreleased ? (
+                  <div
+                    style={{
+                      width: '100%',
+                      padding: '11px 14px',
+                      borderRadius: 10,
+                      border: '1px solid var(--card-border)',
+                      background: 'rgba(255, 255, 255, 0.04)',
+                      color: 'var(--text-muted)',
+                      fontWeight: 600,
+                      fontSize: 12.5,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 8,
+                    }}
+                  >
+                    <i
+                      className="ti ti-calendar-event"
+                      style={{ fontSize: 16, color: 'var(--accent)' }}
+                    />
+                    <span>Анонс · ещё не вышло</span>
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => {
+                      setPlayerOpen(true)
+                      setIsPlaying(true)
+                      document
+                        .querySelector<HTMLVideoElement>(
+                          '#player-section .sp-video'
+                        )
+                        ?.play()
+                        ?.catch(() => {})
+                      setFocusPlayer(true)
+                    }}
+                    style={{
+                      width: '100%',
+                      padding: '12px 14px',
+                      borderRadius: 10,
+                      border: 'none',
+                      fontWeight: 600,
+                      fontSize: 13,
+                      cursor: 'pointer',
+                      background: 'var(--accent)',
+                      color: '#fff',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 8,
+                      transition: 'opacity 0.15s ease',
+                    }}
+                    onMouseEnter={(e) =>
+                      (e.currentTarget.style.opacity = '0.9')
+                    }
+                    onMouseLeave={(e) => (e.currentTarget.style.opacity = '1')}
+                  >
+                    <i
+                      className="ti ti-player-play-filled"
+                      style={{ fontSize: 16 }}
+                    />
+                    <span>Смотреть онлайн</span>
+                  </button>
+                )}
 
                 {firstTrailer && (
                   <a
@@ -1236,59 +1264,61 @@ export function AnimeModal({
             </div>
 
             {/* ── Video Player (ShikiPlayer HLS + all dubs/mirrors) ── */}
-            <div {...playback} className="mx-player-host">
-              {onMini && playerOpen && (
-                <div className="mx-dock-tools">
-                  <button className="mx-action" onClick={() => onMini(!mini)}>
-                    {mini ? 'Развернуть' : 'Мини-плеер'}
-                  </button>
-                  {mini && (
-                    <button
-                      className="mx-action"
-                      onClick={onClose}
-                      aria-label="Закрыть мини-плеер"
-                    >
-                      ×
+            {!isUnreleased && (
+              <div {...playback} className="mx-player-host">
+                {onMini && playerOpen && (
+                  <div className="mx-dock-tools">
+                    <button className="mx-action" onClick={() => onMini(!mini)}>
+                      {mini ? 'Развернуть' : 'Мини-плеер'}
                     </button>
-                  )}
-                </div>
-              )}
-              <AnimePlayer
-                animeId={animeId}
-                playerOpen={playerOpen}
-                setPlayerOpen={setPlayerOpen}
-                selectedEpisode={selectedEpisode}
-                onEpisodeChange={(ep) => {
-                  handleEpisodeChange(ep)
-                  setFocusPlayer(true)
-                }}
-                totalEpisodes={totalEpisodes}
-                episodesAired={anime?.episodes_aired}
-                nextEpisodeAt={anime?.next_episode_at}
-                episodeOptions={episodeOptions}
-                selectedDub={selectedDub}
-                onDubChange={handleDubChange}
-                dubGroups={dubGroups}
-                selectedSource={selectedSource}
-                setSelectedSource={setSelectedSource}
-                sourceOptions={sourceOptions}
-                activeHlsEpisode={activeHlsEpisode}
-                activeEpisodeMeta={activeEpisodeMeta}
-                hlsEpisodes={hlsEpisodes}
-                hlsTorrents={hlsTorrents}
-                iframeSrc={iframeSrc}
-                loadingStream={loadingStream}
-                isPlaying={isPlaying}
-                setIsPlaying={setIsPlaying}
-                animeTitle={title}
-                animePoster={anime.image}
-                animeOriginalName={
-                  Number(anime.id) === Number(animeId) ? anime.name || '' : ''
-                }
-                shikiUrl={shikiUrl}
-                onEpisodeWatched={handleEpisodeWatched}
-              />
-            </div>
+                    {mini && (
+                      <button
+                        className="mx-action"
+                        onClick={onClose}
+                        aria-label="Закрыть мини-плеер"
+                      >
+                        ×
+                      </button>
+                    )}
+                  </div>
+                )}
+                <AnimePlayer
+                  animeId={animeId}
+                  playerOpen={playerOpen}
+                  setPlayerOpen={setPlayerOpen}
+                  selectedEpisode={selectedEpisode}
+                  onEpisodeChange={(ep) => {
+                    handleEpisodeChange(ep)
+                    setFocusPlayer(true)
+                  }}
+                  totalEpisodes={totalEpisodes}
+                  episodesAired={anime?.episodes_aired}
+                  nextEpisodeAt={anime?.next_episode_at}
+                  episodeOptions={episodeOptions}
+                  selectedDub={selectedDub}
+                  onDubChange={handleDubChange}
+                  dubGroups={dubGroups}
+                  selectedSource={selectedSource}
+                  setSelectedSource={setSelectedSource}
+                  sourceOptions={sourceOptions}
+                  activeHlsEpisode={activeHlsEpisode}
+                  activeEpisodeMeta={activeEpisodeMeta}
+                  hlsEpisodes={hlsEpisodes}
+                  hlsTorrents={hlsTorrents}
+                  iframeSrc={iframeSrc}
+                  loadingStream={loadingStream}
+                  isPlaying={isPlaying}
+                  setIsPlaying={setIsPlaying}
+                  animeTitle={title}
+                  animePoster={anime.image}
+                  animeOriginalName={
+                    Number(anime.id) === Number(animeId) ? anime.name || '' : ''
+                  }
+                  shikiUrl={shikiUrl}
+                  onEpisodeWatched={handleEpisodeWatched}
+                />
+              </div>
+            )}
 
             {/* ── Section Tabs (Compact Navigation) ── */}
             <div

@@ -16,6 +16,29 @@ import {
   savePreferredDub,
 } from '../utils/playerPreferences'
 
+export function isUnreleasedAnime(anime?: AnimeDetail | null): boolean {
+  if (!anime) return false
+  const st = String(anime.status || '')
+    .trim()
+    .toLowerCase()
+  if (
+    st === 'анонс' ||
+    st === 'anons' ||
+    st === 'not_yet_aired' ||
+    st === 'not_yet_released'
+  ) {
+    return true
+  }
+  const airedEps = Number(anime.episodes_aired || 0)
+  if (airedEps <= 0 && anime.aired_on) {
+    const parsed = Date.parse(String(anime.aired_on))
+    if (!Number.isNaN(parsed) && parsed > Date.now() + 86400_000) {
+      return true
+    }
+  }
+  return false
+}
+
 export function isMultiEpisodeStreamUrl(url?: string): boolean {
   if (!url) return false
   const lower = url.toLowerCase()
@@ -132,6 +155,20 @@ export function useAnimeStreams(
   useEffect(() => {
     if (!anime || Number(anime.id) !== Number(animeId)) return
     let isMounted = true
+
+    if (isUnreleasedAnime(anime)) {
+      setLoadingStream(false)
+      setHlsEpisodes([])
+      setHlsTorrents([])
+      setStreamData(null)
+      setSelectedDub('')
+      manualSourceRef.current = false
+      setSelectedSourceState('')
+      setIsPlaying(false)
+      return () => {
+        isMounted = false
+      }
+    }
 
     const initialEp =
       resume?.episode || Math.max(1, anime.user_rate?.episodes || 1)
