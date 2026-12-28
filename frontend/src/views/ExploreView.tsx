@@ -66,6 +66,7 @@ export function ExploreView({
   // Inline catalog with 6 filters
   const [catalogItems, setCatalogItems] = useState<CatalogItem[]>([])
   const [catalogPage, setCatalogPage] = useState(1)
+  const [catalogHasMore, setCatalogHasMore] = useState(true)
   const [catalogLoading, setCatalogLoading] = useState(false)
   const [catalogError, setCatalogError] = useState<string | null>(null)
   const [genre, setGenre] = useState('')
@@ -163,10 +164,15 @@ export function ExploreView({
         setSuggestions(items)
       if (reqId !== catalogReqIdRef.current) return
       if (append) {
-        setCatalogItems((prev) => [...prev, ...items])
+        setCatalogItems((prev) => {
+          const seen = new Set(prev.map((x) => String(x.id)))
+          const fresh = items.filter((x) => !seen.has(String(x.id)))
+          return [...prev, ...fresh]
+        })
       } else {
         setCatalogItems(items)
       }
+      setCatalogHasMore(items.length >= 48)
       setCatalogPage(page)
     } catch (err: any) {
       if (reqId === catalogReqIdRef.current) {
@@ -380,6 +386,7 @@ export function ExploreView({
               catalogLoading={catalogLoading}
               catalogItems={catalogItems}
               catalogPage={catalogPage}
+              hasMore={catalogHasMore}
               onLoadMore={() => loadCatalog(catalogPage + 1, true)}
               onOpenAnime={onOpenAnime}
             />
