@@ -1,6 +1,7 @@
 import React from 'react'
 import { OnScreenItem, AnimeUpdateItem, FeedTopic } from '../../types/anime'
 import { AnimeCard } from '../AnimeCard'
+import { useEntityModal } from '../../context/ModalStackContext'
 
 interface OngoingSectionProps {
   loadingExplore: boolean
@@ -19,6 +20,7 @@ export function OngoingSection({
   onOpenAnime,
   onNavigateTab,
 }: OngoingSectionProps) {
+  const { openTopic } = useEntityModal()
   return (
     <>
       {/* 1. On-screens / seasonal ongoings */}
@@ -216,6 +218,18 @@ export function OngoingSection({
                 href={item.url}
                 target="_blank"
                 rel="noreferrer"
+                onClick={(e) => {
+                  if (
+                    item.id &&
+                    !e.metaKey &&
+                    !e.ctrlKey &&
+                    !e.shiftKey &&
+                    !e.altKey
+                  ) {
+                    e.preventDefault()
+                    openTopic(Number(item.id), item.tag || 'Материал')
+                  }
+                }}
                 style={{
                   background: 'var(--card-bg)',
                   border: '1px solid var(--card-border)',

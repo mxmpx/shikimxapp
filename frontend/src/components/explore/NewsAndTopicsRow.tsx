@@ -1,6 +1,8 @@
 import React from 'react'
 import { NewsTopic, FeedTopic } from '../../types/anime'
 import { pluralize } from '../../utils/formatters'
+import { useEntityModal } from '../../context/ModalStackContext'
+import { SafeImage } from '../SafeImage'
 
 interface NewsAndTopicsRowProps {
   news: NewsTopic[]
@@ -13,6 +15,7 @@ export function NewsAndTopicsRow({
   hotTopics,
   onNavigateTab,
 }: NewsAndTopicsRowProps) {
+  const { openTopic } = useEntityModal()
   if (news.length === 0 && hotTopics.length === 0) return null
 
   return (
@@ -90,6 +93,18 @@ export function NewsAndTopicsRow({
                   ).replace('shikimori.one', 'shikimori.io')}
                   target="_blank"
                   rel="noreferrer"
+                  onClick={(e) => {
+                    if (
+                      n.id &&
+                      !e.metaKey &&
+                      !e.ctrlKey &&
+                      !e.shiftKey &&
+                      !e.altKey
+                    ) {
+                      e.preventDefault()
+                      openTopic(Number(n.id), 'Новость')
+                    }
+                  }}
                   style={{
                     padding: '8px 10px',
                     borderRadius: 8,
@@ -110,14 +125,11 @@ export function NewsAndTopicsRow({
                   }
                 >
                   {n.image && (
-                    <img
+                    <SafeImage
                       src={n.image}
                       alt=""
-                      loading="lazy"
-                      decoding="async"
-                      onError={(e) => {
-                        ;(e.currentTarget as HTMLElement).style.display = 'none'
-                      }}
+                      fallbackIcon="ti-news"
+                      fallbackIconSize={16}
                       style={{
                         width: 54,
                         height: 38,
@@ -231,6 +243,18 @@ export function NewsAndTopicsRow({
                   ).replace('shikimori.one', 'shikimori.io')}
                   target="_blank"
                   rel="noreferrer"
+                  onClick={(e) => {
+                    if (
+                      t.id &&
+                      !e.metaKey &&
+                      !e.ctrlKey &&
+                      !e.shiftKey &&
+                      !e.altKey
+                    ) {
+                      e.preventDefault()
+                      openTopic(Number(t.id), 'Обсуждение')
+                    }
+                  }}
                   style={{
                     padding: '8px 10px',
                     borderRadius: 8,
