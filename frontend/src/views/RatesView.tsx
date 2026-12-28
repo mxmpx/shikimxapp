@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { fetchRates, incrementUserRate } from '../api/client'
 import { RateItem } from '../types/anime'
+import { ShikimoriIcon } from '../components/AnimeModalIcons'
 
 interface RatesViewProps {
   onOpenAnime: (id: number) => void
@@ -377,7 +378,7 @@ export function RatesView({
                 transition: 'background-color 0.15s ease',
               }}
             >
-              <i className="ti ti-brand-shikimori" />
+              <ShikimoriIcon size={16} color="#ffffff" />
               <span>Войти через Shikimori</span>
             </a>
             <a

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { UserProfile } from '../../types/anime'
+import { LoginModal } from '../LoginModal'
 import { TabKey } from './NavigationTabs'
 import { DownloadManagerButton } from './DownloadManagerButton'
 import { NotificationsButton } from './NotificationsButton'
@@ -550,12 +551,11 @@ export function UserMenu({
           <div ref={loginMenuRef} style={{ position: 'relative' }}>
             <button
               type="button"
-              onClick={() => setLoginMenuOpen((prev) => !prev)}
-              aria-expanded={loginMenuOpen}
-              aria-haspopup="menu"
+              onClick={() => setLoginMenuOpen(true)}
+              aria-haspopup="dialog"
               style={{
                 minHeight: 44,
-                padding: '0 14px',
+                padding: '0 16px',
                 borderRadius: 8,
                 border: 'none',
                 background: '#ffffff',
@@ -573,184 +573,12 @@ export function UserMenu({
             >
               <i className="ti ti-login" />
               <span>Войти</span>
-              <i
-                className="ti ti-caret-down"
-                style={{ fontSize: 11, opacity: 0.7 }}
-              />
             </button>
 
-            {loginMenuOpen && (
-              <div
-                className="reveal-pop"
-                role="menu"
-                style={{
-                  position: 'absolute',
-                  top: 'calc(100% + 8px)',
-                  right: 0,
-                  width: 230,
-                  background: 'var(--modal-bg)',
-                  backdropFilter: 'blur(24px)',
-                  border: '1px solid rgba(255, 255, 255, 0.1)',
-                  borderRadius: 12,
-                  boxShadow: '0 16px 40px rgba(0, 0, 0, 0.65)',
-                  padding: 6,
-                  zIndex: 120,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 4,
-                }}
-              >
-                <a
-                  href="/api/auth/login"
-                  role="menuitem"
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 10,
-                    padding: '10px 12px',
-                    borderRadius: 8,
-                    textDecoration: 'none',
-                    color: 'var(--text-primary)',
-                    fontSize: 13,
-                    fontWeight: 600,
-                    background: 'transparent',
-                  }}
-                  onMouseEnter={(e) =>
-                    (e.currentTarget.style.background =
-                      'var(--subtle-hover-bg)')
-                  }
-                  onMouseLeave={(e) =>
-                    (e.currentTarget.style.background = 'transparent')
-                  }
-                >
-                  <i
-                    className="ti ti-brand-shikimori"
-                    style={{ fontSize: 16, color: 'var(--accent)' }}
-                  />
-                  <span>Войти через Shikimori</span>
-                </a>
-                <a
-                  href="/api/auth/google/login"
-                  role="menuitem"
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 10,
-                    padding: '10px 12px',
-                    borderRadius: 8,
-                    textDecoration: 'none',
-                    color: 'var(--text-primary)',
-                    fontSize: 13,
-                    fontWeight: 600,
-                    background: 'transparent',
-                  }}
-                  onMouseEnter={(e) =>
-                    (e.currentTarget.style.background =
-                      'var(--subtle-hover-bg)')
-                  }
-                  onMouseLeave={(e) =>
-                    (e.currentTarget.style.background = 'transparent')
-                  }
-                >
-                  <svg
-                    width="16"
-                    height="16"
-                    viewBox="0 0 24 24"
-                    aria-hidden="true"
-                  >
-                    <path
-                      fill="#EA4335"
-                      d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.8-5.4 3.8-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.3 14.6 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12s4.3 9.6 9.6 9.6c5.5 0 9.2-3.9 9.2-9.4 0-.6-.1-1.1-.2-1.6H12z"
-                    />
-                  </svg>
-                  <span>Войти через Google</span>
-                </a>
-                <a
-                  href="/api/auth/anilist/login"
-                  role="menuitem"
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 10,
-                    padding: '10px 12px',
-                    borderRadius: 8,
-                    textDecoration: 'none',
-                    color: 'var(--text-primary)',
-                    fontSize: 13,
-                    fontWeight: 600,
-                    background: 'transparent',
-                  }}
-                  onMouseEnter={(e) =>
-                    (e.currentTarget.style.background =
-                      'var(--subtle-hover-bg)')
-                  }
-                  onMouseLeave={(e) =>
-                    (e.currentTarget.style.background = 'transparent')
-                  }
-                >
-                  <svg
-                    width="16"
-                    height="16"
-                    viewBox="0 0 24 24"
-                    aria-hidden="true"
-                  >
-                    <path
-                      fill="#02A9FF"
-                      d="M6.36 2.91 0 21.09h4.69l1.08-3.25h5.27l1.05 3.25h4.67L10.42 2.91H6.36zm.61 11.44 1.44-4.76 1.49 4.76H6.97z"
-                    />
-                    <path
-                      fill="#38BDF8"
-                      d="M14.37 2.91v18.18H24v-3.54h-5.38V2.91h-4.25z"
-                    />
-                  </svg>
-                  <span>Войти через AniList</span>
-                </a>
-                <a
-                  href="/api/auth/mal/login"
-                  role="menuitem"
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 10,
-                    padding: '10px 12px',
-                    borderRadius: 8,
-                    textDecoration: 'none',
-                    color: 'var(--text-primary)',
-                    fontSize: 13,
-                    fontWeight: 600,
-                    background: 'transparent',
-                  }}
-                  onMouseEnter={(e) =>
-                    (e.currentTarget.style.background =
-                      'var(--subtle-hover-bg)')
-                  }
-                  onMouseLeave={(e) =>
-                    (e.currentTarget.style.background = 'transparent')
-                  }
-                >
-                  <span
-                    aria-hidden="true"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      width: 18,
-                      height: 16,
-                      borderRadius: 4,
-                      background: '#2E51A2',
-                      color: '#fff',
-                      fontSize: 8,
-                      fontWeight: 800,
-                      letterSpacing: '-0.03em',
-                      flexShrink: 0,
-                    }}
-                  >
-                    MAL
-                  </span>
-                  <span>Войти через MAL</span>
-                </a>
-              </div>
-            )}
+            <LoginModal
+              open={loginMenuOpen}
+              onClose={() => setLoginMenuOpen(false)}
+            />
           </div>
         </div>
       )}
