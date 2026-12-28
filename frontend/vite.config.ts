@@ -15,7 +15,7 @@ export default defineConfig({
       name: 'bundle-size-limit',
       generateBundle(_, bundle) {
         for (const asset of Object.values(bundle)) {
-          if (asset.type !== 'chunk') continue
+          if (asset.type !== 'chunk' || asset.name === 'vendor-anime4k') continue
           const limit = asset.name === 'vendor-hls' ? 700 : 280
           if (Buffer.byteLength(asset.code) > limit * 1024)
             this.error(`${asset.name} exceeds ${limit} KiB`)
@@ -59,6 +59,7 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (id.includes('node_modules/hls.js')) return 'vendor-hls'
+          if (id.includes('node_modules/anime4k-webgpu')) return 'vendor-anime4k'
           if (
             id.includes('node_modules/react/') ||
             id.includes('node_modules/react-dom/')

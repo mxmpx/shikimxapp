@@ -9,7 +9,10 @@ import { isEditableEventTarget } from '../../utils/keyboard'
 import { useDownloadManager } from '../../context/DownloadManagerContext'
 import { useToast } from '../../context/ToastContext'
 import {
+  Anime4KMode,
   PLAYBACK_SPEEDS,
+  getAnime4KMode,
+  setAnime4KMode,
   getAutoFullscreenEnabled,
   getAutoNextEnabled,
   getAutoSkipEndingEnabled,
@@ -37,6 +40,7 @@ import {
 } from './PlayerControlsBar'
 import { PlayerSettingsPanel, VideoZoomMode } from './PlayerSettingsPanel'
 import { PlayerEpisodeItem, PlayerEpisodesDrawer } from './PlayerEpisodesDrawer'
+import { useAnime4K } from '../../hooks/useAnime4K'
 
 interface ShikiPlayerProps {
   nextStream?: string
@@ -91,6 +95,7 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
+  const anime4kCanvasRef = useRef<HTMLCanvasElement>(null)
   const { showToast } = useToast()
   const hlsRef = useRef<Hls | null>(null)
   const hideTimerRef = useRef<number | null>(null)
@@ -132,6 +137,41 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
   )
   const [videoZoom, setVideoZoom] = useState<VideoZoomMode>(() =>
     getFillScreenEnabled() ? 'cover' : '100'
+  )
+  const [anime4kMode, setAnime4kModeState] = useState<Anime4KMode>(() =>
+    getAnime4KMode()
+  )
+  const handleAnime4KError = useCallback(
+    (msg: string) => {
+      setAnime4kModeState('off')
+      setAnime4KMode('off')
+      showToast(msg, 'info')
+    },
+    [showToast]
+  )
+  const { active: anime4kActive, supported: anime4kSupported } = useAnime4K({
+    videoRef,
+    canvasRef: anime4kCanvasRef,
+    mode: anime4kMode,
+    onFallbackError: handleAnime4KError,
+  })
+  const handleSelectAnime4K = useCallback(
+    (next: Anime4KMode) => {
+      setAnime4kModeState(next)
+      setAnime4KMode(next)
+      if (next !== 'off') {
+        const label =
+          next === 'mode-aa'
+            ? 'Ультра (Mode A+A)'
+            : next === 'mode-a'
+              ? 'Качество (Mode A)'
+              : 'Лёгкий (Mode C)'
+        showToast(`Anime4K WebGPU: ${label}`, 'info')
+      } else {
+        showToast('Anime4K выключен', 'info')
+      }
+    },
+    [showToast]
   )
   const [autoFullscreen, setAutoFullscreen] = useState<boolean>(() =>
     getAutoFullscreenEnabled()
@@ -1052,6 +1092,9 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
     },
     videoZoom,
     onSelectVideoZoom: handleSelectVideoZoom,
+    anime4kMode,
+    anime4kSupported,
+    onSelectAnime4K: handleSelectAnime4K,
     autoSkipOpening,
     onToggleAutoSkipOpening: () => {
       setAutoSkipOpening((prev) => {
@@ -1108,6 +1151,7 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
     >
       <video
         ref={videoRef}
+        crossOrigin="anonymous"
         className={`sp-video ${fillScreen ? 'sp-video-fill' : ''}`}
         style={
           videoZoom === '110'
@@ -1223,6 +1267,25 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
           if (Number.isFinite(d) && d > 0) setDuration(d)
         }}
       />
+      {anime4kMode !== 'off' && (
+        <canvas
+          ref={anime4kCanvasRef}
+          aria-hidden="true"
+          className={`sp-video ${fillScreen ? 'sp-video-fill' : ''}`}
+          style={{
+            position: 'absolute',
+            inset: 0,
+            pointerEvents: 'none',
+            opacity: anime4kActive ? 1 : 0,
+            transition: 'opacity 0.18s ease',
+            ...(videoZoom === '110'
+              ? { transform: 'scale(1.1)' }
+              : videoZoom === '125'
+                ? { transform: 'scale(1.25)' }
+                : {}),
+          }}
+        />
+      )}
 
       <div className="sp-top-bar">
         <div className="sp-title-wrap">
@@ -1235,6 +1298,11 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
           </span>
         </div>
         <div className="sp-top-badges">
+          {anime4kActive && (
+            <span className="sp-tv-badge" title="Улучшение Anime4K (WebGPU)">
+              4K
+            </span>
+          )}
           {tvMode && <span className="sp-tv-badge">TV</span>}
           {sourceName && (
             <span className="sp-source-tag" title={`Источник: ${sourceName}`}>

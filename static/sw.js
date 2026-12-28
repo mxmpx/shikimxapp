@@ -1,4 +1,4 @@
-const CACHE_NAME = 'shikimx-v15-full-site-turbo';
+const CACHE_NAME = 'shikimx-v16-full-site-turbo';
 const FONT_CACHE_NAME = 'shikimx-fonts-v1';
 const IMAGE_CACHE_NAME = 'shikimx-images-v2';
 const API_CACHE_NAME = 'shikimx-api-v2';

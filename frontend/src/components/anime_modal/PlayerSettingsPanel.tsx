@@ -1,8 +1,27 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { HlsQualitySource } from '../../api/client'
-import { PLAYBACK_SPEEDS } from '../../utils/playerPreferences'
+import { Anime4KMode, PLAYBACK_SPEEDS } from '../../utils/playerPreferences'
 
 export type VideoZoomMode = '100' | '110' | '125' | 'cover'
+
+const ANIME4K_OPTIONS: Array<{
+  key: Anime4KMode
+  label: string
+  desc?: string
+}> = [
+  { key: 'off', label: 'Выкл' },
+  { key: 'mode-c', label: 'Лёгкий (Mode C)', desc: 'Чёткость, малая нагрузка' },
+  {
+    key: 'mode-a',
+    label: 'Качество (Mode A)',
+    desc: 'Восстановление линий + 2×',
+  },
+  {
+    key: 'mode-aa',
+    label: 'Ультра (Mode A+A)',
+    desc: 'Максимум деталей (мощный GPU)',
+  },
+]
 
 const VIDEO_ZOOM_OPTIONS: Array<{ key: VideoZoomMode; label: string }> = [
   { key: '100', label: '100% (Обычный)' },
@@ -12,7 +31,14 @@ const VIDEO_ZOOM_OPTIONS: Array<{ key: VideoZoomMode; label: string }> = [
 ]
 
 type SubPage =
-  'main' | 'quality' | 'speed' | 'zoom' | 'extra' | 'hotkeys' | 'sleep'
+  | 'main'
+  | 'quality'
+  | 'speed'
+  | 'zoom'
+  | 'anime4k'
+  | 'extra'
+  | 'hotkeys'
+  | 'sleep'
 
 const PLAYER_HOTKEYS: Array<{ label: string; keys: string[] }> = [
   { label: 'Пауза / старт', keys: ['Пробел', 'K'] },
@@ -38,6 +64,9 @@ export interface PlayerSettingsPanelProps {
   onToggleFillScreen: () => void
   videoZoom?: VideoZoomMode
   onSelectVideoZoom?: (z: VideoZoomMode) => void
+  anime4kMode?: Anime4KMode
+  anime4kSupported?: boolean
+  onSelectAnime4K?: (mode: Anime4KMode) => void
   autoSkipOpening: boolean
   onToggleAutoSkipOpening: () => void
   autoSkipEnding: boolean
@@ -63,6 +92,9 @@ export const PlayerSettingsPanel: React.FC<PlayerSettingsPanelProps> = ({
   onToggleFillScreen,
   videoZoom = fillScreen ? 'cover' : '100',
   onSelectVideoZoom,
+  anime4kMode = 'off',
+  anime4kSupported = false,
+  onSelectAnime4K,
   autoSkipOpening,
   onToggleAutoSkipOpening,
   autoSkipEnding,
@@ -85,6 +117,15 @@ export const PlayerSettingsPanel: React.FC<PlayerSettingsPanelProps> = ({
       : videoZoom === '100'
         ? '100%'
         : `${videoZoom}%`
+  const anime4kLabel = !anime4kSupported
+    ? 'Нет WebGPU'
+    : anime4kMode === 'mode-c'
+      ? 'Лёгкий'
+      : anime4kMode === 'mode-a'
+        ? 'Качество'
+        : anime4kMode === 'mode-aa'
+          ? 'Ультра'
+          : 'Выкл'
 
   // Focus first interactive item when panel or subpage opens (essential for TV D-pad)
   useEffect(() => {
@@ -236,6 +277,33 @@ export const PlayerSettingsPanel: React.FC<PlayerSettingsPanelProps> = ({
         <div className="sp-tv-drawer-body custom-scroll">
           {page === 'sleep' ? (
             sleepPage
+          ) : page === 'anime4k' && onSelectAnime4K ? (
+            <>
+              {renderSubHeader('Anime4K (WebGPU)')}
+              {ANIME4K_OPTIONS.map((opt) => (
+                <button
+                  key={opt.key}
+                  type="button"
+                  className={`sp-tv-item ${opt.key === anime4kMode ? 'active' : ''}`}
+                  onClick={() => {
+                    onSelectAnime4K(opt.key)
+                    setPage('main')
+                  }}
+                >
+                  <span className="sp-set-row-text">
+                    <span className="sp-set-row-label">{opt.label}</span>
+                    {opt.desc && (
+                      <span className="sp-set-row-desc">{opt.desc}</span>
+                    )}
+                  </span>
+                  {opt.key === anime4kMode && (
+                    <span className="sp-check-mark" aria-hidden="true">
+                      ✓
+                    </span>
+                  )}
+                </button>
+              ))}
+            </>
           ) : page === 'quality' ? (
             <>
               {renderSubHeader('Качество')}
@@ -306,6 +374,20 @@ export const PlayerSettingsPanel: React.FC<PlayerSettingsPanelProps> = ({
 
               {sleepRow}
               <div className="sp-tv-group-label">Картинка</div>
+              {onSelectAnime4K && (
+                <button
+                  type="button"
+                  className="sp-tv-item"
+                  disabled={!anime4kSupported}
+                  onClick={() => setPage('anime4k')}
+                >
+                  <span className="sp-set-row-label">Anime4K (WebGPU)</span>
+                  <span className="sp-set-row-val">
+                    {anime4kLabel}
+                    {anime4kSupported ? ' ›' : ''}
+                  </span>
+                </button>
+              )}
               {renderToggleRow(
                 'Заполнить экран',
                 fillScreen,
@@ -394,6 +476,21 @@ export const PlayerSettingsPanel: React.FC<PlayerSettingsPanelProps> = ({
             </button>
           )}
 
+          {onSelectAnime4K && (
+            <button
+              type="button"
+              className="sp-set-row"
+              disabled={!anime4kSupported}
+              onClick={() => setPage('anime4k')}
+            >
+              <span className="sp-set-row-label">Anime4K</span>
+              <span className="sp-set-row-val">
+                {anime4kLabel}
+                {anime4kSupported ? ' ›' : ''}
+              </span>
+            </button>
+          )}
+
           <button
             type="button"
             className="sp-set-row"
@@ -454,6 +551,31 @@ export const PlayerSettingsPanel: React.FC<PlayerSettingsPanelProps> = ({
               </button>
             ))}
           </div>
+        </>
+      )}
+
+      {page === 'anime4k' && onSelectAnime4K && (
+        <>
+          {renderSubHeader('Anime4K (WebGPU)')}
+          {ANIME4K_OPTIONS.map((opt) => (
+            <button
+              key={opt.key}
+              type="button"
+              className={`sp-popover-item ${opt.key === anime4kMode ? 'active' : ''}`}
+              onClick={() => {
+                onSelectAnime4K(opt.key)
+                onClose()
+              }}
+            >
+              <span className="sp-set-row-text">
+                <span>{opt.label}</span>
+                {opt.desc && (
+                  <span className="sp-set-row-desc">{opt.desc}</span>
+                )}
+              </span>
+              {opt.key === anime4kMode && <span aria-hidden="true">✓</span>}
+            </button>
+          ))}
         </>
       )}
 

@@ -10,7 +10,30 @@ const DEFAULT_VOLUME_KEY = 'shikimx_default_volume_v1'
 const TV_MODE_KEY = 'shikimx_player_tv_mode_v1'
 const FILL_SCREEN_KEY = 'shikimx_player_fill_screen_v1'
 const AUTO_FULLSCREEN_KEY = 'shikimx_player_auto_fs_v1'
+const ANIME4K_MODE_KEY = 'shikimx_player_anime4k_v1'
 const MAX_PROGRESS_ENTRIES = 200
+
+export type Anime4KMode = 'off' | 'mode-c' | 'mode-a' | 'mode-aa'
+
+export function getAnime4KMode(): Anime4KMode {
+  try {
+    const raw = localStorage.getItem(ANIME4K_MODE_KEY)
+    if (raw === 'mode-c' || raw === 'mode-a' || raw === 'mode-aa') {
+      return raw
+    }
+  } catch {
+    // ignore
+  }
+  return 'off'
+}
+
+export function setAnime4KMode(mode: Anime4KMode): void {
+  try {
+    localStorage.setItem(ANIME4K_MODE_KEY, mode)
+  } catch {
+    // ignore
+  }
+}
 
 export const PLAYBACK_SPEEDS = [
   0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5,
