@@ -720,6 +720,7 @@ ALLOWED_IMAGE_HOSTS = {
     "www.youtube.com",
     "cdn.myanimelist.net",
     "upload.wikimedia.org",
+    "commons.wikimedia.org",
     "s4.anilist.co",
     "artworks.thetvdb.com",
     "assets.fanart.tv",
@@ -1292,13 +1293,93 @@ _STUDIO_LOGO_TTL_FOUND = 30 * 24 * 3600
 _STUDIO_LOGO_TTL_MISS = 24 * 3600
 
 
+_MAL_COMPANY_LOGO_RE = re.compile(
+    r"https://cdn\.myanimelist\.net/s/common/company_logos/[^\"'\s<>]+",
+    re.IGNORECASE,
+)
+
+
 def _resolve_studio_logo_url(studio_id: int | None, studio_name: str) -> str:
-    """Resolve an official anime studio logo via Jikan/MAL (exact studio ID or exact name)."""
+    """Resolve an official anime studio logo via MAL producer page (exact ID), Wikidata P154, or Jikan."""
+    # 1. Exact MAL/Shikimori Producer ID page (fast, works everywhere without Jikan)
+    if studio_id and studio_id > 0:
+        try:
+            r = _meta_session.get(
+                f"https://myanimelist.net/anime/producer/{int(studio_id)}",
+                headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"},
+                timeout=5,
+            )
+            if r.status_code == 200 and r.text:
+                m = _MAL_COMPANY_LOGO_RE.search(r.text)
+                if m:
+                    img = m.group(0).replace("&amp;", "&")
+                    if not _is_mal_questionmark(img) and is_allowed_image_url(img):
+                        return img
+        except Exception as exc:
+            logger.debug("MAL producer page id=%s failed: %s", studio_id, exc)
+
+    # 2. Wikidata P154 (logo image) fallback by studio name
+    clean_name = (studio_name or "").strip()
+    if clean_name:
+        try:
+            r = _meta_session.get(
+                "https://www.wikidata.org/w/api.php",
+                params={
+                    "action": "wbsearchentities",
+                    "search": clean_name,
+                    "language": "en",
+                    "limit": 4,
+                    "format": "json",
+                },
+                timeout=5,
+            )
+            if r.status_code == 200:
+                candidates = (r.json() or {}).get("search") or []
+                qids = [
+                    c["id"]
+                    for c in candidates
+                    if isinstance(c, dict)
+                    and c.get("id")
+                    and any(
+                        kw in str(c.get("description") or "").lower()
+                        for kw in ("animation", "anime", "studio", "production", "film", "entertainment")
+                    )
+                ]
+                if qids:
+                    ent_res = _meta_session.get(
+                        "https://www.wikidata.org/w/api.php",
+                        params={
+                            "action": "wbgetentities",
+                            "ids": "|".join(qids[:3]),
+                            "props": "claims",
+                            "format": "json",
+                        },
+                        timeout=5,
+                    )
+                    if ent_res.status_code == 200:
+                        entities = (ent_res.json() or {}).get("entities") or {}
+                        for qid in qids[:3]:
+                            claims = (entities.get(qid) or {}).get("claims") or {}
+                            p154 = claims.get("P154") or []
+                            if p154:
+                                fname = (
+                                    (p154[0].get("mainsnak") or {})
+                                    .get("datavalue", {})
+                                    .get("value", "")
+                                )
+                                if isinstance(fname, str) and fname.strip():
+                                    wm_url = f"https://commons.wikimedia.org/wiki/Special:FilePath/{quote(fname.strip().replace(' ', '_'))}?width=240"
+                                    if is_allowed_image_url(wm_url):
+                                        return wm_url
+        except Exception as exc:
+            logger.debug("Wikidata studio logo lookup failed: %s", exc)
+
+    # 3. Jikan API fallback (short timeout)
     if studio_id and studio_id > 0:
         try:
             r = _meta_session.get(
                 f"https://api.jikan.moe/v4/producers/{int(studio_id)}",
-                timeout=6,
+                timeout=3,
             )
             if r.status_code == 200:
                 data = (r.json() or {}).get("data") or {}
@@ -1307,29 +1388,6 @@ def _resolve_studio_logo_url(studio_id: int | None, studio_name: str) -> str:
                     return img
         except Exception as exc:
             logger.debug("Jikan producer by id=%s failed: %s", studio_id, exc)
-
-    clean_name = (studio_name or "").strip()
-    if clean_name:
-        try:
-            r = _meta_session.get(
-                "https://api.jikan.moe/v4/producers",
-                params={"q": clean_name, "limit": 5},
-                timeout=6,
-            )
-            if r.status_code == 200:
-                target_norm = clean_name.lower()
-                for item in (r.json() or {}).get("data") or []:
-                    titles = [
-                        (t.get("title") or "").strip().lower()
-                        for t in (item.get("titles") or [])
-                        if isinstance(t, dict)
-                    ]
-                    if target_norm in titles:
-                        img = ((item.get("images") or {}).get("jpg") or {}).get("image_url") or ""
-                        if img and not _is_mal_questionmark(img) and is_allowed_image_url(img):
-                            return img
-        except Exception as exc:
-            logger.debug("Jikan producer search failed: %s", exc)
 
     return ""
 
@@ -1344,7 +1402,7 @@ def api_studio_logo():
     if not studio_id and not studio_name:
         return jsonify({"url": ""})
 
-    cache_key = f"studio_logo:{studio_id or studio_name.lower()}"
+    cache_key = f"studio_logo_v2:{studio_id or studio_name.lower()}"
     now = time.time()
 
     mem = _studio_logo_cache.get(cache_key)

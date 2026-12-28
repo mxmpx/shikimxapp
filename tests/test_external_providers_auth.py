@@ -1,6 +1,7 @@
 """Tests for AniList & MyAnimeList (MAL) OAuth 2.0 + 2-way list sync."""
 
 from urllib.parse import parse_qs, urlparse
+import uuid
 import pytest
 from app import app
 from database import init_db
@@ -120,7 +121,7 @@ def test_anilist_oauth_and_rates_flow(client, monkeypatch):
         lambda a, m: ({}, {}),
     )
 
-    cb_res = client.get(f"/auth/anilist/callback?code=al_code_1&state={state}")
+    cb_res = client.get(f"/auth/anilist/callback?code=al_code_{uuid.uuid4().hex[:8]}&state={state}")
     assert cb_res.status_code == 302
     assert cb_res.headers["Location"].endswith("/")
 
@@ -231,7 +232,7 @@ def test_mal_oauth_pkce_and_rates_flow(client, monkeypatch):
         lambda a, m: ({}, {}),
     )
 
-    cb_res = client.get(f"/auth/mal/callback?code=mal_code_1&state={state}")
+    cb_res = client.get(f"/auth/mal/callback?code=mal_code_{uuid.uuid4().hex[:8]}&state={state}")
     assert cb_res.status_code == 302
     assert cb_res.headers["Location"].endswith("/")
 
