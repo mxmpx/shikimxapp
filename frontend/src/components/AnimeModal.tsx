@@ -800,37 +800,81 @@ export function AnimeModal({
                   padding: '2px 0',
                 }}
               >
-                {/* Shikimori Badge */}
-                <div
-                  className="reveal-pop stagger-1"
-                  title={`Shikimori: ${shikiScore}`}
-                  onClick={() => window.open(shikiUrl, '_blank')}
-                  style={{
-                    flex: 1.05,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 5,
-                    padding: '5px 6px',
-                    borderRadius: 8,
-                    background: '#ffffff',
-                    color: '#111827',
-                    fontSize: 13,
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    boxShadow: '0 2px 8px rgba(0,0,0,0.25)',
-                    transition: 'transform 0.15s ease',
-                  }}
-                  onMouseEnter={(e) =>
-                    (e.currentTarget.style.transform = 'translateY(-1px)')
-                  }
-                  onMouseLeave={(e) =>
-                    (e.currentTarget.style.transform = 'none')
-                  }
-                >
-                  <ShikimoriIcon size={16} color="#111827" />
-                  <span>{shikiScore}</span>
-                </div>
+                {/* Combined Shikimori + MyAnimeList Badge (single shared score) */}
+                {(() => {
+                  const combinedScore =
+                    shikiScore && shikiScore !== '—'
+                      ? shikiScore
+                      : externalScores?.mal
+                        ? externalScores.mal.toFixed(2)
+                        : '—'
+                  return (
+                    <div
+                      className="reveal-pop stagger-1"
+                      style={{
+                        flex: 1.6,
+                        display: 'flex',
+                        alignItems: 'stretch',
+                        borderRadius: 8,
+                        overflow: 'hidden',
+                        boxShadow: '0 2px 8px rgba(0,0,0,0.28)',
+                        transition: 'transform 0.15s ease',
+                      }}
+                      onMouseEnter={(e) =>
+                        (e.currentTarget.style.transform = 'translateY(-1px)')
+                      }
+                      onMouseLeave={(e) =>
+                        (e.currentTarget.style.transform = 'none')
+                      }
+                    >
+                      <button
+                        type="button"
+                        title={`Shikimori / MyAnimeList: ${combinedScore} (открыть на Shikimori)`}
+                        onClick={() =>
+                          window.open(shikiUrl, '_blank', 'noopener,noreferrer')
+                        }
+                        style={{
+                          flex: 1,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: 5,
+                          padding: '5px 8px',
+                          background: '#ffffff',
+                          color: '#111827',
+                          border: 'none',
+                          fontSize: 13,
+                          fontWeight: 700,
+                          fontVariantNumeric: 'tabular-nums',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <ShikimoriIcon size={16} color="#111827" />
+                        <span>{combinedScore}</span>
+                      </button>
+                      <button
+                        type="button"
+                        title={`Открыть на MyAnimeList (${combinedScore})`}
+                        onClick={() =>
+                          malUrl &&
+                          window.open(malUrl, '_blank', 'noopener,noreferrer')
+                        }
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          padding: '5px 9px',
+                          background: '#2e51a2',
+                          color: '#ffffff',
+                          border: 'none',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <MalIcon width={24} height={11} color="#ffffff" />
+                      </button>
+                    </div>
+                  )
+                })()}
 
                 {/* КиноПоиск Badge */}
                 <div
@@ -844,7 +888,7 @@ export function AnimeModal({
                     kpUrl && window.open(kpUrl, '_blank', 'noopener,noreferrer')
                   }
                   style={{
-                    flex: 1.05,
+                    flex: 1,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -875,48 +919,6 @@ export function AnimeModal({
                   >
                     {externalScores?.kp ? externalScores.kp.toFixed(1) : 'КП'}
                   </span>
-                </div>
-
-                {/* MyAnimeList Badge */}
-                <div
-                  className="reveal-pop stagger-4"
-                  title={
-                    externalScores?.mal
-                      ? `MyAnimeList: ${externalScores.mal.toFixed(2)}`
-                      : 'Открыть на MyAnimeList'
-                  }
-                  onClick={() =>
-                    malUrl &&
-                    window.open(malUrl, '_blank', 'noopener,noreferrer')
-                  }
-                  style={{
-                    flex: 1.15,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 5,
-                    padding: '5px 8px',
-                    borderRadius: 8,
-                    background: '#2e51a2',
-                    color: '#ffffff',
-                    fontSize: 13,
-                    fontWeight: 600,
-                    fontVariantNumeric: 'tabular-nums',
-                    cursor: 'pointer',
-                    boxShadow: '0 2px 8px rgba(46, 81, 162, 0.4)',
-                    transition: 'transform 0.15s ease',
-                  }}
-                  onMouseEnter={(e) =>
-                    (e.currentTarget.style.transform = 'translateY(-1px)')
-                  }
-                  onMouseLeave={(e) =>
-                    (e.currentTarget.style.transform = 'none')
-                  }
-                >
-                  <MalIcon width={26} height={12} color="#ffffff" />
-                  {externalScores?.mal ? (
-                    <span>{externalScores.mal.toFixed(2)}</span>
-                  ) : null}
                 </div>
               </div>
 
