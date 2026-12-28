@@ -29,7 +29,6 @@ export function UserMenu({
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const [loginMenuOpen, setLoginMenuOpen] = useState(false)
   const userMenuRef = useRef<HTMLDivElement>(null)
-  const loginMenuRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -39,17 +38,10 @@ export function UserMenu({
       ) {
         setUserMenuOpen(false)
       }
-      if (
-        loginMenuRef.current &&
-        !loginMenuRef.current.contains(e.target as Node)
-      ) {
-        setLoginMenuOpen(false)
-      }
     }
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setUserMenuOpen(false)
-        setLoginMenuOpen(false)
       }
     }
     document.addEventListener('mousedown', handleClickOutside)
@@ -548,7 +540,7 @@ export function UserMenu({
           >
             <i className="ti ti-settings" style={{ fontSize: 18 }} />
           </button>
-          <div ref={loginMenuRef} style={{ position: 'relative' }}>
+          <div style={{ position: 'relative' }}>
             <button
               type="button"
               onClick={() => setLoginMenuOpen(true)}
