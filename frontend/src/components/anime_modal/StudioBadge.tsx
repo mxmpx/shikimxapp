@@ -34,77 +34,134 @@ function fetchStudioLogo(
   return req
 }
 
-interface StudioBadgeProps {
+export interface StudioEntry {
   id?: number | null
   name: string
 }
 
-export function StudioBadge({ id, name }: StudioBadgeProps) {
-  const key = id ? `id:${id}` : `name:${name.toLowerCase()}`
-  const [logoUrl, setLogoUrl] = useState<string>(() => logoCache.get(key) || '')
-  const [imgError, setImgError] = useState(false)
+export function StudioLogosStrip({ studios }: { studios: StudioEntry[] }) {
+  const [logos, setLogos] = useState<Record<string, string>>({})
+  const [failed, setFailed] = useState<Record<string, boolean>>({})
+
+  const sig = studios.map((s) => `${s.id ?? ''}:${s.name}`).join('|')
 
   useEffect(() => {
     let active = true
-    setImgError(false)
-    const cached = logoCache.get(key)
-    if (cached !== undefined) {
-      setLogoUrl(cached)
-      return
+    setFailed({})
+    const next: Record<string, string> = {}
+    const pending: Promise<void>[] = []
+
+    for (const st of studios) {
+      const key = st.id ? `id:${st.id}` : `name:${st.name.toLowerCase()}`
+      if (logoCache.has(key)) {
+        next[key] = logoCache.get(key) || ''
+      } else {
+        pending.push(
+          fetchStudioLogo(st.id, st.name).then((url) => {
+            if (active && url) {
+              setLogos((prev) => ({ ...prev, [key]: url }))
+            }
+          })
+        )
+      }
     }
-    fetchStudioLogo(id, name).then((url) => {
-      if (active) setLogoUrl(url)
-    })
+    setLogos(next)
+    if (pending.length > 0) {
+      Promise.all(pending).catch(() => {})
+    }
     return () => {
       active = false
     }
-  }, [id, name, key])
+  }, [sig])
+
+  const visible = studios.filter((st) => {
+    const key = st.id ? `id:${st.id}` : `name:${st.name.toLowerCase()}`
+    return Boolean(logos[key]) && !failed[key]
+  })
+
+  if (visible.length === 0) return null
 
   return (
-    <span
+    <div
       style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: 8,
-        verticalAlign: 'middle',
+        marginTop: 14,
+        paddingTop: 14,
+        borderTop: '1px solid rgba(255,255,255,0.06)',
       }}
     >
-      {logoUrl && !imgError && (
-        <span
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            height: 34,
-            minWidth: 34,
-            maxWidth: 112,
-            padding: '2px 6px',
-            borderRadius: 8,
-            background: '#ffffff',
-            border: '1px solid rgba(255, 255, 255, 0.16)',
-            boxShadow: '0 2px 8px rgba(0, 0, 0, 0.28)',
-            flexShrink: 0,
-            overflow: 'hidden',
-          }}
-        >
-          <img
-            src={logoUrl}
-            alt={name}
-            loading="lazy"
-            decoding="async"
-            onError={() => setImgError(true)}
-            style={{
-              height: '100%',
-              maxHeight: 30,
-              width: 'auto',
-              maxWidth: 100,
-              objectFit: 'contain',
-              display: 'block',
-            }}
-          />
-        </span>
-      )}
-      <span>{name}</span>
-    </span>
+      <div
+        style={{
+          color: 'var(--text-dim)',
+          fontSize: 11,
+          marginBottom: 8,
+          fontWeight: 600,
+        }}
+      >
+        {visible.length > 1 ? 'Студии производства' : 'Студия производства'}
+      </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+        {visible.map((st, idx) => {
+          const key = st.id ? `id:${st.id}` : `name:${st.name.toLowerCase()}`
+          const url = logos[key]
+          return (
+            <div
+              key={`${key}-${idx}`}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 10,
+                padding: '6px 12px 6px 6px',
+                borderRadius: 12,
+                background: 'rgba(255, 255, 255, 0.04)',
+                border: '1px solid rgba(255, 255, 255, 0.08)',
+              }}
+            >
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  height: 46,
+                  minWidth: 46,
+                  maxWidth: 132,
+                  padding: '3px 6px',
+                  borderRadius: 9,
+                  background: '#ffffff',
+                  flexShrink: 0,
+                  overflow: 'hidden',
+                }}
+              >
+                <img
+                  src={url}
+                  alt={st.name}
+                  loading="lazy"
+                  decoding="async"
+                  onError={() =>
+                    setFailed((prev) => ({ ...prev, [key]: true }))
+                  }
+                  style={{
+                    height: '100%',
+                    maxHeight: 40,
+                    width: 'auto',
+                    maxWidth: 120,
+                    objectFit: 'contain',
+                    display: 'block',
+                  }}
+                />
+              </span>
+              <span
+                style={{
+                  fontSize: 13,
+                  fontWeight: 600,
+                  color: 'var(--text-primary)',
+                }}
+              >
+                {st.name}
+              </span>
+            </div>
+          )
+        })}
+      </div>
+    </div>
   )
 }

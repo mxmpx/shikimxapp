@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react'
 import { AnimeDetail } from '../../types/anime'
-import { StudioBadge } from './StudioBadge'
+import { StudioLogosStrip } from './StudioBadge'
 import { useToast } from '../../context/ToastContext'
 import { SectionLabel, Pill } from '../AnimeModalIcons'
 import { sanitizeHtml } from '../../utils/sanitizeHtml'
@@ -351,28 +351,11 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
               <span className="info-key">Студия:</span>
               <span
                 className="info-val"
-                style={{
-                  color: 'var(--accent)',
-                  fontWeight: 600,
-                  display: 'inline-flex',
-                  flexWrap: 'wrap',
-                  alignItems: 'center',
-                  gap: '6px 10px',
-                }}
+                style={{ color: 'var(--accent)', fontWeight: 600 }}
               >
-                {anime.studio_details && anime.studio_details.length > 0
-                  ? anime.studio_details.map((st, idx) => (
-                      <StudioBadge
-                        key={`${st.id ?? st.name}-${idx}`}
-                        id={st.id}
-                        name={st.name}
-                      />
-                    ))
-                  : anime.studios && anime.studios.length > 0
-                    ? anime.studios.map((st, idx) => (
-                        <StudioBadge key={`${st}-${idx}`} name={st} />
-                      ))
-                    : '—'}
+                {anime.studios && anime.studios.length > 0
+                  ? anime.studios.join(', ')
+                  : '—'}
               </span>
             </div>
             {anime.source && (
@@ -409,6 +392,15 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
             )}
           </div>
         </div>
+
+        {/* Dedicated Studio Logos Strip (keeps 2-column table perfectly aligned) */}
+        <StudioLogosStrip
+          studios={
+            anime.studio_details && anime.studio_details.length > 0
+              ? anime.studio_details
+              : (anime.studios || []).map((name) => ({ name }))
+          }
+        />
 
         {/* Visual Tag Hierarchy: Age Caution + Genres + #Themes */}
         {((anime.genres && anime.genres.length > 0) ||
