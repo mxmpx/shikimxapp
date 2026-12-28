@@ -184,7 +184,8 @@ def resolve_bearer_token(raw_token: str) -> Optional[Dict[str, Any]]:
     row = conn.execute(
         """
         SELECT t.id AS token_id, t.user_id, t.auth_provider, t.expires_at,
-               u.shikimori_id, u.google_id, u.email, u.name, u.avatar, u.access_token
+               u.shikimori_id, u.google_id, u.anilist_id, u.mal_id,
+               u.email, u.name, u.avatar, u.access_token, u.refresh_token, u.token_expires_at
         FROM api_tokens t
         INNER JOIN users u ON u.id = t.user_id
         WHERE t.token_hash = ?
@@ -205,10 +206,14 @@ def resolve_bearer_token(raw_token: str) -> Optional[Dict[str, Any]]:
         "auth_provider": str(row["auth_provider"] or "google"),
         "shikimori_id": row["shikimori_id"],
         "google_id": row["google_id"],
+        "anilist_id": row["anilist_id"],
+        "mal_id": row["mal_id"],
         "email": row["email"] or "",
         "name": row["name"] or "",
         "avatar": row["avatar"] or "",
         "access_token": row["access_token"] or "",
+        "refresh_token": row["refresh_token"] or "",
+        "token_expires_at": row["token_expires_at"],
     }
 
 

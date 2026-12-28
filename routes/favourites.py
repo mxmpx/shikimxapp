@@ -245,10 +245,20 @@ def _fetch_fresh_favourites_sync(user_id, headers):
 @api_route
 def tab_favourites():
     from services.local_account_service import get_google_db_user_id, get_local_user_favourites
+    from services.external_providers_service import (
+        get_external_db_user_id,
+        get_external_provider,
+        get_external_user_favourites,
+    )
 
     google_uid = get_google_db_user_id()
     if google_uid:
         return jsonify(get_local_user_favourites(google_uid))
+
+    ext_provider = get_external_provider()
+    ext_uid = get_external_db_user_id()
+    if ext_provider and ext_uid:
+        return jsonify(get_external_user_favourites(ext_uid, ext_provider))
 
     user_id = session.get("user_id")
     headers = get_auth_headers()
@@ -303,12 +313,19 @@ def tab_favourites():
 @favourites_bp.route("/api/favourites/toggle", methods=["POST"])
 @api_route
 def toggle_favourite_route():
-    """Toggle a favourite item in local SQLite for Google-authenticated users."""
+    """Toggle a favourite item for Google, AniList, or MAL authenticated users."""
     from services.local_account_service import get_google_db_user_id, toggle_local_favourite
+    from services.external_providers_service import (
+        get_external_db_user_id,
+        get_external_provider,
+        toggle_external_favourite,
+    )
 
     google_uid = get_google_db_user_id()
-    if not google_uid:
-        raise AppError("Доступно для локального аккаунта Google", 401)
+    ext_provider = get_external_provider()
+    ext_uid = get_external_db_user_id()
+    if not google_uid and not (ext_provider and ext_uid):
+        raise AppError("Доступно для аккаунтов Google, AniList и MyAnimeList", 401)
 
     data = request.get_json(silent=True) or {}
     try:
@@ -320,15 +337,27 @@ def toggle_favourite_route():
 
     target_type = str(data.get("target_type") or "animes").lower()
     try:
-        is_fav = toggle_local_favourite(
-            google_uid,
-            target_id=target_id,
-            target_type=target_type,
-            name=str(data.get("name") or ""),
-            russian=str(data.get("russian") or ""),
-            image=str(data.get("image") or ""),
-            url=str(data.get("url") or ""),
-        )
+        if ext_provider and ext_uid:
+            is_fav = toggle_external_favourite(
+                ext_uid,
+                ext_provider,
+                target_id=target_id,
+                target_type=target_type,
+                name=str(data.get("name") or ""),
+                russian=str(data.get("russian") or ""),
+                image=str(data.get("image") or ""),
+                url=str(data.get("url") or ""),
+            )
+        else:
+            is_fav = toggle_local_favourite(
+                google_uid,
+                target_id=target_id,
+                target_type=target_type,
+                name=str(data.get("name") or ""),
+                russian=str(data.get("russian") or ""),
+                image=str(data.get("image") or ""),
+                url=str(data.get("url") or ""),
+            )
     except ValueError:
         raise AppError("Некорректный target_type", 400)
 

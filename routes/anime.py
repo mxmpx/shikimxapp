@@ -468,10 +468,11 @@ def get_anime_community_members(anime_id):
     """
     now = time.time()
     from services.local_account_service import is_google_session
+    from services.external_providers_service import is_external_tracker_session
 
     user_id = session.get("user_id")
     auth_headers = get_auth_headers()
-    is_authorized = bool(user_id and auth_headers) or is_google_session()
+    is_authorized = bool(user_id and auth_headers) or is_google_session() or is_external_tracker_session()
 
     # 1. Check cached community data (TTL: 1 hour)
     cached_community = None

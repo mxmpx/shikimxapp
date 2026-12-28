@@ -400,6 +400,46 @@ export function RatesView({
               <i className="ti ti-brand-google" />
               <span>Войти через Google</span>
             </a>
+            <a
+              href="/api/auth/anilist/login"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 8,
+                padding: '10px 20px',
+                borderRadius: 10,
+                background: 'var(--subtle-bg)',
+                border: '1px solid var(--card-border)',
+                color: 'var(--text-primary)',
+                fontWeight: 600,
+                fontSize: 14,
+                textDecoration: 'none',
+                transition: 'background-color 0.15s ease',
+              }}
+            >
+              <span style={{ color: '#02A9FF', fontWeight: 800 }}>AL</span>
+              <span>Войти через AniList</span>
+            </a>
+            <a
+              href="/api/auth/mal/login"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 8,
+                padding: '10px 20px',
+                borderRadius: 10,
+                background: 'var(--subtle-bg)',
+                border: '1px solid var(--card-border)',
+                color: 'var(--text-primary)',
+                fontWeight: 600,
+                fontSize: 14,
+                textDecoration: 'none',
+                transition: 'background-color 0.15s ease',
+              }}
+            >
+              <span style={{ color: '#60A5FA', fontWeight: 800 }}>MAL</span>
+              <span>Войти через MAL</span>
+            </a>
           </div>
         </div>
       ) : loading ? (

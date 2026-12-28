@@ -376,10 +376,20 @@ def _fetch_fresh_rates_sync(user_id, headers):
 @api_route
 def tab_rates():
     from services.local_account_service import get_google_db_user_id, get_local_user_rates
+    from services.external_providers_service import (
+        get_external_db_user_id,
+        get_external_provider,
+        get_external_user_rates,
+    )
 
     google_uid = get_google_db_user_id()
     if google_uid:
         return jsonify(get_local_user_rates(google_uid))
+
+    ext_provider = get_external_provider()
+    ext_uid = get_external_db_user_id()
+    if ext_provider and ext_uid:
+        return jsonify(get_external_user_rates(ext_uid, ext_provider))
 
     user_id = session.get("user_id")
     headers = get_auth_headers()
@@ -571,11 +581,18 @@ def grid_data():
 @api_route
 def save_user_rate():
     from services.local_account_service import get_google_db_user_id, upsert_local_user_rate
+    from services.external_providers_service import (
+        get_external_db_user_id,
+        get_external_provider,
+        upsert_external_user_rate,
+    )
 
     google_uid = get_google_db_user_id()
+    ext_provider = get_external_provider()
+    ext_uid = get_external_db_user_id()
     user_id = session.get("user_id")
     headers = get_auth_headers()
-    if not google_uid and (not user_id or not headers):
+    if not google_uid and not (ext_provider and ext_uid) and (not user_id or not headers):
         raise AppError("Требуется авторизация", 401)
 
     data = request.get_json(silent=True) or {}
@@ -595,6 +612,10 @@ def save_user_rate():
     if google_uid:
         saved = upsert_local_user_rate(google_uid, target_id, validated)
         logger.info("Local Google rate saved for db_user=%s target=%s(%s)", google_uid, target_id, validated["target_type"])
+        return jsonify({"success": True, "rate": saved})
+    if ext_provider and ext_uid:
+        saved = upsert_external_user_rate(ext_uid, ext_provider, target_id, validated)
+        logger.info("External %s rate saved for db_user=%s target=%s(%s)", ext_provider, ext_uid, target_id, validated["target_type"])
         return jsonify({"success": True, "rate": saved})
     target_type = validated["target_type"]
     rate_payload = {
@@ -667,11 +688,18 @@ def save_user_rate():
 @api_route
 def increment_user_rate():
     from services.local_account_service import get_google_db_user_id, increment_local_user_rate
+    from services.external_providers_service import (
+        get_external_db_user_id,
+        get_external_provider,
+        increment_external_user_rate,
+    )
 
     google_uid = get_google_db_user_id()
+    ext_provider = get_external_provider()
+    ext_uid = get_external_db_user_id()
     user_id = session.get("user_id")
     headers = get_auth_headers()
-    if not google_uid and (not user_id or not headers):
+    if not google_uid and not (ext_provider and ext_uid) and (not user_id or not headers):
         raise AppError("Требуется авторизация", 401)
 
     data = request.get_json(silent=True) or {}
@@ -691,6 +719,9 @@ def increment_user_rate():
 
     if google_uid:
         saved = increment_local_user_rate(google_uid, target_id, target_type, total_count)
+        return jsonify({"success": True, "rate": saved})
+    if ext_provider and ext_uid:
+        saved = increment_external_user_rate(ext_uid, ext_provider, target_id, target_type, total_count)
         return jsonify({"success": True, "rate": saved})
 
     # Fetch existing rate
@@ -776,6 +807,11 @@ def increment_user_rate():
 @api_route
 def delete_user_rate(rate_id=None):
     from services.local_account_service import get_google_db_user_id, delete_local_user_rate
+    from services.external_providers_service import (
+        get_external_db_user_id,
+        get_external_provider,
+        delete_external_user_rate,
+    )
 
     google_uid = get_google_db_user_id()
     if google_uid:
@@ -786,6 +822,20 @@ def delete_user_rate(rate_id=None):
         if ttype not in VALID_TARGET_TYPES:
             raise AppError("Некорректный target_type", 400)
         deleted_id = delete_local_user_rate(google_uid, rate_id=rid, target_id=tid, target_type=ttype)
+        if not deleted_id:
+            raise AppError("Запись не найдена", 404)
+        return jsonify({"success": True, "deleted_id": deleted_id})
+
+    ext_provider = get_external_provider()
+    ext_uid = get_external_db_user_id()
+    if ext_provider and ext_uid:
+        data = request.get_json(silent=True) or {}
+        rid = rate_id or data.get("id")
+        tid = data.get("target_id")
+        ttype = data.get("target_type", "Anime")
+        if ttype not in VALID_TARGET_TYPES:
+            raise AppError("Некорректный target_type", 400)
+        deleted_id = delete_external_user_rate(ext_uid, ext_provider, rate_id=rid, target_id=tid, target_type=ttype)
         if not deleted_id:
             raise AppError("Запись не найдена", 404)
         return jsonify({"success": True, "deleted_id": deleted_id})

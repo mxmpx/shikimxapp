@@ -10,6 +10,7 @@ from utils import CLIENT_ID, CLIENT_SECRET, REDIRECT_URI, APP_NAME, AUTH_URL, TO
 from errors import AppError, api_route
 from database import get_or_create_user, get_connection
 from services.local_account_service import is_google_session
+from services.external_providers_service import is_external_tracker_session, get_external_provider
 from services.mobile_auth_service import (
     append_query_params,
     consume_exchange_code,
@@ -26,6 +27,14 @@ GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 GOOGLE_USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo"
 GOOGLE_TOKENINFO_URL = "https://oauth2.googleapis.com/tokeninfo"
 
+ANILIST_AUTH_URL = "https://anilist.co/api/v2/oauth/authorize"
+ANILIST_TOKEN_URL = "https://anilist.co/api/v2/oauth/token"
+ANILIST_GRAPHQL_URL = "https://graphql.anilist.co"
+
+MAL_AUTH_URL = "https://myanimelist.net/v1/oauth2/authorize"
+MAL_TOKEN_URL = "https://myanimelist.net/v1/oauth2/token"
+MAL_ME_URL = "https://api.myanimelist.net/v2/users/@me"
+
 
 def _get_google_oauth_config():
     client_id = (os.getenv("GOOGLE_CLIENT_ID") or "").strip()
@@ -35,6 +44,67 @@ def _get_google_oauth_config():
         scheme = request.headers.get("X-Forwarded-Proto", request.scheme).split(",")[0].strip() or "http"
         redirect_uri = f"{scheme}://{request.host}/auth/google/callback"
     return client_id, client_secret, redirect_uri
+
+
+def _get_anilist_oauth_config():
+    client_id = (os.getenv("ANILIST_CLIENT_ID") or "").strip()
+    client_secret = (os.getenv("ANILIST_CLIENT_SECRET") or "").strip()
+    redirect_uri = (os.getenv("ANILIST_REDIRECT_URI") or "").strip()
+    if not redirect_uri:
+        scheme = request.headers.get("X-Forwarded-Proto", request.scheme).split(",")[0].strip() or "http"
+        redirect_uri = f"{scheme}://{request.host}/auth/anilist/callback"
+    return client_id, client_secret, redirect_uri
+
+
+def _get_mal_oauth_config():
+    client_id = (os.getenv("MAL_CLIENT_ID") or "").strip()
+    client_secret = (os.getenv("MAL_CLIENT_SECRET") or "").strip()
+    redirect_uri = (os.getenv("MAL_REDIRECT_URI") or "").strip()
+    if not redirect_uri:
+        scheme = request.headers.get("X-Forwarded-Proto", request.scheme).split(",")[0].strip() or "http"
+        redirect_uri = f"{scheme}://{request.host}/auth/mal/callback"
+    return client_id, client_secret, redirect_uri
+
+
+def _store_pkce_verifier(state: str, verifier: str):
+    now = time.time()
+    conn = None
+    try:
+        conn = get_connection()
+        conn.execute(
+            "INSERT OR REPLACE INTO api_cache (url, data, expires_at) VALUES (?, ?, ?)",
+            (f"mal_pkce:{state}", verifier, now + _OAUTH_STATE_TTL),
+        )
+        conn.commit()
+    except Exception as exc:
+        logger.debug("Failed to persist MAL PKCE verifier: %s", exc)
+    finally:
+        if conn is not None:
+            conn.close()
+
+
+def _consume_pkce_verifier(state: str) -> str:
+    if not state:
+        return ""
+    now = time.time()
+    conn = None
+    try:
+        conn = get_connection()
+        row = conn.execute(
+            "SELECT data, expires_at FROM api_cache WHERE url = ?",
+            (f"mal_pkce:{state}",),
+        ).fetchone()
+        if row:
+            conn.execute("DELETE FROM api_cache WHERE url = ?", (f"mal_pkce:{state}",))
+            conn.commit()
+            if now < float(row["expires_at"]):
+                return str(row["data"] or "")
+    except Exception as exc:
+        logger.debug("Failed to consume MAL PKCE verifier: %s", exc)
+    finally:
+        if conn is not None:
+            conn.close()
+    return ""
 
 logger = logging.getLogger("shikimxapp.auth")
 auth_bp = Blueprint('auth', __name__)
@@ -147,16 +217,29 @@ def _mark_code_processed(code: str):
 def auth_status():
     """Check if the current user is authenticated and which providers are configured."""
     google_active = is_google_session()
-    shiki_active = bool(session.get("user_id"))
-    is_authenticated = shiki_active or google_active
-    provider = "google" if google_active else ("shikimori" if shiki_active else None)
+    ext_provider = get_external_provider()
+    shiki_active = bool(session.get("user_id")) and not google_active and not ext_provider
+    is_authenticated = shiki_active or google_active or bool(ext_provider)
+    if google_active:
+        provider = "google"
+    elif ext_provider:
+        provider = ext_provider
+    elif shiki_active:
+        provider = "shikimori"
+    else:
+        provider = None
+
     google_id, google_secret, _ = _get_google_oauth_config()
+    anilist_id, anilist_secret, _ = _get_anilist_oauth_config()
+    mal_id, mal_secret, _ = _get_mal_oauth_config()
     return jsonify({
         "authenticated": is_authenticated,
         "auth_provider": provider,
         "google_enabled": bool(google_id and google_secret),
         "google_client_id": google_id if (google_id and google_secret) else "",
         "shikimori_enabled": bool(CLIENT_ID),
+        "anilist_enabled": bool(anilist_id and anilist_secret),
+        "mal_enabled": bool(mal_id and mal_secret),
         "mobile_token_api": True,
         "user_id": session.get("user_id"),
         "db_user_id": session.get("db_user_id"),
@@ -590,6 +673,374 @@ def google_onetap():
     })
 
 
+# ── AniList OAuth 2.0 ─────────────────────────────────────────────────────────
+
+
+@auth_bp.route("/login/anilist", methods=["GET"])
+@auth_bp.route("/api/auth/anilist/login", methods=["GET"])
+def anilist_login():
+    """Initiate AniList OAuth 2.0 login flow."""
+    al_client_id, al_client_secret, al_redirect_uri = _get_anilist_oauth_config()
+    if not al_client_id or not al_client_secret:
+        logger.error("AniList OAuth login attempted without ANILIST_CLIENT_ID/ANILIST_CLIENT_SECRET")
+        raise AppError(
+            "Вход через AniList не настроен: добавьте ANILIST_CLIENT_ID и ANILIST_CLIENT_SECRET в .env",
+            503,
+            logging.WARNING,
+        )
+
+    configured_redirect = (os.getenv("ANILIST_REDIRECT_URI") or "").strip()
+    if configured_redirect and not current_app.config.get("TESTING"):
+        redirect_parsed = urlparse(configured_redirect)
+        if (
+            redirect_parsed.scheme in ("http", "https")
+            and redirect_parsed.netloc
+            and request.host != redirect_parsed.netloc
+        ):
+            target_url = f"{redirect_parsed.scheme}://{redirect_parsed.netloc}/login/anilist"
+            logger.info("Redirecting /login/anilist to canonical OAuth domain")
+            return redirect(target_url)
+
+    state = secrets.token_urlsafe(32)
+    session["anilist_oauth_state"] = state
+    _store_oauth_state(state)
+
+    params = {
+        "client_id": al_client_id,
+        "redirect_uri": al_redirect_uri,
+        "response_type": "code",
+        "state": state,
+    }
+    req = requests.Request("GET", ANILIST_AUTH_URL, params=params).prepare()
+    logger.info("Redirecting user to AniList OAuth")
+    return redirect(req.url)
+
+
+@auth_bp.route("/auth/anilist/callback", methods=["GET"])
+def anilist_callback():
+    """Handle AniList OAuth 2.0 callback, fetch Viewer profile, and persist persistent session."""
+    code = request.args.get("code")
+    error = request.args.get("error")
+    state = request.args.get("state")
+
+    if code and _is_code_processed(f"anilist:{code}"):
+        logger.info("Duplicate AniList OAuth callback for already redeemed code, redirecting to index")
+        return redirect("/")
+
+    saved_state = session.pop("anilist_oauth_state", None)
+    is_valid_server_state = _consume_oauth_state(state)
+
+    if error or not code:
+        logger.warning("AniList OAuth callback error: %s", error or "missing code")
+        raise AppError(f"Ошибка авторизации AniList: {error or 'код не получен'}", 400)
+
+    if not state or not (is_valid_server_state or (saved_state and state == saved_state)):
+        if code and _is_code_processed(f"anilist:{code}"):
+            return redirect("/")
+        logger.warning("AniList OAuth CSRF state validation failed")
+        raise AppError("Ошибка безопасности: неверный CSRF токен (state)", 400)
+
+    al_client_id, al_client_secret, al_redirect_uri = _get_anilist_oauth_config()
+    if not al_client_id or not al_client_secret:
+        raise AppError("AniList OAuth не настроен на сервере", 503, logging.ERROR)
+
+    try:
+        token_res = requests.post(
+            ANILIST_TOKEN_URL,
+            json={
+                "grant_type": "authorization_code",
+                "client_id": al_client_id,
+                "client_secret": al_client_secret,
+                "redirect_uri": al_redirect_uri,
+                "code": code,
+            },
+            headers={"Accept": "application/json", "Content-Type": "application/json"},
+            timeout=12,
+        )
+    except requests.RequestException as exc:
+        logger.error("AniList token exchange network error: %s", exc)
+        raise AppError("Не удалось связаться с AniList для получения токена", 502, logging.ERROR)
+
+    if token_res.status_code != 200:
+        logger.error("AniList token exchange failed (%s): %s", token_res.status_code, token_res.text[:200])
+        raise AppError("Не удалось получить токен авторизации от AniList", token_res.status_code, logging.ERROR)
+
+    _mark_code_processed(f"anilist:{code}")
+
+    token_payload = token_res.json() or {}
+    access_token = (token_payload.get("access_token") or "").strip()
+    if not access_token:
+        raise AppError("Ответ AniList не содержит access_token", 502, logging.ERROR)
+
+    expires_in = token_payload.get("expires_in")
+    token_expires_at = None
+    try:
+        if expires_in:
+            token_expires_at = time.time() + int(expires_in)
+    except (TypeError, ValueError):
+        token_expires_at = None
+
+    viewer_query = """
+    query {
+      Viewer {
+        id
+        name
+        avatar {
+          large
+          medium
+        }
+      }
+    }
+    """
+    try:
+        viewer_res = requests.post(
+            ANILIST_GRAPHQL_URL,
+            json={"query": viewer_query},
+            headers={
+                "Authorization": f"Bearer {access_token}",
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+            },
+            timeout=12,
+        )
+    except requests.RequestException as exc:
+        logger.error("AniList Viewer network error: %s", exc)
+        raise AppError("Не удалось получить профиль пользователя от AniList", 502, logging.ERROR)
+
+    if viewer_res.status_code != 200:
+        logger.error("AniList Viewer failed (%s): %s", viewer_res.status_code, viewer_res.text[:200])
+        raise AppError("Не удалось получить профиль пользователя от AniList", viewer_res.status_code, logging.ERROR)
+
+    viewer = ((viewer_res.json() or {}).get("data") or {}).get("Viewer") or {}
+    al_user_id = viewer.get("id")
+    if not al_user_id:
+        raise AppError("Профиль AniList не содержит ID пользователя", 502, logging.ERROR)
+
+    al_name = (viewer.get("name") or f"AniList #{al_user_id}").strip()
+    al_avatar_obj = viewer.get("avatar") or {}
+    al_avatar = (al_avatar_obj.get("large") or al_avatar_obj.get("medium") or "").strip()
+
+    user = get_or_create_user(
+        anilist_id=int(al_user_id),
+        name=al_name,
+        avatar=al_avatar,
+        access_token=access_token,
+        token_expires_at=token_expires_at,
+    )
+
+    session.permanent = True
+    session.pop("user_id", None)
+    session.pop("google_id", None)
+    session.pop("refresh_token", None)
+    session["auth_provider"] = "anilist"
+    session["db_user_id"] = user["id"]
+    session["access_token"] = access_token
+    if token_expires_at is not None:
+        session["token_expires_at"] = token_expires_at
+    else:
+        session.pop("token_expires_at", None)
+    logger.info("User authenticated via AniList (anilist_id=%s, db_id=%s)", al_user_id, user["id"])
+
+    mobile_ctx = pop_mobile_oauth_context(state)
+    if mobile_ctx and is_allowed_mobile_redirect(mobile_ctx.get("redirect_uri", "")):
+        code_val = create_exchange_code(
+            int(user["id"]),
+            "anilist",
+            mobile_ctx.get("device_name", ""),
+        )
+        return redirect(
+            append_query_params(
+                mobile_ctx["redirect_uri"],
+                {"code": code_val, "provider": "anilist"},
+            )
+        )
+
+    return redirect("/")
+
+
+# ── MyAnimeList (MAL) OAuth 2.0 (PKCE plain) ─────────────────────────────────
+
+
+@auth_bp.route("/login/mal", methods=["GET"])
+@auth_bp.route("/api/auth/mal/login", methods=["GET"])
+def mal_login():
+    """Initiate MyAnimeList OAuth 2.0 (PKCE plain) login flow."""
+    mal_client_id, mal_client_secret, mal_redirect_uri = _get_mal_oauth_config()
+    if not mal_client_id or not mal_client_secret:
+        logger.error("MAL OAuth login attempted without MAL_CLIENT_ID/MAL_CLIENT_SECRET")
+        raise AppError(
+            "Вход через MyAnimeList не настроен: добавьте MAL_CLIENT_ID и MAL_CLIENT_SECRET в .env",
+            503,
+            logging.WARNING,
+        )
+
+    configured_redirect = (os.getenv("MAL_REDIRECT_URI") or "").strip()
+    if configured_redirect and not current_app.config.get("TESTING"):
+        redirect_parsed = urlparse(configured_redirect)
+        if (
+            redirect_parsed.scheme in ("http", "https")
+            and redirect_parsed.netloc
+            and request.host != redirect_parsed.netloc
+        ):
+            target_url = f"{redirect_parsed.scheme}://{redirect_parsed.netloc}/login/mal"
+            logger.info("Redirecting /login/mal to canonical OAuth domain")
+            return redirect(target_url)
+
+    state = secrets.token_urlsafe(32)
+    code_verifier = secrets.token_urlsafe(64)[:96]
+    session["mal_oauth_state"] = state
+    session["mal_code_verifier"] = code_verifier
+    _store_oauth_state(state)
+    _store_pkce_verifier(state, code_verifier)
+
+    params = {
+        "response_type": "code",
+        "client_id": mal_client_id,
+        "redirect_uri": mal_redirect_uri,
+        "state": state,
+        "code_challenge": code_verifier,
+        "code_challenge_method": "plain",
+    }
+    req = requests.Request("GET", MAL_AUTH_URL, params=params).prepare()
+    logger.info("Redirecting user to MyAnimeList OAuth")
+    return redirect(req.url)
+
+
+@auth_bp.route("/auth/mal/callback", methods=["GET"])
+def mal_callback():
+    """Handle MyAnimeList OAuth 2.0 callback, fetch @me profile, and persist tokens."""
+    code = request.args.get("code")
+    error = request.args.get("error")
+    state = request.args.get("state")
+
+    if code and _is_code_processed(f"mal:{code}"):
+        logger.info("Duplicate MAL OAuth callback for already redeemed code, redirecting to index")
+        return redirect("/")
+
+    saved_state = session.pop("mal_oauth_state", None)
+    saved_verifier = session.pop("mal_code_verifier", None)
+    is_valid_server_state = _consume_oauth_state(state)
+    db_verifier = _consume_pkce_verifier(state) if state else ""
+    code_verifier = db_verifier or saved_verifier or ""
+
+    if error or not code:
+        logger.warning("MAL OAuth callback error: %s", error or "missing code")
+        raise AppError(f"Ошибка авторизации MyAnimeList: {error or 'код не получен'}", 400)
+
+    if not state or not (is_valid_server_state or (saved_state and state == saved_state)):
+        if code and _is_code_processed(f"mal:{code}"):
+            return redirect("/")
+        logger.warning("MAL OAuth CSRF state validation failed")
+        raise AppError("Ошибка безопасности: неверный CSRF токен (state)", 400)
+
+    if not code_verifier:
+        raise AppError("Ошибка безопасности: отсутствует PKCE code_verifier — повторите вход", 400)
+
+    mal_client_id, mal_client_secret, mal_redirect_uri = _get_mal_oauth_config()
+    if not mal_client_id or not mal_client_secret:
+        raise AppError("MyAnimeList OAuth не настроен на сервере", 503, logging.ERROR)
+
+    try:
+        token_res = requests.post(
+            MAL_TOKEN_URL,
+            data={
+                "client_id": mal_client_id,
+                "client_secret": mal_client_secret,
+                "code": code,
+                "code_verifier": code_verifier,
+                "grant_type": "authorization_code",
+                "redirect_uri": mal_redirect_uri,
+            },
+            timeout=12,
+        )
+    except requests.RequestException as exc:
+        logger.error("MAL token exchange network error: %s", exc)
+        raise AppError("Не удалось связаться с MyAnimeList для получения токена", 502, logging.ERROR)
+
+    if token_res.status_code != 200:
+        logger.error("MAL token exchange failed (%s): %s", token_res.status_code, token_res.text[:200])
+        raise AppError("Не удалось получить токен авторизации от MyAnimeList", token_res.status_code, logging.ERROR)
+
+    _mark_code_processed(f"mal:{code}")
+
+    token_payload = token_res.json() or {}
+    access_token = (token_payload.get("access_token") or "").strip()
+    refresh_token = (token_payload.get("refresh_token") or "").strip() or None
+    if not access_token:
+        raise AppError("Ответ MyAnimeList не содержит access_token", 502, logging.ERROR)
+
+    expires_in = token_payload.get("expires_in")
+    token_expires_at = None
+    try:
+        if expires_in:
+            token_expires_at = time.time() + int(expires_in)
+    except (TypeError, ValueError):
+        token_expires_at = None
+
+    try:
+        me_res = requests.get(
+            MAL_ME_URL,
+            headers={"Authorization": f"Bearer {access_token}"},
+            timeout=12,
+        )
+    except requests.RequestException as exc:
+        logger.error("MAL @me network error: %s", exc)
+        raise AppError("Не удалось получить профиль пользователя от MyAnimeList", 502, logging.ERROR)
+
+    if me_res.status_code != 200:
+        logger.error("MAL @me failed (%s): %s", me_res.status_code, me_res.text[:200])
+        raise AppError("Не удалось получить профиль пользователя от MyAnimeList", me_res.status_code, logging.ERROR)
+
+    me = me_res.json() or {}
+    mal_user_id = me.get("id")
+    if not mal_user_id:
+        raise AppError("Профиль MyAnimeList не содержит ID пользователя", 502, logging.ERROR)
+
+    mal_name = (me.get("name") or f"MAL #{mal_user_id}").strip()
+    mal_avatar = (me.get("picture") or "").strip()
+
+    user = get_or_create_user(
+        mal_id=int(mal_user_id),
+        name=mal_name,
+        avatar=mal_avatar,
+        access_token=access_token,
+        refresh_token=refresh_token,
+        token_expires_at=token_expires_at,
+    )
+
+    session.permanent = True
+    session.pop("user_id", None)
+    session.pop("google_id", None)
+    session["auth_provider"] = "mal"
+    session["db_user_id"] = user["id"]
+    session["access_token"] = access_token
+    if refresh_token:
+        session["refresh_token"] = refresh_token
+    else:
+        session.pop("refresh_token", None)
+    if token_expires_at is not None:
+        session["token_expires_at"] = token_expires_at
+    else:
+        session.pop("token_expires_at", None)
+    logger.info("User authenticated via MyAnimeList (mal_id=%s, db_id=%s)", mal_user_id, user["id"])
+
+    mobile_ctx = pop_mobile_oauth_context(state)
+    if mobile_ctx and is_allowed_mobile_redirect(mobile_ctx.get("redirect_uri", "")):
+        code_val = create_exchange_code(
+            int(user["id"]),
+            "mal",
+            mobile_ctx.get("device_name", ""),
+        )
+        return redirect(
+            append_query_params(
+                mobile_ctx["redirect_uri"],
+                {"code": code_val, "provider": "mal"},
+            )
+        )
+
+    return redirect("/")
+
+
 @auth_bp.route("/logout", methods=["POST"])
 @auth_bp.route("/api/auth/logout", methods=["POST"])
 def logout():
@@ -662,7 +1113,43 @@ def mobile_oauth_start():
         req = requests.Request("GET", GOOGLE_AUTH_URL, params=params).prepare()
         return redirect(req.url)
 
-    raise AppError("Неизвестный провайдер: используйте provider=google или provider=shikimori", 400)
+    if provider == "anilist":
+        al_client_id, al_client_secret, al_redirect_uri = _get_anilist_oauth_config()
+        if not al_client_id or not al_client_secret:
+            raise AppError("AniList OAuth не настроен на сервере", 503)
+        session["anilist_oauth_state"] = state
+        params = {
+            "client_id": al_client_id,
+            "redirect_uri": al_redirect_uri,
+            "response_type": "code",
+            "state": state,
+        }
+        req = requests.Request("GET", ANILIST_AUTH_URL, params=params).prepare()
+        return redirect(req.url)
+
+    if provider == "mal":
+        mal_client_id, mal_client_secret, mal_redirect_uri = _get_mal_oauth_config()
+        if not mal_client_id or not mal_client_secret:
+            raise AppError("MyAnimeList OAuth не настроен на сервере", 503)
+        code_verifier = secrets.token_urlsafe(64)[:96]
+        session["mal_oauth_state"] = state
+        session["mal_code_verifier"] = code_verifier
+        _store_pkce_verifier(state, code_verifier)
+        params = {
+            "response_type": "code",
+            "client_id": mal_client_id,
+            "redirect_uri": mal_redirect_uri,
+            "state": state,
+            "code_challenge": code_verifier,
+            "code_challenge_method": "plain",
+        }
+        req = requests.Request("GET", MAL_AUTH_URL, params=params).prepare()
+        return redirect(req.url)
+
+    raise AppError(
+        "Неизвестный провайдер: используйте provider=google, shikimori, anilist или mal",
+        400,
+    )
 
 
 @auth_bp.route("/api/mobile/auth/exchange", methods=["POST"])
@@ -684,7 +1171,7 @@ def mobile_auth_exchange():
     token_data = issue_api_token(db_user_id, auth_provider=provider, device_name=final_device)
     conn = get_connection()
     u = conn.execute(
-        "SELECT id, shikimori_id, google_id, email, name, avatar FROM users WHERE id = ?",
+        "SELECT id, shikimori_id, google_id, anilist_id, mal_id, email, name, avatar FROM users WHERE id = ?",
         (db_user_id,),
     ).fetchone()
 
@@ -695,6 +1182,8 @@ def mobile_auth_exchange():
                 "db_user_id": db_user_id,
                 "shikimori_id": u["shikimori_id"] if u else None,
                 "google_id": u["google_id"] if u else None,
+                "anilist_id": u["anilist_id"] if u else None,
+                "mal_id": u["mal_id"] if u else None,
                 "email": (u["email"] or "") if u else "",
                 "name": (u["name"] or "") if u else "",
                 "avatar": (u["avatar"] or "") if u else "",
@@ -773,7 +1262,7 @@ def mobile_auth_me():
 
     conn = get_connection()
     u = conn.execute(
-        "SELECT id, shikimori_id, google_id, email, name, avatar FROM users WHERE id = ?",
+        "SELECT id, shikimori_id, google_id, anilist_id, mal_id, email, name, avatar FROM users WHERE id = ?",
         (int(db_user_id),),
     ).fetchone()
     return jsonify(
@@ -784,6 +1273,8 @@ def mobile_auth_me():
                 "db_user_id": int(db_user_id),
                 "shikimori_id": u["shikimori_id"] if u else session.get("user_id"),
                 "google_id": u["google_id"] if u else session.get("google_id"),
+                "anilist_id": u["anilist_id"] if u else None,
+                "mal_id": u["mal_id"] if u else None,
                 "email": (u["email"] or "") if u else "",
                 "name": (u["name"] or "") if u else "",
                 "avatar": (u["avatar"] or "") if u else "",

@@ -10,7 +10,9 @@ export function FriendsView() {
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [unsupportedGoogle, setUnsupportedGoogle] = useState(false)
+  const [unsupportedProvider, setUnsupportedProvider] = useState<string | null>(
+    null
+  )
   const [reloadTick, setReloadTick] = useState(0)
 
   useEffect(() => {
@@ -20,7 +22,11 @@ export function FriendsView() {
     fetchFriends()
       .then((res) => {
         if (cancelled) return
-        setUnsupportedGoogle(Boolean((res as any)?.unsupported_for_google))
+        const rawRes = res as any
+        setUnsupportedProvider(
+          rawRes?.unsupported_for_provider ||
+            (rawRes?.unsupported_for_google ? 'google' : null)
+        )
         setFriends(res.friends || [])
         setClubs(res.clubs || [])
       })
@@ -45,7 +51,13 @@ export function FriendsView() {
     (c.name || '').toLowerCase().includes(search.toLowerCase())
   )
 
-  if (!loading && unsupportedGoogle) {
+  if (!loading && unsupportedProvider) {
+    const providerLabel =
+      unsupportedProvider === 'anilist'
+        ? 'AniList'
+        : unsupportedProvider === 'mal'
+          ? 'MyAnimeList'
+          : 'Google'
     return (
       <div className="page-container">
         <div
@@ -69,7 +81,7 @@ export function FriendsView() {
             }}
           />
           <h2 style={{ margin: '0 0 8px', fontSize: 19, fontWeight: 700 }}>
-            Друзья пока недоступны для Google
+            Друзья пока недоступны для {providerLabel}
           </h2>
           <p
             style={{

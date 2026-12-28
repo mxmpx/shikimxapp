@@ -189,7 +189,11 @@ export function UserMenu({
                   <div style={{ fontSize: 11, color: 'var(--text-dim)' }}>
                     {userProfile.auth_provider === 'google'
                       ? userProfile.email || 'Google аккаунт'
-                      : `ID: ${userProfile.id}`}
+                      : userProfile.auth_provider === 'anilist'
+                        ? `AniList · ID: ${userProfile.id}`
+                        : userProfile.auth_provider === 'mal'
+                          ? `MyAnimeList · ID: ${userProfile.id}`
+                          : `ID: ${userProfile.id}`}
                   </div>
                 </div>
               </div>
@@ -296,7 +300,8 @@ export function UserMenu({
                 <span>Избранное</span>
               </button>
 
-              {userProfile.auth_provider !== 'google' && (
+              {(!userProfile.auth_provider ||
+                userProfile.auth_provider === 'shikimori') && (
                 <button
                   onClick={() => {
                     setActiveTab('friends')
@@ -659,6 +664,90 @@ export function UserMenu({
                     />
                   </svg>
                   <span>Войти через Google</span>
+                </a>
+                <a
+                  href="/api/auth/anilist/login"
+                  role="menuitem"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    padding: '10px 12px',
+                    borderRadius: 8,
+                    textDecoration: 'none',
+                    color: 'var(--text-primary)',
+                    fontSize: 13,
+                    fontWeight: 600,
+                    background: 'transparent',
+                  }}
+                  onMouseEnter={(e) =>
+                    (e.currentTarget.style.background =
+                      'var(--subtle-hover-bg)')
+                  }
+                  onMouseLeave={(e) =>
+                    (e.currentTarget.style.background = 'transparent')
+                  }
+                >
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <path
+                      fill="#02A9FF"
+                      d="M6.36 2.91 0 21.09h4.69l1.08-3.25h5.27l1.05 3.25h4.67L10.42 2.91H6.36zm.61 11.44 1.44-4.76 1.49 4.76H6.97z"
+                    />
+                    <path
+                      fill="#38BDF8"
+                      d="M14.37 2.91v18.18H24v-3.54h-5.38V2.91h-4.25z"
+                    />
+                  </svg>
+                  <span>Войти через AniList</span>
+                </a>
+                <a
+                  href="/api/auth/mal/login"
+                  role="menuitem"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    padding: '10px 12px',
+                    borderRadius: 8,
+                    textDecoration: 'none',
+                    color: 'var(--text-primary)',
+                    fontSize: 13,
+                    fontWeight: 600,
+                    background: 'transparent',
+                  }}
+                  onMouseEnter={(e) =>
+                    (e.currentTarget.style.background =
+                      'var(--subtle-hover-bg)')
+                  }
+                  onMouseLeave={(e) =>
+                    (e.currentTarget.style.background = 'transparent')
+                  }
+                >
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      width: 18,
+                      height: 16,
+                      borderRadius: 4,
+                      background: '#2E51A2',
+                      color: '#fff',
+                      fontSize: 8,
+                      fontWeight: 800,
+                      letterSpacing: '-0.03em',
+                      flexShrink: 0,
+                    }}
+                  >
+                    MAL
+                  </span>
+                  <span>Войти через MAL</span>
                 </a>
               </div>
             )}

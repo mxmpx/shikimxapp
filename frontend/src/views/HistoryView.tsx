@@ -123,6 +123,12 @@ export function HistoryView({
           <a href="/api/auth/google/login" className="mx-action">
             Войти через Google
           </a>
+          <a href="/api/auth/anilist/login" className="mx-action">
+            Войти через AniList
+          </a>
+          <a href="/api/auth/mal/login" className="mx-action">
+            Войти через MAL
+          </a>
         </div>
       ) : loading ? (
         <div

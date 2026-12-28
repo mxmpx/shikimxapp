@@ -4,6 +4,11 @@ from flask import Blueprint, session, send_from_directory, jsonify, current_app
 from utils import SHIKIMORI_BASE, get_auth_headers, fetch_with_retry, fix_image_url
 from services.tiered_cache import TieredCache
 from services.local_account_service import get_google_db_user_id, get_local_user_profile
+from services.external_providers_service import (
+    get_external_db_user_id,
+    get_external_provider,
+    get_external_user_profile,
+)
 
 logger = logging.getLogger("shikimxapp.profile")
 profile_bp = Blueprint('profile', __name__)
@@ -36,6 +41,14 @@ def api_profile():
         local_profile = get_local_user_profile(google_uid)
         if local_profile:
             return jsonify(local_profile)
+        return jsonify({"authenticated": False, "nickname": None}), 200
+
+    ext_provider = get_external_provider()
+    ext_uid = get_external_db_user_id()
+    if ext_provider and ext_uid:
+        ext_profile = get_external_user_profile(ext_uid, ext_provider)
+        if ext_profile:
+            return jsonify(ext_profile)
         return jsonify({"authenticated": False, "nickname": None}), 200
 
     user_id = session.get("user_id")

@@ -320,7 +320,7 @@ def get_auth_headers() -> Optional[Dict[str, str]]:
     user_id = session.get("user_id")
 
     # Recover latest token from SQLite if cookie was missing/out-of-date
-    if user_id and session.get("auth_provider") != "google" and not access_token:
+    if user_id and session.get("auth_provider") not in ("google", "anilist", "mal") and not access_token:
         try:
             from database import get_user_by_shikimori_id
             db_user = get_user_by_shikimori_id(user_id)
@@ -696,11 +696,24 @@ def fetch_user_rate(target_id: Union[int, str], target_type: str) -> Optional[Di
         get_google_db_user_id,
         get_local_user_rate_for_target,
     )
+    from services.external_providers_service import (
+        get_external_db_user_id,
+        get_external_provider,
+        get_external_user_rate_for_target,
+    )
 
     google_uid = get_google_db_user_id()
     if google_uid:
         try:
             return get_local_user_rate_for_target(google_uid, int(target_id), str(target_type))
+        except (TypeError, ValueError):
+            return None
+
+    ext_provider = get_external_provider()
+    ext_uid = get_external_db_user_id()
+    if ext_provider and ext_uid:
+        try:
+            return get_external_user_rate_for_target(ext_uid, ext_provider, int(target_id), str(target_type))
         except (TypeError, ValueError):
             return None
 

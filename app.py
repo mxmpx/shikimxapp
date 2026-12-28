@@ -159,6 +159,15 @@ def security_checks():
                 session["google_id"] = resolved["google_id"]
                 session.pop("user_id", None)
                 session.pop("access_token", None)
+            elif resolved["auth_provider"] in ("anilist", "mal"):
+                session.pop("user_id", None)
+                session.pop("google_id", None)
+                if resolved["access_token"]:
+                    session["access_token"] = resolved["access_token"]
+                if resolved.get("refresh_token"):
+                    session["refresh_token"] = resolved["refresh_token"]
+                if resolved.get("token_expires_at") is not None:
+                    session["token_expires_at"] = resolved["token_expires_at"]
             elif resolved["shikimori_id"]:
                 session["user_id"] = resolved["shikimori_id"]
                 if resolved["access_token"]:

@@ -431,6 +431,12 @@ MIGRATIONS = [
             source TEXT NOT NULL DEFAULT 'shikimori',
             updated_at REAL NOT NULL
         );
+    """),
+    (9, "external_provider_accounts", """
+        ALTER TABLE users ADD COLUMN anilist_id INTEGER;
+        ALTER TABLE users ADD COLUMN mal_id INTEGER;
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_users_anilist_id ON users(anilist_id) WHERE anilist_id IS NOT NULL;
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_users_mal_id ON users(mal_id) WHERE mal_id IS NOT NULL;
     """)
 ]
 
@@ -486,6 +492,8 @@ def init_db():
 def get_or_create_user(
     shikimori_id=None,
     google_id=None,
+    anilist_id=None,
+    mal_id=None,
     email=None,
     name=None,
     avatar=None,
@@ -497,8 +505,8 @@ def get_or_create_user(
     Get existing user or create a new one.
     Returns user dict with id and other fields.
     """
-    if not shikimori_id and not google_id:
-        raise ValueError("Either shikimori_id or google_id must be provided")
+    if not shikimori_id and not google_id and not anilist_id and not mal_id:
+        raise ValueError("One of shikimori_id, google_id, anilist_id, or mal_id must be provided")
 
     conn = get_connection()
     try:
@@ -509,9 +517,19 @@ def get_or_create_user(
             cur = conn.execute("SELECT * FROM users WHERE shikimori_id = ?", (shikimori_id,))
             user = cur.fetchone()
 
-        # Try to find by google_id if not found by shikimori_id
+        # Try to find by google_id
         if not user and google_id:
             cur = conn.execute("SELECT * FROM users WHERE google_id = ?", (google_id,))
+            user = cur.fetchone()
+
+        # Try to find by anilist_id
+        if not user and anilist_id:
+            cur = conn.execute("SELECT * FROM users WHERE anilist_id = ?", (int(anilist_id),))
+            user = cur.fetchone()
+
+        # Try to find by mal_id
+        if not user and mal_id:
+            cur = conn.execute("SELECT * FROM users WHERE mal_id = ?", (int(mal_id),))
             user = cur.fetchone()
 
         now = datetime.now(timezone.utc).isoformat()
@@ -559,10 +577,15 @@ def get_or_create_user(
         else:
             # Create new user
             exp_val = float(token_expires_at) if token_expires_at is not None else None
+            al_val = int(anilist_id) if anilist_id else None
+            mal_val = int(mal_id) if mal_id else None
             cur = conn.execute(
-                """INSERT INTO users (shikimori_id, google_id, email, name, avatar, access_token, refresh_token, token_expires_at, updated_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                (shikimori_id, google_id, email, name, avatar, access_token, refresh_token, exp_val, now)
+                """INSERT INTO users (
+                       shikimori_id, google_id, anilist_id, mal_id,
+                       email, name, avatar, access_token, refresh_token, token_expires_at, updated_at
+                   )
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (shikimori_id, google_id, al_val, mal_val, email, name, avatar, access_token, refresh_token, exp_val, now)
             )
             conn.commit()
             user_id = cur.lastrowid
@@ -570,6 +593,8 @@ def get_or_create_user(
                 "id": user_id,
                 "shikimori_id": shikimori_id,
                 "google_id": google_id,
+                "anilist_id": al_val,
+                "mal_id": mal_val,
                 "email": email,
                 "name": name,
                 "avatar": avatar,
@@ -581,6 +606,39 @@ def get_or_create_user(
             }
 
         return user
+    finally:
+        conn.close()
+
+
+def update_user_tokens_by_id(
+    db_user_id: int,
+    access_token: str,
+    refresh_token: Optional[str] = None,
+    token_expires_at: Optional[float] = None,
+) -> None:
+    """Persist refreshed OAuth tokens in SQLite by internal users.id."""
+    if not db_user_id or not access_token:
+        return
+    conn = get_connection()
+    try:
+        now = datetime.now(timezone.utc).isoformat()
+        if refresh_token:
+            conn.execute(
+                """UPDATE users
+                   SET access_token = ?, refresh_token = ?, token_expires_at = ?, updated_at = ?
+                   WHERE id = ?""",
+                (access_token, refresh_token, token_expires_at, now, int(db_user_id)),
+            )
+        else:
+            conn.execute(
+                """UPDATE users
+                   SET access_token = ?, token_expires_at = ?, updated_at = ?
+                   WHERE id = ?""",
+                (access_token, token_expires_at, now, int(db_user_id)),
+            )
+        conn.commit()
+    except Exception as exc:
+        logger.warning("Failed to persist refreshed tokens for db_user_id=%s: %s", db_user_id, exc)
     finally:
         conn.close()
 

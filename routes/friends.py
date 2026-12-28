@@ -93,9 +93,24 @@ def _fetch_fresh_friends_sync(user_id, headers):
 @api_route
 def tab_friends():
     from services.local_account_service import is_google_session
+    from services.external_providers_service import get_external_provider
 
     if is_google_session():
-        return jsonify({"friends": [], "clubs": [], "unsupported_for_google": True})
+        return jsonify({
+            "friends": [],
+            "clubs": [],
+            "unsupported_for_google": True,
+            "unsupported_for_provider": "google",
+        })
+
+    ext_provider = get_external_provider()
+    if ext_provider:
+        return jsonify({
+            "friends": [],
+            "clubs": [],
+            "unsupported_for_google": True,
+            "unsupported_for_provider": ext_provider,
+        })
 
     user_id = session.get("user_id")
     headers = get_auth_headers()

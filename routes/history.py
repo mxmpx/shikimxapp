@@ -122,10 +122,20 @@ def _fetch_fresh_history_sync(user_id, headers):
 @api_route
 def tab_history():
     from services.local_account_service import get_google_db_user_id, get_local_user_history
+    from services.external_providers_service import (
+        get_external_db_user_id,
+        get_external_provider,
+        get_external_user_history,
+    )
 
     google_uid = get_google_db_user_id()
     if google_uid:
         return jsonify(get_local_user_history(google_uid))
+
+    ext_provider = get_external_provider()
+    ext_uid = get_external_db_user_id()
+    if ext_provider and ext_uid:
+        return jsonify(get_external_user_history(ext_uid, ext_provider))
 
     user_id = session.get("user_id")
     headers = get_auth_headers()
