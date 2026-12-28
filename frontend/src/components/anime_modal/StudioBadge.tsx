@@ -65,7 +65,7 @@ export function StudioBadge({ id, name }: StudioBadgeProps) {
       style={{
         display: 'inline-flex',
         alignItems: 'center',
-        gap: 6,
+        gap: 8,
         verticalAlign: 'middle',
       }}
     >
@@ -75,12 +75,14 @@ export function StudioBadge({ id, name }: StudioBadgeProps) {
             display: 'inline-flex',
             alignItems: 'center',
             justifyContent: 'center',
-            height: 20,
-            maxWidth: 64,
-            padding: '2px 5px',
-            borderRadius: 5,
-            background: 'rgba(255, 255, 255, 0.94)',
-            border: '1px solid rgba(255, 255, 255, 0.14)',
+            height: 34,
+            minWidth: 34,
+            maxWidth: 112,
+            padding: '2px 6px',
+            borderRadius: 8,
+            background: '#ffffff',
+            border: '1px solid rgba(255, 255, 255, 0.16)',
+            boxShadow: '0 2px 8px rgba(0, 0, 0, 0.28)',
             flexShrink: 0,
             overflow: 'hidden',
           }}
@@ -93,9 +95,9 @@ export function StudioBadge({ id, name }: StudioBadgeProps) {
             onError={() => setImgError(true)}
             style={{
               height: '100%',
-              maxHeight: 16,
+              maxHeight: 30,
               width: 'auto',
-              maxWidth: 54,
+              maxWidth: 100,
               objectFit: 'contain',
               display: 'block',
             }}
