@@ -11,6 +11,7 @@ import {
   GoogleIntegrationsStatus,
   backupToGoogleDrive,
   disconnectGoogleDrive,
+  exportListsToGoogleSheets,
   fetchGoogleIntegrationsStatus,
   restoreFromGoogleDrive,
 } from '../../api/googleWorkspace'
@@ -47,6 +48,7 @@ export function SettingsDataTab({
 }: SettingsDataTabProps) {
   const [gStatus, setGStatus] = useState<GoogleIntegrationsStatus | null>(null)
   const [driveBusy, setDriveBusy] = useState(false)
+  const [sheetsBusy, setSheetsBusy] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -128,11 +130,13 @@ export function SettingsDataTab({
               ...prev,
               drive_connected: false,
               calendar_connected: false,
+              sheets_connected: false,
+              tasks_connected: false,
               last_drive_backup_at: '',
             }
           : prev
       )
-      showToast('Интеграция Google Диска и Календаря отключена', 'info')
+      showToast('Интеграции Google отключены', 'info')
     } catch (err) {
       showToast(
         err instanceof Error ? err.message : 'Не удалось отключить Google',
@@ -140,6 +144,33 @@ export function SettingsDataTab({
       )
     } finally {
       setDriveBusy(false)
+    }
+  }
+
+  const handleSheetsExport = async () => {
+    if (sheetsBusy) return
+    setSheetsBusy(true)
+    try {
+      const res = await exportListsToGoogleSheets()
+      if (res.needs_connect && res.connect_url) {
+        window.location.href = res.connect_url
+        return
+      }
+      setGStatus((prev) => (prev ? { ...prev, sheets_connected: true } : prev))
+      showToast(
+        `Таблица создана: аниме ${res.anime_count ?? 0}, манга ${res.manga_count ?? 0}`,
+        'success'
+      )
+      if (res.spreadsheet_url) {
+        window.open(res.spreadsheet_url, '_blank', 'noopener,noreferrer')
+      }
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : 'Ошибка экспорта в Google Таблицы',
+        'error'
+      )
+    } finally {
+      setSheetsBusy(false)
     }
   }
 
@@ -369,6 +400,40 @@ export function SettingsDataTab({
                 <span>Подключить Диск</span>
               </a>
             )}
+          </div>
+        </div>
+      </div>
+
+      {/* Google Sheets List Export */}
+      <div className="mx-set-card">
+        <div className="mx-set-row">
+          <div className="mx-set-row-info">
+            <div className="mx-set-row-title">
+              <span>Экспорт списков в Google Таблицы</span>
+              {gStatus?.sheets_connected && (
+                <span className="mx-set-badge">Подключён</span>
+              )}
+            </div>
+            <div className="mx-set-row-desc">
+              {!gStatus?.enabled
+                ? 'Google OAuth не настроен на сервере'
+                : !gStatus?.authenticated
+                  ? 'Войдите в аккаунт, чтобы выгрузить ваши списки аниме и манги в Google Таблицу'
+                  : 'Создаёт аккуратную Google Таблицу с вкладками «Аниме» и «Манга», оценками, прогрессом и заметками'}
+            </div>
+          </div>
+          <div className="mx-set-actions-inline">
+            <button
+              type="button"
+              className="mx-set-btn-secondary"
+              disabled={
+                sheetsBusy || !gStatus?.enabled || !gStatus?.authenticated
+              }
+              onClick={handleSheetsExport}
+            >
+              <i className="ti ti-table-export" />
+              <span>{sheetsBusy ? 'Создание…' : 'Выгрузить в Таблицу'}</span>
+            </button>
           </div>
         </div>
       </div>

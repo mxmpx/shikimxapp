@@ -503,6 +503,29 @@ def get_system_status():
     return jsonify(payload)
 
 
+@about_bp.route("/api/system/pagespeed", methods=["GET"])
+@api_route
+def get_system_pagespeed():
+    """Run Google PageSpeed Insights audit for https://shikimxapp.online."""
+    from services.google_cloud_ai_service import fetch_pagespeed_insights
+
+    strategy = (request.args.get("strategy") or "mobile").strip().lower()
+    force_refresh = request.args.get("refresh") in ("1", "true", "yes")
+    return jsonify(fetch_pagespeed_insights(strategy=strategy, force_refresh=force_refresh))
+
+
+@about_bp.route("/api/remote_config", methods=["GET"])
+@api_route
+def get_client_remote_config():
+    """Return live Remote Config for Web, Android, and Desktop clients."""
+    from services.google_cloud_ai_service import get_remote_config
+
+    info = load_app_info()
+    resp = jsonify(get_remote_config(info.get("version") or "2.19.0"))
+    resp.headers["Cache-Control"] = "public, max-age=300"
+    return resp
+
+
 _LEGAL_STYLE = """
 <style>
   body { margin: 0; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; background: #0c0d14; color: #e2e8f0; line-height: 1.65; }
@@ -542,8 +565,8 @@ def privacy_policy():
     <p>При входе через Google мы получаем только базовый профиль (<code>openid</code>, <code>email</code>, <code>profile</code>: идентификатор аккаунта, имя, email и URL аватара) для создания локального профиля и хранения ваших списков аниме и манги.</p>
     <h2>2. Google Диск (резервное копирование)</h2>
     <p>При явном подключении Google Диска используется ограниченный доступ <code>drive.appdata</code> — приложение может читать и записывать только собственный файл резервной копии в скрытой папке приложения и не имеет доступа к другим файлам на вашем Диске.</p>
-    <h2>3. Google Календарь</h2>
-    <p>При явном подключении Google Календаря используется доступ <code>calendar.events</code> исключительно для создания напоминаний о выходе новых серий выбранных вами аниме.</p>
+    <h2>3. Google Календарь, Таблицы и Задачи</h2>
+    <p>При явном подключении используются ограниченные разрешения <code>calendar.events</code> (напоминания о выходе новых серий), <code>spreadsheets</code> (экспорт ваших списков аниме и манги в Google Таблицу) и <code>tasks</code> (добавление тайтлов в Google Задачи).</p>
     <h2>4. Push-уведомления (Firebase Cloud Messaging)</h2>
     <p>При включении Web Push сохраняется технический токен браузера для отправки уведомлений о выходе новых серий. Вы можете отключить уведомления в любой момент в настройках.</p>
     <h2>5. Хранение и удаление данных</h2>

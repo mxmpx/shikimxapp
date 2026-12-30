@@ -4,7 +4,11 @@ import { StudioLogosStrip } from './StudioBadge'
 import { useToast } from '../../context/ToastContext'
 import { SectionLabel, Pill } from '../AnimeModalIcons'
 import { sanitizeHtml } from '../../utils/sanitizeHtml'
-import { addEpisodeToGoogleCalendar } from '../../api/googleWorkspace'
+import {
+  addAnimeToGoogleTasks,
+  addEpisodeToGoogleCalendar,
+  translateWithGemini,
+} from '../../api/googleWorkspace'
 import {
   formatFranchise,
   formatKind,
@@ -80,6 +84,76 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
   const [showAllAltNames, setShowAllAltNames] = useState(false)
   const [calendarBusy, setCalendarBusy] = useState(false)
   const [calendarAdded, setCalendarAdded] = useState(false)
+  const [tasksBusy, setTasksBusy] = useState(false)
+  const [tasksAdded, setTasksAdded] = useState(false)
+  const [aiTranslation, setAiTranslation] = useState<string | null>(null)
+  const [translating, setTranslating] = useState(false)
+  const [showTranslated, setShowTranslated] = useState(true)
+
+  const handleAddToGoogleTasks = async () => {
+    if (tasksBusy) return
+    setTasksBusy(true)
+    try {
+      const nextEp =
+        typeof anime.episodes_aired === 'number' && anime.episodes_aired > 0
+          ? anime.episodes_aired + 1
+          : undefined
+      const res = await addAnimeToGoogleTasks({
+        anime_id: anime.id,
+        title: anime.russian || anime.name || 'Аниме',
+        next_episode_at: anime.next_episode_at || '',
+        episode: isOngoingAnime ? nextEp : undefined,
+      })
+      if (res.needs_connect && res.connect_url) {
+        window.location.href = res.connect_url
+        return
+      }
+      setTasksAdded(true)
+      showToast('Добавлено в Google Задачи!', 'success')
+    } catch (err) {
+      showToast(
+        err instanceof Error
+          ? err.message
+          : 'Не удалось добавить в Google Задачи',
+        'error'
+      )
+    } finally {
+      setTasksBusy(false)
+    }
+  }
+
+  const isMostlyNonRussian = useMemo(() => {
+    const plain = (anime.description || '').replace(/<[^>]+>/g, ' ').trim()
+    if (plain.length < 30) return false
+    const latinCount = (plain.match(/[a-zA-Z]/g) || []).length
+    const cyrCount = (plain.match(/[а-яА-ЯёЁ]/g) || []).length
+    return (
+      latinCount > 25 && cyrCount / Math.max(1, latinCount + cyrCount) < 0.2
+    )
+  }, [anime.description])
+
+  const handleTranslateDescription = async () => {
+    if (translating) return
+    if (aiTranslation) {
+      setShowTranslated((v) => !v)
+      return
+    }
+    setTranslating(true)
+    try {
+      const res = await translateWithGemini(anime.description || '', 'ru')
+      setAiTranslation(res.translated)
+      setShowTranslated(true)
+      setShowFullDesc(true)
+      showToast('Описание переведено через Gemini', 'success')
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : 'Не удалось перевести описание',
+        'error'
+      )
+    } finally {
+      setTranslating(false)
+    }
+  }
 
   const isOngoingAnime =
     String(anime.status || '').toLowerCase() === 'ongoing' ||
@@ -232,26 +306,53 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
               ИНФОРМАЦИЯ О ТАЙТЛЕ
             </SectionLabel>
           </div>
-          {isOngoingAnime && (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              flexWrap: 'wrap',
+            }}
+          >
+            {isOngoingAnime && (
+              <button
+                type="button"
+                className="mx-set-btn-secondary"
+                disabled={calendarBusy}
+                onClick={handleAddToGoogleCalendar}
+                title="Добавить напоминание о выходе новых серий в Google Календарь"
+              >
+                <i
+                  className={`ti ${calendarAdded ? 'ti-calendar-check' : 'ti-calendar-plus'}`}
+                />
+                <span>
+                  {calendarBusy
+                    ? 'Добавление…'
+                    : calendarAdded
+                      ? 'В календаре'
+                      : 'В Google Календарь'}
+                </span>
+              </button>
+            )}
             <button
               type="button"
               className="mx-set-btn-secondary"
-              disabled={calendarBusy}
-              onClick={handleAddToGoogleCalendar}
-              title="Добавить напоминание о выходе новых серий в Google Календарь"
+              disabled={tasksBusy}
+              onClick={handleAddToGoogleTasks}
+              title="Добавить тайтл в Google Задачи (посмотреть позже)"
             >
               <i
-                className={`ti ${calendarAdded ? 'ti-calendar-check' : 'ti-calendar-plus'}`}
+                className={`ti ${tasksAdded ? 'ti-checkbox' : 'ti-list-check'}`}
               />
               <span>
-                {calendarBusy
+                {tasksBusy
                   ? 'Добавление…'
-                  : calendarAdded
-                    ? 'В календаре'
-                    : 'В Google Календарь'}
+                  : tasksAdded
+                    ? 'В задачах'
+                    : 'В Google Задачи'}
               </span>
             </button>
-          )}
+          </div>
         </div>
 
         {/* 2-Column Responsive Specs Grid */}
@@ -534,24 +635,72 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
             padding: '20px 24px',
           }}
         >
-          <SectionLabel icon="ti ti-align-left">ОПИСАНИЕ СЮЖЕТА</SectionLabel>
           <div
             style={{
-              color: 'var(--text-muted)',
-              fontSize: 14.5,
-              lineHeight: 1.88,
-              maxHeight: showFullDesc ? 'none' : 128,
-              overflow: 'hidden',
-              position: 'relative',
-              maskImage: showFullDesc
-                ? 'none'
-                : 'linear-gradient(to bottom, #000 52%, transparent 100%)',
-              WebkitMaskImage: showFullDesc
-                ? 'none'
-                : 'linear-gradient(to bottom, #000 52%, transparent 100%)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+              flexWrap: 'wrap',
+              marginBottom: 10,
             }}
-            dangerouslySetInnerHTML={{ __html: safeDescription }}
-          />
+          >
+            <SectionLabel icon="ti ti-align-left" style={{ marginBottom: 0 }}>
+              ОПИСАНИЕ СЮЖЕТА
+            </SectionLabel>
+            {(isMostlyNonRussian || aiTranslation) && (
+              <button
+                type="button"
+                className="mx-set-btn-secondary"
+                disabled={translating}
+                onClick={handleTranslateDescription}
+                style={{ fontSize: 12, padding: '5px 10px' }}
+              >
+                <i
+                  className={`ti ${translating ? 'ti-loader animate-spin' : 'ti-language'}`}
+                />
+                <span>
+                  {translating
+                    ? 'Перевод…'
+                    : aiTranslation
+                      ? showTranslated
+                        ? 'Показать оригинал'
+                        : 'Показать перевод (Gemini)'
+                      : 'Перевести на русский (Gemini)'}
+                </span>
+              </button>
+            )}
+          </div>
+          {aiTranslation && showTranslated ? (
+            <div
+              style={{
+                color: 'var(--text-muted)',
+                fontSize: 14.5,
+                lineHeight: 1.88,
+                whiteSpace: 'pre-line',
+              }}
+            >
+              {aiTranslation}
+            </div>
+          ) : (
+            <div
+              style={{
+                color: 'var(--text-muted)',
+                fontSize: 14.5,
+                lineHeight: 1.88,
+                maxHeight: showFullDesc ? 'none' : 128,
+                overflow: 'hidden',
+                position: 'relative',
+                maskImage: showFullDesc
+                  ? 'none'
+                  : 'linear-gradient(to bottom, #000 52%, transparent 100%)',
+                WebkitMaskImage: showFullDesc
+                  ? 'none'
+                  : 'linear-gradient(to bottom, #000 52%, transparent 100%)',
+              }}
+              dangerouslySetInnerHTML={{ __html: safeDescription }}
+            />
+          )}
           <button
             onClick={() => setShowFullDesc(!showFullDesc)}
             className="touch-btn"

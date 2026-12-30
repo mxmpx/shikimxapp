@@ -24,9 +24,13 @@ GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 DRIVE_FILES_URL = "https://www.googleapis.com/drive/v3/files"
 DRIVE_UPLOAD_URL = "https://www.googleapis.com/upload/drive/v3/files"
 CALENDAR_EVENTS_URL = "https://www.googleapis.com/calendar/v3/calendars/primary/events"
+SHEETS_API_URL = "https://sheets.googleapis.com/v4/spreadsheets"
+TASKS_API_URL = "https://tasks.googleapis.com/tasks/v1/lists/@default/tasks"
 
 DRIVE_APPDATA_SCOPE = "https://www.googleapis.com/auth/drive.appdata"
 CALENDAR_EVENTS_SCOPE = "https://www.googleapis.com/auth/calendar.events"
+SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets"
+TASKS_SCOPE = "https://www.googleapis.com/auth/tasks"
 BACKUP_FILENAME = "shikimx_backup_v1.json"
 
 
@@ -44,6 +48,8 @@ def get_google_integration_status(db_user_id: Optional[int]) -> Dict[str, Any]:
             "authenticated": False,
             "drive_connected": False,
             "calendar_connected": False,
+            "sheets_connected": False,
+            "tasks_connected": False,
             "last_drive_backup_at": "",
         }
 
@@ -58,6 +64,8 @@ def get_google_integration_status(db_user_id: Optional[int]) -> Dict[str, Any]:
             "authenticated": True,
             "drive_connected": False,
             "calendar_connected": False,
+            "sheets_connected": False,
+            "tasks_connected": False,
             "last_drive_backup_at": "",
         }
 
@@ -67,6 +75,8 @@ def get_google_integration_status(db_user_id: Optional[int]) -> Dict[str, Any]:
         "authenticated": True,
         "drive_connected": DRIVE_APPDATA_SCOPE in scopes,
         "calendar_connected": CALENDAR_EVENTS_SCOPE in scopes,
+        "sheets_connected": SHEETS_SCOPE in scopes,
+        "tasks_connected": TASKS_SCOPE in scopes,
         "last_drive_backup_at": row["last_drive_backup_at"] or "",
     }
 
@@ -501,4 +511,182 @@ def add_episode_to_google_calendar(
         "html_link": ev.get("htmlLink") or "",
         "summary": summary,
         "start": start_dt.isoformat(),
+    }
+
+
+_STATUS_RU = {
+    "watching": "Смотрю",
+    "completed": "Просмотрено",
+    "planned": "В планах",
+    "on_hold": "Отложено",
+    "dropped": "Брошено",
+    "rewatching": "Пересматриваю",
+}
+
+
+def export_lists_to_google_sheets(db_user_id: int) -> Dict[str, Any]:
+    """Create a formatted Google Spreadsheet with the user's anime & manga lists."""
+    token, err = get_valid_google_access_token(db_user_id, SHEETS_SCOPE)
+    if err or not token:
+        return {"needs_connect": True}
+
+    conn = get_connection()
+    rates = conn.execute(
+        """
+        SELECT r.target_id, r.target_type, r.status, r.score, r.episodes,
+               r.chapters, r.volumes, r.text, r.updated_at,
+               t.russian AS cached_ru, t.name AS cached_en
+        FROM local_user_rates r
+        LEFT JOIN anime_ru_titles t ON t.mal_id = r.target_id
+        WHERE r.user_id = ?
+        ORDER BY r.updated_at DESC
+        """,
+        (int(db_user_id),),
+    ).fetchall()
+
+    anime_rows: List[List[Any]] = [
+        ["ID", "Название", "Статус", "Оценка", "Серии", "Заметка", "Ссылка"]
+    ]
+    manga_rows: List[List[Any]] = [
+        ["ID", "Название", "Статус", "Оценка", "Главы", "Тома", "Заметка", "Ссылка"]
+    ]
+
+    for r in rates:
+        tid = int(r["target_id"])
+        ttype = str(r["target_type"] or "Anime")
+        title = (r["cached_ru"] or r["cached_en"] or f"Тайтл #{tid}").strip()
+        status_label = _STATUS_RU.get(str(r["status"] or ""), str(r["status"] or ""))
+        score = int(r["score"] or 0) or ""
+        note = str(r["text"] or "")
+        if ttype.lower() == "manga":
+            manga_rows.append([
+                tid,
+                title,
+                status_label,
+                score,
+                int(r["chapters"] or 0),
+                int(r["volumes"] or 0),
+                note,
+                f"https://shikimxapp.online/mangas/{tid}",
+            ])
+        else:
+            anime_rows.append([
+                tid,
+                title,
+                status_label,
+                score,
+                int(r["episodes"] or 0),
+                note,
+                f"https://shikimxapp.online/animes/{tid}",
+            ])
+
+    date_str = datetime.now(timezone.utc).strftime("%d.%m.%Y")
+    create_body = {
+        "properties": {"title": f"Shiki MX App — Мои списки ({date_str})"},
+        "sheets": [
+            {
+                "properties": {
+                    "title": "Аниме",
+                    "gridProperties": {"frozenRowCount": 1},
+                }
+            },
+            {
+                "properties": {
+                    "title": "Манга",
+                    "gridProperties": {"frozenRowCount": 1},
+                }
+            },
+        ],
+    }
+
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Content-Type": "application/json",
+    }
+    resp = requests.post(SHEETS_API_URL, headers=headers, json=create_body, timeout=15)
+    if resp.status_code not in (200, 201):
+        logger.warning("Sheets create failed (%s): %s", resp.status_code, resp.text[:250])
+        raise AppError(
+            "Не удалось создать Google Таблицу (проверьте, включён ли Google Sheets API)",
+            502,
+        )
+
+    sheet_data = resp.json() or {}
+    spreadsheet_id = str(sheet_data.get("spreadsheetId") or "")
+    spreadsheet_url = str(sheet_data.get("spreadsheetUrl") or "")
+
+    if spreadsheet_id:
+        batch_body = {
+            "valueInputOption": "USER_ENTERED",
+            "data": [
+                {"range": "'Аниме'!A1", "values": anime_rows},
+                {"range": "'Манга'!A1", "values": manga_rows},
+            ],
+        }
+        upd = requests.post(
+            f"{SHEETS_API_URL}/{spreadsheet_id}/values:batchUpdate",
+            headers=headers,
+            json=batch_body,
+            timeout=15,
+        )
+        if upd.status_code not in (200, 201):
+            logger.warning("Sheets batchUpdate failed (%s): %s", upd.status_code, upd.text[:200])
+
+    return {
+        "success": True,
+        "spreadsheet_id": spreadsheet_id,
+        "spreadsheet_url": spreadsheet_url,
+        "anime_count": len(anime_rows) - 1,
+        "manga_count": len(manga_rows) - 1,
+    }
+
+
+def add_anime_to_google_tasks(
+    db_user_id: int,
+    anime_id: int,
+    title: str,
+    next_episode_at: str = "",
+    episode: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Add an anime watch reminder to the user's default Google Tasks list."""
+    token, err = get_valid_google_access_token(db_user_id, TASKS_SCOPE)
+    if err or not token:
+        return {"needs_connect": True}
+
+    ep_suffix = f" — {episode} серия" if episode else ""
+    task_title = f"🎬 Посмотреть: {title}{ep_suffix}"
+    task_body: Dict[str, Any] = {
+        "title": task_title,
+        "notes": f"Смотреть в Shiki MX: https://shikimxapp.online/animes/{anime_id}",
+    }
+    if next_episode_at:
+        try:
+            dt = datetime.fromisoformat(next_episode_at.replace("Z", "+00:00"))
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            task_body["due"] = dt.astimezone(timezone.utc).strftime("%Y-%m-%dT00:00:00.000Z")
+        except Exception:
+            pass
+
+    resp = requests.post(
+        TASKS_API_URL,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json",
+        },
+        json=task_body,
+        timeout=12,
+    )
+    if resp.status_code not in (200, 201):
+        logger.warning("Google Tasks create failed (%s): %s", resp.status_code, resp.text[:250])
+        raise AppError(
+            "Не удалось добавить задачу в Google Задачи (проверьте, включён ли Google Tasks API)",
+            502,
+        )
+
+    created = resp.json() or {}
+    return {
+        "success": True,
+        "task_id": created.get("id") or "",
+        "title": task_title,
     }

@@ -1,6 +1,10 @@
 import React, { useState, useEffect } from 'react'
 import { CatalogItem } from '../types/anime'
 import { fetchRecommendations } from '../api/client'
+import {
+  AiRecommendationItem,
+  recommendWithGemini,
+} from '../api/googleWorkspace'
 import { AnimeCard } from '../components/AnimeCard'
 
 interface RecommendationsViewProps {
@@ -14,6 +18,28 @@ export function RecommendationsView({ onOpenAnime }: RecommendationsViewProps) {
   const [error, setError] = useState<string | null>(null)
   const [page, setPage] = useState(1)
   const [hasMore, setHasMore] = useState(true)
+  const [aiPrompt, setAiPrompt] = useState('')
+  const [aiLoading, setAiLoading] = useState(false)
+  const [aiError, setAiError] = useState<string | null>(null)
+  const [aiResults, setAiResults] = useState<AiRecommendationItem[]>([])
+
+  const runAiRecommend = async (customPrompt?: string) => {
+    const q = (customPrompt ?? aiPrompt).trim()
+    if (!q || aiLoading) return
+    if (customPrompt) setAiPrompt(customPrompt)
+    setAiLoading(true)
+    setAiError(null)
+    try {
+      const list = await recommendWithGemini(q, 6)
+      setAiResults(list)
+    } catch (err) {
+      setAiError(
+        err instanceof Error ? err.message : 'Не удалось получить подборку ИИ'
+      )
+    } finally {
+      setAiLoading(false)
+    }
+  }
 
   const loadRecommendations = async (pageNum = 1, append = false) => {
     if (append) {
@@ -100,9 +126,133 @@ export function RecommendationsView({ onOpenAnime }: RecommendationsViewProps) {
             Рекомендации аниме
           </h2>
           <div style={{ fontSize: 13, color: 'var(--text-dim)', marginTop: 2 }}>
-            Подборки на основе ваших оценок и популярных тайтлов
+            Подборки на основе ваших оценок, популярных тайтлов и ИИ Gemini
           </div>
         </div>
+      </div>
+
+      {/* Gemini AI Recommendations & Plot Search */}
+      <div
+        className="mx-set-card"
+        style={{ marginBottom: 24, padding: '16px 18px' }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            marginBottom: 10,
+            fontSize: 14,
+            fontWeight: 700,
+            color: 'var(--text-primary)',
+          }}
+        >
+          <i className="ti ti-sparkles" style={{ color: 'var(--accent)' }} />
+          <span>ИИ-подбор и поиск аниме по сюжету (Gemini)</span>
+        </div>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            void runAiRecommend()
+          }}
+          style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}
+        >
+          <input
+            type="text"
+            className="mx2-input"
+            style={{ flex: '1 1 260px' }}
+            placeholder="Например: мрачное аниме до 24 серий как Атака титанов, или опишите сюжет…"
+            value={aiPrompt}
+            onChange={(e) => setAiPrompt(e.target.value)}
+            maxLength={400}
+          />
+          <button
+            type="submit"
+            className="mx-set-btn-secondary"
+            disabled={aiLoading || !aiPrompt.trim()}
+          >
+            <i
+              className={`ti ${aiLoading ? 'ti-loader animate-spin' : 'ti-wand'}`}
+            />
+            <span>{aiLoading ? 'Подбираем…' : 'Подобрать'}</span>
+          </button>
+        </form>
+        <div
+          style={{
+            display: 'flex',
+            gap: 6,
+            flexWrap: 'wrap',
+            marginTop: 10,
+          }}
+        >
+          {[
+            'Похожее на мои лучшие аниме',
+            'Короткое аниме до 12 серий с сильным сюжетом',
+            'Тёмное фэнтези без лишнего фансервиса',
+          ].map((preset) => (
+            <button
+              key={preset}
+              type="button"
+              className="mx-set-btn-ghost"
+              style={{ fontSize: 11.5, padding: '4px 10px' }}
+              disabled={aiLoading}
+              onClick={() => void runAiRecommend(preset)}
+            >
+              {preset}
+            </button>
+          ))}
+        </div>
+
+        {aiError && (
+          <div style={{ marginTop: 10, fontSize: 12.5, color: '#f87171' }}>
+            {aiError}
+          </div>
+        )}
+
+        {aiResults.length > 0 && (
+          <div style={{ marginTop: 16 }}>
+            <div className="responsive-card-grid">
+              {aiResults.map((rec, idx) => (
+                <div
+                  key={`${rec.title_en}-${idx}`}
+                  style={{ display: 'flex', flexDirection: 'column', gap: 6 }}
+                >
+                  {rec.anime ? (
+                    <AnimeCard
+                      anime={rec.anime as CatalogItem}
+                      onSelect={onOpenAnime}
+                    />
+                  ) : (
+                    <div
+                      style={{
+                        padding: 14,
+                        borderRadius: 12,
+                        background: 'var(--subtle-bg)',
+                        border: '1px solid var(--card-border)',
+                        fontWeight: 600,
+                        fontSize: 13.5,
+                      }}
+                    >
+                      {rec.title_ru}
+                    </div>
+                  )}
+                  {rec.reason && (
+                    <div
+                      style={{
+                        fontSize: 11.5,
+                        lineHeight: 1.4,
+                        color: 'var(--text-dim)',
+                        padding: '0 2px',
+                      }}
+                    >
+                      {rec.reason}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {loading ? (

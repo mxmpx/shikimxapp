@@ -1,5 +1,10 @@
-import React from 'react'
+import React, { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useToast } from '../../context/ToastContext'
+import {
+  YoutubeTrailerResult,
+  fetchYoutubeTrailer,
+} from '../../api/googleWorkspace'
 import { ShikimoriIcon, KinopoiskIcon, MalIcon } from '../AnimeModalIcons'
 
 interface AnimeSidebarHeaderProps {
@@ -35,6 +40,34 @@ export const AnimeSidebarHeader: React.FC<AnimeSidebarHeaderProps> = ({
   onStartWatching,
 }) => {
   const { showToast } = useToast()
+  const [ytTrailer, setYtTrailer] = useState<YoutubeTrailerResult | null>(null)
+  const [ytLoading, setYtLoading] = useState(false)
+  const [ytModalOpen, setYtModalOpen] = useState(false)
+
+  const handleFindYoutubeTrailer = async () => {
+    if (ytLoading) return
+    if (ytTrailer?.found && ytTrailer.embed_url) {
+      setYtModalOpen(true)
+      return
+    }
+    setYtLoading(true)
+    try {
+      const res = await fetchYoutubeTrailer(animeId, title)
+      setYtTrailer(res)
+      if (res.found && res.embed_url) {
+        setYtModalOpen(true)
+      } else {
+        showToast(
+          res.reason || 'Официальный трейлер на YouTube не найден',
+          'info'
+        )
+      }
+    } catch {
+      showToast('Не удалось найти трейлер на YouTube', 'error')
+    } finally {
+      setYtLoading(false)
+    }
+  }
 
   const combinedScore =
     shikiScore && shikiScore !== '—'
@@ -352,7 +385,7 @@ export const AnimeSidebarHeader: React.FC<AnimeSidebarHeaderProps> = ({
           </button>
         )}
 
-        {firstTrailerUrl && (
+        {firstTrailerUrl ? (
           <a
             href={firstTrailerUrl}
             target="_blank"
@@ -383,7 +416,129 @@ export const AnimeSidebarHeader: React.FC<AnimeSidebarHeaderProps> = ({
             />
             <span>Смотреть трейлер</span>
           </a>
+        ) : (
+          <button
+            type="button"
+            disabled={ytLoading}
+            onClick={handleFindYoutubeTrailer}
+            style={{
+              width: '100%',
+              padding: '11px 14px',
+              borderRadius: 12,
+              fontWeight: 600,
+              fontSize: 12.5,
+              cursor: ytLoading ? 'wait' : 'pointer',
+              background: 'rgba(255, 255, 255, 0.05)',
+              border: '1px solid var(--input-border)',
+              color: 'var(--text-primary)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 8,
+              boxSizing: 'border-box',
+              opacity: ytLoading ? 0.7 : 1,
+            }}
+          >
+            <i
+              className={`ti ${ytLoading ? 'ti-loader animate-spin' : 'ti-brand-youtube'}`}
+              style={{ fontSize: 16, color: '#ef4444' }}
+            />
+            <span>{ytLoading ? 'Поиск трейлера…' : 'Трейлер на YouTube'}</span>
+          </button>
         )}
+
+        {ytModalOpen &&
+          ytTrailer?.found &&
+          ytTrailer.embed_url &&
+          createPortal(
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label={ytTrailer.title || 'Трейлер на YouTube'}
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setYtModalOpen(false)
+              }}
+              style={{
+                position: 'fixed',
+                inset: 0,
+                zIndex: 1200,
+                background: 'rgba(6, 8, 14, 0.82)',
+                backdropFilter: 'blur(10px)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: 16,
+              }}
+            >
+              <div
+                style={{
+                  width: '100%',
+                  maxWidth: 880,
+                  background: 'var(--modal-bg)',
+                  border: '1px solid var(--card-border)',
+                  borderRadius: 16,
+                  overflow: 'hidden',
+                  boxShadow: '0 24px 64px rgba(0,0,0,0.7)',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 12,
+                    padding: '12px 16px',
+                    borderBottom: '1px solid var(--border-sub)',
+                  }}
+                >
+                  <div
+                    style={{
+                      fontSize: 13.5,
+                      fontWeight: 600,
+                      color: 'var(--text-primary)',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {ytTrailer.title}
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Закрыть трейлер"
+                    onClick={() => setYtModalOpen(false)}
+                    style={{
+                      width: 32,
+                      height: 32,
+                      borderRadius: 8,
+                      border: '1px solid var(--border-subtle)',
+                      background: 'rgba(255,255,255,0.05)',
+                      color: 'var(--text-muted)',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <i className="ti ti-x" />
+                  </button>
+                </div>
+                <div style={{ position: 'relative', aspectRatio: '16/9' }}>
+                  <iframe
+                    src={ytTrailer.embed_url}
+                    title={ytTrailer.title || 'YouTube трейлер'}
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      width: '100%',
+                      height: '100%',
+                      border: 0,
+                    }}
+                  />
+                </div>
+              </div>
+            </div>,
+            document.body
+          )}
 
         <div
           style={{

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { PageSpeedResult, fetchPageSpeedInsights } from '../api/googleWorkspace'
 
 type ServiceState = 'operational' | 'degraded' | 'down' | 'standby'
 
@@ -105,6 +106,31 @@ export function StatusView() {
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [psiStrategy, setPsiStrategy] = useState<'mobile' | 'desktop'>('mobile')
+  const [psiLoading, setPsiLoading] = useState(false)
+  const [psiError, setPsiError] = useState<string | null>(null)
+  const [psiData, setPsiData] = useState<PageSpeedResult | null>(null)
+
+  const runPageSpeed = useCallback(
+    async (strategy: 'mobile' | 'desktop', force = false) => {
+      setPsiStrategy(strategy)
+      setPsiLoading(true)
+      setPsiError(null)
+      try {
+        const res = await fetchPageSpeedInsights(strategy, force)
+        setPsiData(res)
+      } catch (err) {
+        setPsiError(
+          err instanceof Error
+            ? err.message
+            : 'Не удалось выполнить аудит PageSpeed Insights'
+        )
+      } finally {
+        setPsiLoading(false)
+      }
+    },
+    []
+  )
 
   const loadStatus = useCallback(async (force = false) => {
     if (force) setRefreshing(true)
@@ -495,6 +521,185 @@ export function StatusView() {
           </div>
         </>
       )}
+
+      {/* PageSpeed Insights (Lighthouse) Card */}
+      <section
+        style={{
+          marginTop: 26,
+          padding: '18px 20px',
+          borderRadius: 16,
+          background: 'var(--card-bg)',
+          border: '1px solid var(--card-border)',
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+          }}
+        >
+          <div>
+            <div
+              style={{
+                fontSize: 15,
+                fontWeight: 700,
+                color: 'var(--text-primary)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+              }}
+            >
+              <i className="ti ti-gauge" style={{ color: 'var(--accent)' }} />
+              <span>PageSpeed Insights (Lighthouse)</span>
+            </div>
+            <div
+              style={{
+                fontSize: 12,
+                color: 'var(--text-dim)',
+                marginTop: 2,
+              }}
+            >
+              Проверка производительности, доступности и Core Web Vitals для
+              shikimxapp.online
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <button
+              type="button"
+              className={
+                psiStrategy === 'mobile'
+                  ? 'mx-set-btn-secondary'
+                  : 'mx-set-btn-ghost'
+              }
+              disabled={psiLoading}
+              onClick={() => void runPageSpeed('mobile', false)}
+            >
+              <i className="ti ti-device-mobile" />
+              <span>Mobile</span>
+            </button>
+            <button
+              type="button"
+              className={
+                psiStrategy === 'desktop'
+                  ? 'mx-set-btn-secondary'
+                  : 'mx-set-btn-ghost'
+              }
+              disabled={psiLoading}
+              onClick={() => void runPageSpeed('desktop', false)}
+            >
+              <i className="ti ti-device-desktop" />
+              <span>Desktop</span>
+            </button>
+            <button
+              type="button"
+              className="mx-action"
+              disabled={psiLoading}
+              onClick={() => void runPageSpeed(psiStrategy, Boolean(psiData))}
+              style={{ padding: '7px 14px', borderRadius: 10 }}
+            >
+              <i
+                className={`ti ${psiLoading ? 'ti-loader animate-spin' : 'ti-player-play'}`}
+              />
+              <span>
+                {psiLoading
+                  ? 'Анализ…'
+                  : psiData
+                    ? 'Обновить'
+                    : 'Проверить скорость'}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {psiError && (
+          <div style={{ marginTop: 12, fontSize: 13, color: '#f87171' }}>
+            {psiError}
+          </div>
+        )}
+
+        {psiData && (
+          <div style={{ marginTop: 16 }}>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
+                gap: 10,
+              }}
+            >
+              {(
+                [
+                  ['Скорость', psiData.scores.performance],
+                  ['Доступность', psiData.scores.accessibility],
+                  ['Практики', psiData.scores.best_practices],
+                  ['SEO', psiData.scores.seo],
+                ] as const
+              ).map(([label, score]) => {
+                const color =
+                  score === null
+                    ? '#94a3b8'
+                    : score >= 90
+                      ? '#34d399'
+                      : score >= 50
+                        ? '#fbbf24'
+                        : '#f87171'
+                return (
+                  <div
+                    key={label}
+                    style={{
+                      padding: '12px 14px',
+                      borderRadius: 12,
+                      background: 'var(--subtle-bg)',
+                      border: '1px solid var(--border-subtle)',
+                      textAlign: 'center',
+                    }}
+                  >
+                    <div
+                      style={{
+                        fontSize: 22,
+                        fontWeight: 800,
+                        color,
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      {score ?? '—'}
+                    </div>
+                    <div
+                      style={{
+                        fontSize: 12,
+                        color: 'var(--text-dim)',
+                        marginTop: 2,
+                      }}
+                    >
+                      {label}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: 10,
+                marginTop: 12,
+                fontSize: 12,
+                color: 'var(--text-muted)',
+                fontFamily: 'monospace',
+              }}
+            >
+              <span>FCP: {psiData.metrics.fcp}</span>
+              <span>LCP: {psiData.metrics.lcp}</span>
+              <span>CLS: {psiData.metrics.cls}</span>
+              <span>TBT: {psiData.metrics.tbt}</span>
+              <span>SI: {psiData.metrics.si}</span>
+            </div>
+          </div>
+        )}
+      </section>
     </div>
   )
 }
