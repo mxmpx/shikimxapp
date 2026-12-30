@@ -1,4 +1,4 @@
-const CACHE_NAME = 'shikimx-v16-full-site-turbo';
+const CACHE_NAME = 'shikimx-v17-full-site-turbo';
 const FONT_CACHE_NAME = 'shikimx-fonts-v1';
 const IMAGE_CACHE_NAME = 'shikimx-images-v2';
 const API_CACHE_NAME = 'shikimx-api-v2';
@@ -82,6 +82,7 @@ self.addEventListener('fetch', event => {
     requestUrl.pathname.startsWith('/api/settings') ||
     requestUrl.pathname.startsWith('/api/push') ||
     requestUrl.pathname.startsWith('/api/google') ||
+    requestUrl.pathname.startsWith('/api/system/status') ||
     requestUrl.pathname.startsWith('/api/continue_watching') ||
     requestUrl.pathname.startsWith('/api/tab/rates') ||
     requestUrl.pathname.startsWith('/api/tab/favourites') ||
@@ -128,14 +129,11 @@ self.addEventListener('fetch', event => {
   // Cache-First with ignoreSearch: true ONLY for static asset files (bundle.css, bundle.js, etc.)
   if (
     requestUrl.pathname.startsWith('/static/dist/') ||
-    requestUrl.pathname.startsWith('/static/bundle.') ||
-    requestUrl.pathname.startsWith('/static/mobile.') ||
     requestUrl.pathname.startsWith('/static/fonts/') ||
     requestUrl.pathname.startsWith('/static/icons/') ||
     requestUrl.pathname.startsWith('/static/css/') ||
     requestUrl.pathname === '/favicon.ico' ||
-    requestUrl.pathname === '/manifest.json' ||
-    requestUrl.pathname === '/translations.txt'
+    requestUrl.pathname === '/manifest.json'
   ) {
     event.respondWith(
       caches.match(request, { ignoreSearch: true }).then(cachedResponse => {

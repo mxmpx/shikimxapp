@@ -1,0 +1,997 @@
+/* ── AnimeEnrichBlocks (MangaUpdates, VNDB, AniList Tags, WatchOrder, Sakuga) ── */
+.mx-enrich-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.mx-enrich-alert {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgb(245 158 11 / 12%);
+  border: 1px solid rgb(245 158 11 / 34%);
+  color: #fbbf24;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.mx-enrich-source-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: 14px;
+}
+
+.mx-enrich-card {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 16px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mx-enrich-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.mx-enrich-pill {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 6%);
+  border: 1px solid var(--card-border);
+  color: var(--text-muted);
+}
+
+.mx-enrich-kv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mx-enrich-kv {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12.5px;
+}
+
+.mx-enrich-k {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.mx-enrich-v {
+  color: var(--text-primary);
+  font-weight: 600;
+  text-align: right;
+}
+
+.mx-enrich-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+
+.mx-enrich-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(var(--accent-rgb), 0.45);
+  background: rgba(var(--accent-rgb), 0.16);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mx-enrich-cta:hover {
+  background: rgba(var(--accent-rgb), 0.26);
+}
+
+.mx-enrich-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--card-border);
+  background: rgb(255 255 255 / 4%);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.mx-enrich-link:hover {
+  color: var(--accent);
+  border-color: rgba(var(--accent-rgb), 0.4);
+}
+
+.mx-enrich-spoiler-btn {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  border: 1px solid rgb(245 158 11 / 32%);
+  background: rgb(245 158 11 / 10%);
+  color: #fbbf24;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mx-enrich-tags-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mx-enrich-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 4%);
+  border: 1px solid var(--card-border);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.mx-enrich-tag.spoiler {
+  border-color: rgb(245 158 11 / 35%);
+  background: rgb(245 158 11 / 10%);
+  color: #fde68a;
+}
+
+.mx-enrich-tag-rank {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-dim);
+}
+
+.mx-wo-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mx-wo-tab {
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--card-border);
+  background: rgb(255 255 255 / 3%);
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mx-wo-tab.active {
+  color: var(--accent);
+  border-color: rgba(var(--accent-rgb), 0.45);
+  background: rgba(var(--accent-rgb), 0.14);
+}
+
+.mx-wo-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mx-wo-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--card-border);
+  background: rgb(255 255 255 / 3%);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.mx-wo-step:hover {
+  border-color: rgba(var(--accent-rgb), 0.45);
+  color: var(--accent);
+}
+
+.mx-wo-step.current {
+  border-color: rgba(var(--accent-rgb), 0.65);
+  background: rgba(var(--accent-rgb), 0.16);
+  color: var(--accent);
+  font-weight: 700;
+  cursor: default;
+}
+
+.mx-wo-step-num {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 8%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10.5px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.mx-wo-step-title {
+  text-align: left;
+}
+
+.mx-sakuga-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.mx-sakuga-card {
+  border-radius: 11px;
+  overflow: hidden;
+  border: 1px solid var(--card-border);
+  background: rgb(255 255 255 / 2.5%);
+  display: flex;
+  flex-direction: column;
+  transition: border-color 0.15s ease;
+}
+
+.mx-sakuga-card.active {
+  border-color: rgba(var(--accent-rgb), 0.65);
+  background: rgba(var(--accent-rgb), 0.08);
+}
+
+.mx-sakuga-media {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: #000;
+}
+
+.mx-sakuga-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.mx-sakuga-thumb-btn {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  position: relative;
+  display: block;
+}
+
+.mx-sakuga-thumb-btn img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.mx-sakuga-play-icon {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 68%);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+}
+
+.mx-sakuga-score {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 72%);
+  color: #fbbf24;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.mx-sakuga-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 7px 9px;
+}
+
+.mx-sakuga-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+
+.mx-sakuga-tag {
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgb(255 255 255 / 5%);
+  color: var(--text-muted);
+}
+
+.mx-sakuga-ext {
+  color: var(--text-dim);
+  font-size: 13px;
+  text-decoration: none;
+  flex-shrink: 0;
+}
+
+.mx-sakuga-ext:hover {
+  color: var(--accent);
+}
+
+.mx-anime-hero-backdrop {
+  position: relative;
+  width: calc(100% + 96px);
+  height: 240px;
+  overflow: hidden;
+  margin: -28px -48px -86px;
+  pointer-events: none;
+  user-select: none;
+}
+
+.mx-anime-hero-backdrop + .modal-columns-layout {
+  position: relative;
+  z-index: 2;
+}
+
+.mx-anime-hero-backdrop-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 25%;
+  opacity: 0;
+  filter: saturate(1.1);
+  transition: opacity 0.24s ease-out;
+}
+
+.mx-anime-hero-backdrop-img.is-loaded {
+  opacity: 0.48;
+}
+
+.mx-anime-hero-backdrop-fade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgb(10 11 18 / 18%) 0%,
+    rgb(10 11 18 / 58%) 58%,
+    var(--modal-bg) 100%
+  );
+}
+
+.mx-anime-hero-clearlogo {
+  position: absolute;
+  right: 120px;
+  bottom: 54px;
+  max-height: 168px;
+  max-width: 440px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  object-position: right center;
+  filter: drop-shadow(0 6px 22px rgb(0 0 0 / 82%));
+  opacity: 0;
+  transition: opacity 0.22s ease-out;
+}
+
+.mx-anime-hero-clearlogo.is-loaded {
+  opacity: 0.96;
+}
+
+@media (width <= 900px) {
+  .mx-anime-hero-backdrop {
+    width: calc(100% + 32px);
+    height: 140px;
+    margin: -16px -16px -56px;
+  }
+
+  .mx-anime-hero-clearlogo {
+    display: none;
+  }
+}
+
+.mx-anime-analytics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 16px;
+}
+
+.mx-analytics-card {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 16px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mx-score-hist,
+.mx-status-hist {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.mx-score-hist-row {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 34px 52px;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.mx-status-hist-row {
+  display: grid;
+  grid-template-columns: 108px minmax(0, 1fr) 34px 52px;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.mx-score-hist-num,
+.mx-status-hist-label {
+  color: var(--text-muted);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mx-score-hist-track {
+  height: 8px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 7%);
+  overflow: hidden;
+}
+
+.mx-score-hist-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.mx-score-hist-fill.is-high {
+  background: #34d399;
+}
+
+.mx-score-hist-fill.is-mid {
+  background: #fbbf24;
+}
+
+.mx-score-hist-fill.is-low {
+  background: #f87171;
+}
+
+.mx-score-hist-pct {
+  color: var(--text-primary);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  font-size: 11.5px;
+}
+
+.mx-score-hist-cnt {
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  font-size: 11px;
+}
+
+/* ── Compact Anime/Manga/Ranobe Detail Layout ── */
+.mx-compact-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.mx-compact-meta-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 7px;
+  background: rgb(255 255 255 / 5%);
+  border: 1px solid var(--card-border);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.mx-compact-meta-pill.is-accent {
+  color: var(--accent);
+  border-color: rgba(var(--accent-rgb), 0.35);
+  background: rgba(var(--accent-rgb), 0.1);
+}
+
+.mx-detail-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 5px;
+  border-radius: 14px;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+}
+
+.mx-detail-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.mx-detail-tab:hover {
+  color: var(--text-primary);
+  background: rgb(255 255 255 / 5%);
+}
+
+.mx-detail-tab.active {
+  color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.14);
+  border-color: rgba(var(--accent-rgb), 0.38);
+}
+
+.mx-detail-tab-count {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 7%);
+  color: var(--text-dim);
+}
+
+.mx-detail-tab.active .mx-detail-tab-count {
+  background: rgba(var(--accent-rgb), 0.22);
+  color: var(--accent);
+}
+
+.mx-detail-tab-panel {
+  min-width: 0;
+}
+
+.mx-tracker-expand-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--card-border);
+  background: rgb(255 255 255 / 4%);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.mx-tracker-expand-btn:hover {
+  color: var(--accent);
+  border-color: rgba(var(--accent-rgb), 0.4);
+}
+
+.mx-ext-links-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mx-ext-link-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border-radius: 9px;
+  border: 1px solid var(--card-border);
+  background: rgb(255 255 255 / 3.5%);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-decoration: none;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.mx-ext-link-chip:hover {
+  color: var(--accent);
+  border-color: rgba(var(--accent-rgb), 0.4);
+  background: rgba(var(--accent-rgb), 0.1);
+}
+
+.mx-related-compact-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  gap: 10px;
+}
+
+.mx-related-compact-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--card-border);
+  background: var(--card-bg);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.mx-related-compact-card:hover:not(:disabled) {
+  border-color: rgba(var(--accent-rgb), 0.45);
+  background: rgba(var(--accent-rgb), 0.06);
+}
+
+.mx-related-compact-card:disabled {
+  cursor: default;
+}
+
+.mx-related-compact-img {
+  width: 40px;
+  height: 56px;
+  border-radius: 7px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.mx-related-compact-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.mx-related-compact-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.28;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mx-related-compact-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.mx-related-compact-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.mx-related-compact-sub {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+/* ── Anime Shikimori Comments ── */
+.mx-anime-comments-card {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 16px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mx-anime-comments-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.mx-anime-comments-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mx-anime-comment-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-end;
+}
+
+.mx-anime-comment-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--input-border);
+  background: var(--input-bg);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  resize: vertical;
+  outline: none;
+}
+
+.mx-anime-comment-input:focus {
+  border-color: rgba(var(--accent-rgb), 0.5);
+}
+
+.mx-anime-comments-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mx-anime-comment-item {
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 2.5%);
+  border: 1px solid var(--card-border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mx-anime-comment-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mx-anime-comment-author {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-primary);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mx-anime-comment-author:hover {
+  color: var(--accent);
+}
+
+.mx-anime-comment-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  object-fit: cover;
+  border: 1px solid var(--card-border);
+  flex-shrink: 0;
+}
+
+.mx-anime-comment-date {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.mx-anime-comment-body {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* ── Rich HTML YouTube / Video Preview Card (.b-video -> .mx-yt-card) ── */
+.mx-rich-html .mx-yt-card {
+  display: inline-flex;
+  flex-direction: column;
+  width: min(340px, 100%);
+  margin: 8px 8px 8px 0;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--card-border);
+  background: rgb(15 17 26 / 85%);
+  text-decoration: none;
+  color: var(--text-primary);
+  vertical-align: top;
+  transition:
+    border-color 0.16s ease,
+    transform 0.16s ease,
+    box-shadow 0.16s ease;
+}
+
+.mx-rich-html .mx-yt-card:hover {
+  border-color: rgb(239 68 68 / 60%);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px rgb(0 0 0 / 38%);
+}
+
+.mx-rich-html .mx-yt-card-media {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #0b0d14;
+  overflow: hidden;
+}
+
+.mx-rich-html .mx-yt-card-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  margin: 0;
+  border-radius: 0;
+  transition: transform 0.25s ease;
+}
+
+.mx-rich-html .mx-yt-card:hover .mx-yt-card-thumb {
+  transform: scale(1.03);
+}
+
+.mx-rich-html .mx-yt-card-play {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 48px;
+  height: 34px;
+  border-radius: 10px;
+  background: rgb(220 38 38 / 92%);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  padding-left: 2px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 55%);
+  transition:
+    background-color 0.15s ease,
+    transform 0.15s ease;
+}
+
+.mx-rich-html .mx-yt-card:hover .mx-yt-card-play {
+  background: #ef4444;
+  transform: scale(1.06);
+}
+
+.mx-rich-html .mx-yt-card-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 74%);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.mx-rich-html .mx-yt-card-footer {
+  display: flex;
+  align-items: center;
+  padding: 8px 11px;
+  background: rgb(255 255 255 / 3%);
+  border-top: 1px solid var(--card-border);
+}
+
+.mx-rich-html .mx-yt-card-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Mobile UX optimizations for Anime / Manga / Ranobe Modals ── */
+@media (width <= 900px) {
+  .modal-sidebar .sidebar-poster-box {
+    max-width: 210px;
+    margin: 0 auto;
+  }
+
+  .modal-close-floating {
+    background: rgb(12 13 20 / 88%) !important;
+    backdrop-filter: blur(12px);
+    box-shadow: 0 4px 16px rgb(0 0 0 / 45%);
+  }
+
+  .mx-detail-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .mx-detail-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .mx-detail-tab {
+    flex-shrink: 0;
+    white-space: nowrap;
+    min-height: 40px;
+    padding: 8px 12px;
+  }
+
+  .mx-tracker-expand-btn {
+    min-height: 36px;
+    padding: 6px 10px;
+  }
+
+  .mx-enrich-trigger-btn {
+    min-height: 42px;
+  }
+
+  .player-dropdowns-bar {
+    gap: 8px !important;
+    padding: 10px !important;
+  }
+}

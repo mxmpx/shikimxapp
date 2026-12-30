@@ -1288,141 +1288,23 @@ def anime_screenshots_fallback(anime_id):
     return resp
 
 
-_studio_logo_cache = BoundedDict(maxsize=2000)
-_STUDIO_LOGO_TTL_FOUND = 30 * 24 * 3600
-_STUDIO_LOGO_TTL_MISS = 24 * 3600
-
-
-_MAL_COMPANY_LOGO_RE = re.compile(
-    r"https://cdn\.myanimelist\.net/s/common/company_logos/[^\"'\s<>]+",
-    re.IGNORECASE,
-)
-
-
-def _resolve_studio_logo_url(studio_id: int | None, studio_name: str) -> str:
-    """Resolve an official anime studio logo via MAL producer page (exact ID), Wikidata P154, or Jikan."""
-    # 1. Exact MAL/Shikimori Producer ID page (fast, works everywhere without Jikan)
-    if studio_id and studio_id > 0:
-        try:
-            r = _meta_session.get(
-                f"https://myanimelist.net/anime/producer/{int(studio_id)}",
-                headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"},
-                timeout=5,
-            )
-            if r.status_code == 200 and r.text:
-                m = _MAL_COMPANY_LOGO_RE.search(r.text)
-                if m:
-                    img = m.group(0).replace("&amp;", "&")
-                    if not _is_mal_questionmark(img) and is_allowed_image_url(img):
-                        return img
-        except Exception as exc:
-            logger.debug("MAL producer page id=%s failed: %s", studio_id, exc)
-
-    # 2. Wikidata P154 (logo image) fallback by studio name
-    clean_name = (studio_name or "").strip()
-    if clean_name:
-        try:
-            r = _meta_session.get(
-                "https://www.wikidata.org/w/api.php",
-                params={
-                    "action": "wbsearchentities",
-                    "search": clean_name,
-                    "language": "en",
-                    "limit": 4,
-                    "format": "json",
-                },
-                timeout=5,
-            )
-            if r.status_code == 200:
-                candidates = (r.json() or {}).get("search") or []
-                qids = [
-                    c["id"]
-                    for c in candidates
-                    if isinstance(c, dict)
-                    and c.get("id")
-                    and any(
-                        kw in str(c.get("description") or "").lower()
-                        for kw in ("animation", "anime", "studio", "production", "film", "entertainment")
-                    )
-                ]
-                if qids:
-                    ent_res = _meta_session.get(
-                        "https://www.wikidata.org/w/api.php",
-                        params={
-                            "action": "wbgetentities",
-                            "ids": "|".join(qids[:3]),
-                            "props": "claims",
-                            "format": "json",
-                        },
-                        timeout=5,
-                    )
-                    if ent_res.status_code == 200:
-                        entities = (ent_res.json() or {}).get("entities") or {}
-                        for qid in qids[:3]:
-                            claims = (entities.get(qid) or {}).get("claims") or {}
-                            p154 = claims.get("P154") or []
-                            if p154:
-                                fname = (
-                                    (p154[0].get("mainsnak") or {})
-                                    .get("datavalue", {})
-                                    .get("value", "")
-                                )
-                                if isinstance(fname, str) and fname.strip():
-                                    wm_url = f"https://commons.wikimedia.org/wiki/Special:FilePath/{quote(fname.strip().replace(' ', '_'))}?width=240"
-                                    if is_allowed_image_url(wm_url):
-                                        return wm_url
-        except Exception as exc:
-            logger.debug("Wikidata studio logo lookup failed: %s", exc)
-
-    # 3. Jikan API fallback (short timeout)
-    if studio_id and studio_id > 0:
-        try:
-            r = _meta_session.get(
-                f"https://api.jikan.moe/v4/producers/{int(studio_id)}",
-                timeout=3,
-            )
-            if r.status_code == 200:
-                data = (r.json() or {}).get("data") or {}
-                img = ((data.get("images") or {}).get("jpg") or {}).get("image_url") or ""
-                if img and not _is_mal_questionmark(img) and is_allowed_image_url(img):
-                    return img
-        except Exception as exc:
-            logger.debug("Jikan producer by id=%s failed: %s", studio_id, exc)
-
-    return ""
-
-
 @media_bp.route("/api/studio/logo", methods=["GET"])
 def api_studio_logo():
     """Return a cached proxied logo URL for an anime studio."""
+    from services.studio_logo_service import get_cached_studio_logo
+
     raw_id = (request.args.get("id") or "").strip()
     studio_name = (request.args.get("name") or "").strip()[:120]
     studio_id = int(raw_id) if raw_id.isdigit() and int(raw_id) > 0 else None
 
-    if not studio_id and not studio_name:
-        return jsonify({"url": ""})
-
-    cache_key = f"studio_logo_v2:{studio_id or studio_name.lower()}"
-    now = time.time()
-
-    mem = _studio_logo_cache.get(cache_key)
-    if mem and now < mem["expires_at"]:
-        return jsonify({"url": mem["url"]})
-
-    db_hit = _media_sqlite_get(cache_key)
-    if isinstance(db_hit, dict) and "url" in db_hit:
-        _studio_logo_cache[cache_key] = {
-            "url": db_hit["url"],
-            "expires_at": now + (_STUDIO_LOGO_TTL_FOUND if db_hit["url"] else _STUDIO_LOGO_TTL_MISS),
-        }
-        return jsonify({"url": db_hit["url"]})
-
-    raw_url = _resolve_studio_logo_url(studio_id, studio_name)
-    proxied = f"/cache/img?url={quote(raw_url, safe='')}" if raw_url else ""
-    ttl = _STUDIO_LOGO_TTL_FOUND if proxied else _STUDIO_LOGO_TTL_MISS
-
-    _studio_logo_cache[cache_key] = {"url": proxied, "expires_at": now + ttl}
-    _media_sqlite_set(cache_key, {"url": proxied}, ttl=ttl)
+    proxied = get_cached_studio_logo(
+        session=_meta_session,
+        studio_id=studio_id,
+        studio_name=studio_name,
+        is_allowed_fn=is_allowed_image_url,
+        sqlite_get_fn=_media_sqlite_get,
+        sqlite_set_fn=_media_sqlite_set,
+    )
     resp = jsonify({"url": proxied})
     resp.headers["Cache-Control"] = "public, max-age=86400"
     return resp

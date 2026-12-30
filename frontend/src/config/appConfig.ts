@@ -19,8 +19,8 @@ export const appConfig: AppConfig = {
   brand: {
     name: 'Shiki',
     suffix: 'MX',
-    version: '2.3.1',
-    buildDate: 'Октябрь 2026',
+    version: '2.18.0',
+    buildDate: 'Декабрь 2026',
     tagline: 'Современный клиент Shikimori с мультиплеером и mxstyle2 дизайном',
     logoIcon: 'ti-device-tv',
     logoGradient: 'linear-gradient(135deg, #d199ff 0%, #7e22ce 100%)',

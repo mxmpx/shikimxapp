@@ -8,7 +8,7 @@ bind = f"0.0.0.0:{os.getenv('PORT', '5000')}"
 # InboundRateLimiter, and in-memory LRU caches stay coherent in one process.
 workers = int(os.getenv("WEB_CONCURRENCY", "1"))
 worker_class = "gthread"
-threads = int(os.getenv("GUNICORN_THREADS", "8"))
+threads = int(os.getenv("GUNICORN_THREADS", "16"))
 timeout = 120
 keepalive = 5
 max_requests = 1000

@@ -3,6 +3,7 @@ import os
 import json
 import time
 import logging
+import threading
 from typing import Optional, Dict, Any, Union
 from datetime import datetime, timezone
 
@@ -14,10 +15,8 @@ except ImportError:
 
 logger = logging.getLogger("shikimxapp.database")
 
-DB_PATH = os.getenv("DB_PATH") or (
-    "/tmp/app.db"  # Vercel: read-only FS, writable only /tmp (ephemeral)
-    if os.getenv("VERCEL")
-    else os.path.join(os.path.dirname(os.path.abspath(__file__)), "app.db")
+DB_PATH = os.getenv("DB_PATH") or os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "app.db"
 )
 
 
@@ -283,6 +282,55 @@ def prune_api_cache_if_needed(max_entries: int = MAX_CACHE_ENTRIES) -> int:
     except Exception as exc:
         logger.error("Error during api_cache pruning: %s", exc)
         return 0
+
+
+_MAINTENANCE_INTERVAL_SEC = 6 * 3600  # 6 hours
+_maintenance_lock = threading.Lock()
+_last_maintenance_ts = time.time()
+
+
+def run_periodic_db_maintenance() -> Dict[str, int]:
+    """Prune expired/overflow api_cache rows and expired Bearer api_tokens."""
+    cache_removed = prune_api_cache_if_needed()
+    tokens_removed = 0
+    try:
+        conn = _create_raw_connection()
+        try:
+            res = conn.execute("DELETE FROM api_tokens WHERE expires_at < ?", (time.time(),))
+            conn.commit()
+            tokens_removed = res.rowcount or 0
+        finally:
+            conn.close()
+    except Exception as exc:
+        logger.debug("Periodic api_tokens cleanup skipped: %s", exc)
+    if cache_removed or tokens_removed:
+        logger.info(
+            "Periodic DB maintenance finished: cache_removed=%d tokens_removed=%d",
+            cache_removed,
+            tokens_removed,
+        )
+    return {"cache_removed": cache_removed, "tokens_removed": tokens_removed}
+
+
+def maybe_schedule_db_maintenance() -> None:
+    """Non-blocking background DB cleanup triggered at most once every 6 hours."""
+    global _last_maintenance_ts
+    now = time.time()
+    if now - _last_maintenance_ts < _MAINTENANCE_INTERVAL_SEC:
+        return
+    if not _maintenance_lock.acquire(blocking=False):
+        return
+    try:
+        if now - _last_maintenance_ts < _MAINTENANCE_INTERVAL_SEC:
+            return
+        _last_maintenance_ts = now
+        threading.Thread(
+            target=run_periodic_db_maintenance,
+            name="db-maintenance",
+            daemon=True,
+        ).start()
+    finally:
+        _maintenance_lock.release()
 
 
 # Database Schema Migrations

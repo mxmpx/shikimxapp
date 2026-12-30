@@ -10,6 +10,8 @@
 @import './styles/settings.css';
 @import './styles/manga-reader.css';
 @import './styles/entity-modals.css';
+@import './styles/hover-tooltips-and-info.css';
+@import './styles/anime-detail-enrich.css';
 
 @theme {
   --color-page: var(--bg-page);

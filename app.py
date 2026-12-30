@@ -11,7 +11,7 @@ from flask_compress import Compress
 from utils import parse_shikimori_bbcode, fix_image_url, APP_NAME, CLIENT_ID
 from logging_config import setup_logging
 from errors import register_error_handlers, register_request_logging
-from database import init_db, DB_PATH, close_request_db, get_connection
+from database import init_db, DB_PATH, close_request_db, get_connection, maybe_schedule_db_maintenance
 from security import InboundRateLimiter, verify_csrf_protection
 
 from routes.auth import auth_bp
@@ -78,14 +78,6 @@ app.config['SESSION_COOKIE_SECURE'] = _env_flag("SESSION_COOKIE_SECURE", default
 _env_secret = os.getenv("FLASK_SECRET_KEY")
 if _env_secret and _env_secret.strip() not in ("", "change_this_to_a_random_secret_string"):
     app.secret_key = _env_secret
-elif os.getenv("VERCEL") and os.getenv("SHIKIMORI_CLIENT_SECRET"):
-    # Serverless: every instance must share one key or sessions break on each cold start.
-    # Derive a stable key from a secret that is already configured. Prefer setting FLASK_SECRET_KEY.
-    import hashlib as _hashlib
-    app.secret_key = _hashlib.sha256(
-        ("shikimx-session:" + os.environ["SHIKIMORI_CLIENT_SECRET"]).encode("utf-8")
-    ).hexdigest()
-    logger.warning("FLASK_SECRET_KEY not set on Vercel; deriving session key from SHIKIMORI_CLIENT_SECRET.")
 else:
     # Use/generate a persistent random secret key file to prevent session forgery across restarts.
     # The file is created atomically (O_EXCL) so concurrent Gunicorn workers agree on one key.
@@ -130,6 +122,7 @@ inbound_limiter = InboundRateLimiter(default_limit=120, window_sec=60)
 def security_checks():
     """Apply rate limiting and CSRF protection to inbound HTTP requests."""
     # 1. Rate limiting check
+    maybe_schedule_db_maintenance()
     allowed, retry_after = inbound_limiter.check_rate_limit()
     if not allowed:
         res = jsonify({"error": "Too Many Requests", "retry_after": retry_after})
@@ -344,27 +337,6 @@ def service_worker():
     response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
     response.headers['Pragma'] = 'no-cache'
     response.headers['Expires'] = '0'
-    return response
-
-
-@app.route('/translations.txt', methods=["GET"])
-def translations_txt():
-    root_dir = os.path.dirname(os.path.abspath(__file__))
-    txt_path = os.path.join(root_dir, 'translations.txt')
-    if not os.path.exists(txt_path):
-        return Response("Not found", status=404)
-    stat = os.stat(txt_path)
-    etag = f'"{int(stat.st_mtime)}-{stat.st_size}"'
-
-    if request.headers.get('If-None-Match') == etag:
-        res = Response(status=304)
-        res.headers['ETag'] = etag
-        res.headers['Cache-Control'] = 'public, max-age=3600'
-        return res
-
-    response = send_file(txt_path, mimetype='text/plain; charset=utf-8')
-    response.headers['ETag'] = etag
-    response.headers['Cache-Control'] = 'public, max-age=3600'
     return response
 
 
