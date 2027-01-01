@@ -44,157 +44,8 @@ class _ConnectionProxy:
         return self._conn.__exit__(exc_type, exc_val, exc_tb)
 
 
-# Optional remote Turso (libSQL) DB. Used only when both vars are set (e.g. on Vercel);
-# otherwise the app keeps using the local SQLite file exactly as before.
-TURSO_URL = os.getenv("TURSO_DATABASE_URL")
-TURSO_TOKEN = os.getenv("TURSO_AUTH_TOKEN")
-USE_TURSO = bool(TURSO_URL and TURSO_TOKEN)
-
-
-class _LibsqlRow(tuple):
-    """sqlite3.Row-like row: access by index or column name, keys(), dict(row)."""
-
-    def __new__(cls, values, columns):
-        obj = super().__new__(cls, values)
-        obj._columns = columns
-        return obj
-
-    def keys(self):
-        return list(self._columns)
-
-    def __getitem__(self, key):
-        if isinstance(key, str):
-            try:
-                return tuple.__getitem__(self, self._columns.index(key))
-            except ValueError:
-                raise IndexError("No item with that key")
-        return tuple.__getitem__(self, key)
-
-
-class _LibsqlCursor:
-    def __init__(self, cur):
-        self._cur = cur
-
-    def _cols(self):
-        desc = getattr(self._cur, "description", None) or []
-        return [d[0] for d in desc]
-
-    def _wrap(self, row):
-        return None if row is None else _LibsqlRow(row, self._cols())
-
-    def fetchone(self):
-        return self._wrap(self._cur.fetchone())
-
-    def fetchall(self):
-        cols = self._cols()
-        return [_LibsqlRow(r, cols) for r in self._cur.fetchall()]
-
-    def fetchmany(self, size=None):
-        cols = self._cols()
-        rows = self._cur.fetchmany(size) if size else self._cur.fetchmany()
-        return [_LibsqlRow(r, cols) for r in rows]
-
-    def __iter__(self):
-        return iter(self.fetchall())
-
-    def __getattr__(self, name):
-        return getattr(self._cur, name)
-
-
-class _LibsqlConnection:
-    """sqlite3.Connection-compatible wrapper around libsql with auto-reconnect.
-
-    Turso closes idle Hrana streams (e.g. while we wait on slow external APIs),
-    so a statement hitting a dead stream is retried once on a fresh connection.
-    """
-
-    def __init__(self):
-        self._conn = self._open()
-
-    @staticmethod
-    def _open():
-        import libsql  # installed only on Linux (see requirements.txt)
-
-        conn = libsql.connect(TURSO_URL, auth_token=TURSO_TOKEN)
-        try:
-            conn.execute("PRAGMA foreign_keys = ON;")
-        except Exception:
-            pass
-        return conn
-
-    @staticmethod
-    def _is_stream_error(exc: Exception) -> bool:
-        msg = str(exc).lower()
-        return "stream" in msg or "hrana" in msg
-
-    def _call(self, name, *args):
-        try:
-            return getattr(self._conn, name)(*args)
-        except Exception as exc:
-            if getattr(self, "_migrating", False) or not self._is_stream_error(exc):
-                raise
-            logger.warning("Turso stream error (%s); reconnecting and retrying once", exc)
-            try:
-                self._conn.close()
-            except Exception:
-                pass
-            self._conn = self._open()
-            return getattr(self._conn, name)(*args)
-
-    def execute(self, sql, params=()):
-        return _LibsqlCursor(self._call("execute", sql, tuple(params)))
-
-    def executemany(self, sql, seq):
-        return _LibsqlCursor(self._call("executemany", sql, seq))
-
-    def executescript(self, sql):
-        if hasattr(self._conn, "executescript"):
-            return self._call("executescript", sql)
-        for stmt in (s.strip() for s in sql.split(";")):
-            if stmt:
-                self.execute(stmt)
-        self.commit()
-
-    def cursor(self):
-        return _LibsqlCursor(self._conn.cursor())
-
-    def commit(self):
-        return self._conn.commit()
-
-    def rollback(self):
-        return self._conn.rollback()
-
-    def close(self):
-        try:
-            self._conn.close()
-        except Exception:
-            pass
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, exc_type, exc_val, exc_tb):
-        if exc_type is None:
-            self.commit()
-        else:
-            try:
-                self.rollback()
-            except Exception:
-                pass
-        return False
-
-    def __getattr__(self, name):
-        return getattr(self._conn, name)
-
-
-def _create_turso_connection():
-    return _LibsqlConnection()
-
-
 def _create_raw_connection() -> sqlite3.Connection:
     """Create a new raw database connection with row factory and high performance PRAGMAs."""
-    if USE_TURSO:
-        return _create_turso_connection()
     db_dir = os.path.dirname(os.path.abspath(DB_PATH))
     if db_dir:
         os.makedirs(db_dir, exist_ok=True)
@@ -522,42 +373,34 @@ def run_migrations(conn: sqlite3.Connection):
     for version, name, sql in MIGRATIONS:
         if version in applied:
             continue
-        # A reconnect inside a transaction would lose the lock and atomicity.
-        remote = isinstance(conn, _LibsqlConnection)
-        if remote:
-            conn._migrating = True
+        conn.execute("BEGIN IMMEDIATE")
         try:
-            conn.execute("BEGIN IMMEDIATE")
-            try:
-                # Another worker may have finished while we waited for the write lock.
-                if not conn.execute("SELECT 1 FROM schema_migrations WHERE version = ?", (version,)).fetchone():
-                    logger.info("Applying database migration %d: %s", version, name)
-                    for stmt in _migration_statements(sql):
-                        if version in (7, 9) and stmt.startswith("ALTER TABLE users ADD COLUMN "):
-                            # Recover partial upgrades made by the old executescript runner.
-                            columns = {row[1] for row in conn.execute("PRAGMA table_info(users)").fetchall()}
-                            if stmt.split()[5] in columns:
-                                continue
-                        conn.execute(stmt)
-                    conn.execute(
-                        "INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)",
-                        (version, name, datetime.now(timezone.utc).isoformat())
-                    )
-                conn.commit()
-            except Exception:
-                conn.rollback()
-                raise
-        finally:
-            if remote:
-                conn._migrating = False
+            # Another worker may have finished while we waited for the write lock.
+            if not conn.execute("SELECT 1 FROM schema_migrations WHERE version = ?", (version,)).fetchone():
+                logger.info("Applying database migration %d: %s", version, name)
+                for stmt in _migration_statements(sql):
+                    if version in (7, 9) and stmt.startswith("ALTER TABLE users ADD COLUMN "):
+                        # Recover partial upgrades made by the old executescript runner.
+                        columns = {row[1] for row in conn.execute("PRAGMA table_info(users)").fetchall()}
+                        if stmt.split()[5] in columns:
+                            continue
+                    conn.execute(stmt)
+                conn.execute(
+                    "INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)",
+                    (version, name, datetime.now(timezone.utc).isoformat())
+                )
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+
 
 
 def init_db():
     """Initialize database tables and run migrations."""
     conn = _create_raw_connection()
     try:
-        if not USE_TURSO:
-            conn.execute("PRAGMA journal_mode=WAL;")
+        conn.execute("PRAGMA journal_mode=WAL;")
         run_migrations(conn)
         logger.info("Database initialized successfully at %s", DB_PATH)
     except Exception as exc:
