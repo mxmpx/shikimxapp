@@ -1,7 +1,28 @@
-const CACHE_NAME = 'shikimx-v17-full-site-turbo';
+const CACHE_NAME = 'shikimx-v18';
 const FONT_CACHE_NAME = 'shikimx-fonts-v1';
 const IMAGE_CACHE_NAME = 'shikimx-images-v2';
 const API_CACHE_NAME = 'shikimx-api-v2';
+
+const IMAGE_LIMIT = 400;
+let imageWrites = Promise.resolve();
+
+async function trimImages(cache) {
+  const keys = await cache.keys();
+  const excess = keys.length - IMAGE_LIMIT;
+  if (excess > 0) {
+    await Promise.all(keys.slice(0, excess).map(key => cache.delete(key)));
+  }
+}
+
+// Serialise eviction for concurrent poster requests. A quota error must
+// never replace a successful network response with a broken image.
+function storeImage(cache, request, response) {
+  imageWrites = imageWrites.then(async () => {
+    await cache.put(request, response);
+    await trimImages(cache);
+  }).catch(() => {});
+  return imageWrites;
+}
 
 const STATIC_ASSETS = [
   '/',
@@ -34,6 +55,7 @@ self.addEventListener('activate', event => {
           await self.registration.navigationPreload.disable();
         } catch (e) {}
       }
+      await trimImages(await caches.open(IMAGE_CACHE_NAME)).catch(() => {});
       const keys = await caches.keys();
       await Promise.all(
         keys
@@ -178,7 +200,7 @@ self.addEventListener('fetch', event => {
           }
           return fetch(request).then(networkResponse => {
             if (networkResponse && (networkResponse.status === 200 || networkResponse.type === 'opaque')) {
-              cache.put(request, networkResponse.clone());
+              event.waitUntil(storeImage(cache, request, networkResponse.clone()));
             }
             return networkResponse;
           }).catch(() => {
@@ -211,6 +233,24 @@ self.addEventListener('fetch', event => {
     return;
   }
 
+  // Version information must be current on the first opening after an update.
+  if (requestUrl.origin === self.location.origin && requestUrl.pathname === '/api/about') {
+    event.respondWith((async () => {
+      try {
+        const response = await fetch(request, { cache: 'no-store' });
+        if (response.ok) {
+          const copy = response.clone();
+          event.waitUntil(caches.open(API_CACHE_NAME)
+            .then(cache => cache.put(request, copy)).catch(() => {}));
+        }
+        return response;
+      } catch {
+        return (await caches.match(request, { cacheName: API_CACHE_NAME })) || Response.error();
+      }
+    })());
+    return;
+  }
+
   // 6. Stale-While-Revalidate for public catalog/reference endpoints (never personal user_rate/friends data)
   const isCachableApiEndpoint =
     request.method === 'GET' &&
@@ -223,7 +263,6 @@ self.addEventListener('fetch', event => {
       requestUrl.pathname.startsWith('/api/calendar') ||
       requestUrl.pathname.startsWith('/api/top100') ||
       requestUrl.pathname.startsWith('/api/news') ||
-      requestUrl.pathname.startsWith('/api/about') ||
       requestUrl.pathname.startsWith('/api/recommendations')
     );
 

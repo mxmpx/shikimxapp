@@ -116,8 +116,8 @@ export const DownloadManagerButton: React.FC = () => {
         title="Менеджер загрузок"
         style={{
           position: 'relative',
-          height: 34,
-          minWidth: 34,
+          height: 44,
+          minWidth: 44,
           padding: activeDownloads.length > 0 ? '0 10px' : '0',
           borderRadius: 9,
           background: isOpen

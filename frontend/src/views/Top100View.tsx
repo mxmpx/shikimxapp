@@ -288,7 +288,7 @@ export function Top100View({ onOpenAnime, onOpenManga }: Top100ViewProps) {
                       isTop1 || isTop2 || isTop3
                         ? 'none'
                         : '1px solid rgba(255, 255, 255, 0.12)',
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: 700,
                     fontFamily: 'ui-monospace, SFMono-Regular, monospace',
                     fontVariantNumeric: 'tabular-nums',

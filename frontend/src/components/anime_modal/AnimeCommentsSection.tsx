@@ -211,7 +211,7 @@ export function AnimeCommentsSection({
                       <SafeImage
                         src={c.user.avatar || AVATAR_PLACEHOLDER}
                         fallbackSrc={AVATAR_PLACEHOLDER}
-                        alt={c.user.nickname}
+                        alt=""
                         className="mx-anime-comment-avatar"
                       />
                       <span>{c.user.nickname}</span>

@@ -109,6 +109,23 @@ try {
     await page.getByRole('button', { name: 'Продолжить Тест' }).click()
     const video = page.locator('video.sp-video')
     await video.waitFor()
+    assert(
+      await page.evaluate(
+        () => !!document.activeElement?.closest('.modal-shell')
+      )
+    )
+    await page.keyboard.press('Shift+Tab')
+    assert(
+      await page.evaluate(
+        () => !!document.activeElement?.closest('.modal-shell')
+      )
+    )
+    await page.keyboard.press('Tab')
+    assert(
+      await page.evaluate(
+        () => !!document.activeElement?.closest('.modal-shell')
+      )
+    )
     await page.waitForFunction(
       () => document.querySelector('video.sp-video')?.currentTime === 321
     )

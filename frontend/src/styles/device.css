@@ -503,6 +503,11 @@ html .responsive-card-grid {
   html {
     scroll-padding-bottom: calc(82px + env(safe-area-inset-bottom));
   }
+  .mx-presets-trigger,
+  .mx-touch-target {
+    min-width: 44px;
+    min-height: 44px;
+  }
   .mx-action {
     min-height: 40px;
   }

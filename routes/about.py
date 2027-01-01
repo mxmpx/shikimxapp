@@ -521,7 +521,7 @@ def get_client_remote_config():
     from services.google_cloud_ai_service import get_remote_config
 
     info = load_app_info()
-    resp = jsonify(get_remote_config(info.get("version") or "2.19.0"))
+    resp = jsonify(get_remote_config(info.get("version") or "2.19.1"))
     resp.headers["Cache-Control"] = "public, max-age=300"
     return resp
 

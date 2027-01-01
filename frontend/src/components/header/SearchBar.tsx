@@ -130,8 +130,8 @@ export function SearchBar({ onOpenAnime, onOpenManga }: SearchBarProps) {
           onClick={() => setMobileSearchOpen(true)}
           aria-label="Поиск аниме и манги"
           style={{
-            width: 34,
-            height: 34,
+            width: 44,
+            height: 44,
             borderRadius: 9,
             background: 'var(--subtle-bg)',
             border: '1px solid var(--subtle-border)',
@@ -404,6 +404,7 @@ export function SearchBar({ onOpenAnime, onOpenManga }: SearchBarProps) {
         style={{
           position: 'relative',
           width: searchFocused ? 380 : 300,
+          minWidth: 0,
           maxWidth: '100%',
           transition: 'width 0.22s cubic-bezier(0.16, 1, 0.3, 1)',
         }}
@@ -446,6 +447,7 @@ export function SearchBar({ onOpenAnime, onOpenManga }: SearchBarProps) {
             spellCheck={false}
             style={{
               flex: 1,
+              minWidth: 0,
               background: 'none',
               border: 'none',
               outline: 'none',

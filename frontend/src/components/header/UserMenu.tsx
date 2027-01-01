@@ -69,8 +69,8 @@ export function UserMenu({
         className="desktop-only"
         aria-label="Форум и обсуждения"
         style={{
-          width: 34,
-          height: 34,
+          width: 44,
+          height: 44,
           borderRadius: 9,
           background: 'var(--input-bg)',
           border: '1px solid var(--input-border)',

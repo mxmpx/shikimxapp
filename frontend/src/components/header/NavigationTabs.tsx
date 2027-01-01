@@ -147,7 +147,7 @@ export function NavigationTabs({
       >
         <img
           src="/static/icons/icon-192.png?v=2"
-          alt="Shiki MX"
+          alt=""
           width={30}
           height={30}
           style={{

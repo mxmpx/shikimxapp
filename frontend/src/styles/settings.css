@@ -592,7 +592,7 @@ dialog.mx-settings-dialog::backdrop {
 }
 
 .mx-set-density-hint {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-dim);
 }
 

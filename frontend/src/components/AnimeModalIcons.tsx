@@ -229,7 +229,7 @@ export function SectionLabel({
       style={{
         color: 'var(--accent)',
         fontWeight: 700,
-        fontSize: 11,
+        fontSize: 12,
         letterSpacing: '0.12em',
         marginBottom: 10,
         display: 'flex',
@@ -385,7 +385,7 @@ export function ExternalSiteIcon({ name }: { name: string }) {
     return (
       <span
         style={{
-          fontSize: 10,
+          fontSize: 12,
           fontWeight: 600,
           color: '#38bdf8',
           padding: '1px 5px',

@@ -517,7 +517,7 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
             <div
               style={{
                 color: 'var(--text-dim)',
-                fontSize: 11,
+                fontSize: 12,
                 marginBottom: 8,
                 fontWeight: 600,
               }}
@@ -538,6 +538,7 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
                 if (genreId) {
                   return (
                     <button
+                      className="mx-touch-target"
                       key={`g-${g}`}
                       type="button"
                       onClick={() =>

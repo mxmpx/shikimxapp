@@ -164,6 +164,52 @@ export function AnimeModal({
     loadFallbackScreenshots,
   ])
 
+  const dialogRef = useRef<HTMLDivElement>(null)
+  React.useLayoutEffect(() => {
+    const dialog = dialogRef.current
+    if (mini || !dialog) return
+    const previous = document.activeElement
+    dialog.focus({ preventScroll: true })
+    const trapTab = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab' || event.defaultPrevented) return
+      const active = document.activeElement
+      // A nested dialog or a portalled menu owns its keyboard navigation.
+      if (
+        !dialog.contains(active) ||
+        active?.closest('[role="dialog"]') !== dialog
+      )
+        return
+      const items = Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'button, a[href], input, select, textarea, [tabindex], [contenteditable="true"], iframe, video[controls]'
+        )
+      ).filter(
+        (el) =>
+          el.tabIndex >= 0 &&
+          !el.matches(':disabled') &&
+          !el.closest('[inert], [aria-hidden="true"]') &&
+          el.getClientRects().length &&
+          getComputedStyle(el).visibility !== 'hidden'
+      )
+      const first = items[0]
+      const last = items[items.length - 1]
+      if (
+        !first ||
+        active === dialog ||
+        (event.shiftKey ? active === first : active === last)
+      ) {
+        event.preventDefault()
+        ;(event.shiftKey ? last : first)?.focus()
+      }
+    }
+    dialog.addEventListener('keydown', trapTab)
+    return () => {
+      dialog.removeEventListener('keydown', trapTab)
+      if (previous instanceof HTMLElement && previous.isConnected)
+        previous.focus({ preventScroll: true })
+    }
+  }, [mini])
+
   const scrollRef = useRef<HTMLDivElement>(null)
   const topVignetteRef = useRef<HTMLDivElement>(null)
   const bottomVignetteRef = useRef<HTMLDivElement>(null)
@@ -241,9 +287,11 @@ export function AnimeModal({
   if (loading) {
     return (
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         className="modal-shell"
-        role="dialog"
-        aria-modal="true"
+        role={mini ? 'region' : 'dialog'}
+        aria-modal={!mini}
         aria-label="Загрузка аниме"
         style={{
           position: 'fixed',
@@ -413,7 +461,12 @@ export function AnimeModal({
   if (error || !anime) {
     return (
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         className="modal-shell"
+        role={mini ? 'region' : 'dialog'}
+        aria-modal={!mini}
+        aria-label="Ошибка загрузки аниме"
         style={{
           position: 'fixed',
           top: 'var(--header-height, 56px)',
@@ -544,6 +597,8 @@ export function AnimeModal({
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       className={mini ? 'modal-shell mx-docked' : 'modal-shell'}
       role={mini ? 'region' : 'dialog'}
       aria-modal={!mini}

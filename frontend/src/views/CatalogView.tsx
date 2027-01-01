@@ -233,6 +233,7 @@ export function CatalogView({ onOpenAnime, initialFilter }: CatalogViewProps) {
           const isActive = selectedGenre === g.id
           return (
             <button
+              className="mx-touch-target"
               key={g.id}
               onClick={() => {
                 setSelectedGenre(g.id)
@@ -245,7 +246,7 @@ export function CatalogView({ onOpenAnime, initialFilter }: CatalogViewProps) {
                 fontWeight: 500,
                 cursor: 'pointer',
                 whiteSpace: 'nowrap',
-                minHeight: 36,
+                minHeight: 44,
                 display: 'inline-flex',
                 alignItems: 'center',
                 background: isActive
@@ -339,6 +340,7 @@ export function CatalogView({ onOpenAnime, initialFilter }: CatalogViewProps) {
         }}
       >
         <button
+          className="mx-touch-target"
           type="button"
           disabled={page <= 1}
           onClick={() => setPage(page - 1)}
@@ -377,6 +379,7 @@ export function CatalogView({ onOpenAnime, initialFilter }: CatalogViewProps) {
         </span>
         <button
           type="button"
+          className="mx-touch-target"
           onClick={() => setPage(page + 1)}
           aria-label="Следующая страница"
           title="Следующая страница"

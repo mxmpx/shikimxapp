@@ -200,7 +200,7 @@ export function AnimeCharacters({
                     ? `/api/poster_fallback/character/${char.id}`
                     : undefined
                 }
-                alt={char.name}
+                alt=""
                 fallbackIcon="ti-user"
                 fallbackIconSize={24}
                 style={{

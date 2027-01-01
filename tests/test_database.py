@@ -1,4 +1,5 @@
 import sqlite3
+import pytest
 import database
 
 
@@ -72,3 +73,38 @@ def test_connection_proxy_reuse(app):
         conn1.close()
         row = conn2.execute("SELECT 1").fetchone()
         assert row[0] == 1
+
+
+@pytest.mark.parametrize("version", [7, 9])
+def test_recover_incomplete_upgrade(monkeypatch, version):
+    migrations = database.MIGRATIONS
+    with sqlite3.connect(":memory:") as conn:
+        monkeypatch.setattr(database, "MIGRATIONS", migrations[:version-1])
+        database.run_migrations(conn)
+        conn.execute("INSERT INTO users(name) VALUES ('Тест')")
+        conn.commit()
+        conn.execute(next(database._migration_statements(migrations[version-1][2])))
+        monkeypatch.setattr(database, "MIGRATIONS", migrations)
+        database.run_migrations(conn)
+        database.run_migrations(conn)
+        assert conn.execute("SELECT name FROM users").fetchone() == ("Тест",)
+        assert conn.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0] == len(migrations)
+        assert {"refresh_token", "token_expires_at", "anilist_id", "mal_id"} <= {
+            row[1] for row in conn.execute("PRAGMA table_info(users)")
+        }
+        for table, fields in [("users", "google_id"), ("users", "shikimori_id"),
+                              ("api_tokens", "token_hash"), ("user_settings", "user_id, key")]:
+            where = " AND ".join(f"{key.strip()} = 1" for key in fields.split(","))
+            plan = conn.execute(f"EXPLAIN QUERY PLAN SELECT * FROM {table} WHERE {where}").fetchone()
+            assert "SEARCH" in plan[3] and "INDEX" in plan[3]
+
+
+def test_failed_migration_rolls_back_schema_and_version(monkeypatch):
+    with sqlite3.connect(":memory:") as conn:
+        database.run_migrations(conn)
+        monkeypatch.setattr(database, "MIGRATIONS", [(100, "broken",
+            "ALTER TABLE users ADD COLUMN transient TEXT;\nSELECT * FROM missing_table;")])
+        with pytest.raises(sqlite3.OperationalError, match="missing_table"):
+            database.run_migrations(conn)
+        assert not conn.execute("SELECT 1 FROM schema_migrations WHERE version=100").fetchone()
+        assert "transient" not in {row[1] for row in conn.execute("PRAGMA table_info(users)")}

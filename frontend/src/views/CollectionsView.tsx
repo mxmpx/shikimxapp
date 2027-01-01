@@ -292,7 +292,7 @@ export function CollectionsView() {
                           borderRadius: 6,
                           background: 'rgba(10, 11, 15, 0.85)',
                           border: '1px solid rgba(255, 255, 255, 0.12)',
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: 500,
                           color: 'var(--text-muted)',
                           fontFamily: 'ui-monospace, SFMono-Regular, monospace',
@@ -309,7 +309,7 @@ export function CollectionsView() {
                           borderRadius: 6,
                           background: 'rgba(10, 11, 15, 0.85)',
                           border: '1px solid rgba(255, 255, 255, 0.12)',
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: 500,
                           color: '#eab308',
                           display: 'flex',
@@ -399,7 +399,7 @@ export function CollectionsView() {
                         Открыть{' '}
                         <i
                           className="ti ti-external-link"
-                          style={{ fontSize: 11 }}
+                          style={{ fontSize: 12 }}
                         />
                       </span>
                     </div>

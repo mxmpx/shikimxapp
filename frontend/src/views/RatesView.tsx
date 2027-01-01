@@ -185,6 +185,7 @@ export function RatesView({
           }}
         >
           <button
+            className="mx-touch-target"
             onClick={() => setTargetType('Anime')}
             style={{
               padding: '6px 14px',
@@ -210,6 +211,7 @@ export function RatesView({
             <i className="ti ti-device-tv" /> Аниме
           </button>
           <button
+            className="mx-touch-target"
             onClick={() => setTargetType('Manga')}
             style={{
               padding: '6px 14px',
@@ -260,6 +262,7 @@ export function RatesView({
 
           return (
             <button
+              className="mx-touch-target"
               key={s.status}
               onClick={() => setActiveStatus(s.status)}
               style={{
@@ -363,6 +366,7 @@ export function RatesView({
             }}
           >
             <a
+              className="mx-touch-target"
               href="/api/auth/login"
               style={{
                 display: 'inline-flex',
@@ -382,6 +386,7 @@ export function RatesView({
               <span>Войти через Shikimori</span>
             </a>
             <a
+              className="mx-touch-target"
               href="/api/auth/google/login"
               style={{
                 display: 'inline-flex',
@@ -402,6 +407,7 @@ export function RatesView({
               <span>Войти через Google</span>
             </a>
             <a
+              className="mx-touch-target"
               href="/api/auth/anilist/login"
               style={{
                 display: 'inline-flex',
@@ -428,6 +434,7 @@ export function RatesView({
               <span>Войти через AniList</span>
             </a>
             <a
+              className="mx-touch-target"
               href="/api/auth/mal/login"
               style={{
                 display: 'inline-flex',

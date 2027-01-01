@@ -149,7 +149,7 @@ export function MobileNavSheet({
             <div key={grp.title}>
               <div
                 style={{
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: 700,
                   letterSpacing: '0.06em',
                   color: 'var(--text-dim)',
@@ -177,7 +177,7 @@ export function MobileNavSheet({
                       className="touch-btn"
                       style={{
                         padding: '10px 12px',
-                        minHeight: 42,
+                        minHeight: 44,
                         borderRadius: 12,
                         background: isActive
                           ? 'rgba(var(--accent-rgb), 0.16)'
@@ -251,7 +251,7 @@ export function MobileNavSheet({
                 className="touch-btn"
                 style={{
                   flex: 1,
-                  minHeight: 42,
+                  minHeight: 44,
                   padding: '10px 10px',
                   borderRadius: 10,
                   background: 'var(--subtle-bg)',
@@ -279,7 +279,7 @@ export function MobileNavSheet({
                 className="touch-btn"
                 style={{
                   flex: 1,
-                  minHeight: 42,
+                  minHeight: 44,
                   padding: '10px 10px',
                   borderRadius: 10,
                   background: 'var(--subtle-bg)',
@@ -307,7 +307,7 @@ export function MobileNavSheet({
                 className="touch-btn"
                 style={{
                   flex: 1,
-                  minHeight: 42,
+                  minHeight: 44,
                   padding: '10px 10px',
                   borderRadius: 10,
                   background: 'var(--subtle-bg)',

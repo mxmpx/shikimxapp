@@ -232,7 +232,7 @@ export function CritiquesView({
                     >
                       <img
                         src={animeImg}
-                        alt={c.title}
+                        alt=""
                         loading="lazy"
                         decoding="async"
                         onError={(e) => {
@@ -293,7 +293,7 @@ export function CritiquesView({
                               background: 'var(--primary-container)',
                               border: '1px solid var(--border-subtle)',
                               color: 'var(--accent)',
-                              fontSize: 11,
+                              fontSize: 12,
                               cursor: 'pointer',
                               fontWeight: 500,
                             }}
@@ -320,7 +320,7 @@ export function CritiquesView({
                               background: 'var(--primary-container)',
                               border: '1px solid var(--border-subtle)',
                               color: 'var(--accent)',
-                              fontSize: 11,
+                              fontSize: 12,
                               cursor: 'pointer',
                               fontWeight: 500,
                             }}
@@ -343,7 +343,7 @@ export function CritiquesView({
                             >
                               <i
                                 className="ti ti-message"
-                                style={{ fontSize: 11 }}
+                                style={{ fontSize: 12 }}
                               />{' '}
                               {c.comments_count}
                             </span>
@@ -418,7 +418,7 @@ export function CritiquesView({
                         >
                           <i
                             className="ti ti-user"
-                            style={{ fontSize: 11, color: 'var(--text-muted)' }}
+                            style={{ fontSize: 12, color: 'var(--text-muted)' }}
                           />
                           <span
                             style={{

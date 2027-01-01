@@ -1,3 +1,4 @@
+import { version as buildVersion } from '../../package.json'
 import React, { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { AppInfo } from '../types/anime'
@@ -90,7 +91,7 @@ export function AboutModal({ onClose }: AboutModalProps) {
         ]
 
   const changelog = info?.changelog || []
-  const version = info?.version || '2.4.0'
+  const version = info?.version || buildVersion
 
   return createPortal(
     <div

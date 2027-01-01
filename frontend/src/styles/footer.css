@@ -387,9 +387,12 @@
     padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
   }
 
+  .mx-footer-submit,
+  .mx-footer-meta-link,
   .mx-footer-list button,
   .mx-footer-list a {
-    min-height: 30px;
+    min-height: 44px;
+    min-width: 44px;
     display: inline-flex;
     align-items: center;
   }

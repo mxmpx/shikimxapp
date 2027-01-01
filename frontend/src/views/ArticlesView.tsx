@@ -1,3 +1,4 @@
+import { SafeImage } from '../components/SafeImage'
 import React, { useState, useEffect } from 'react'
 import { ArticleItem } from '../types/anime'
 import { fetchArticles } from '../api/client'
@@ -228,15 +229,11 @@ export function ArticlesView() {
                     }}
                   >
                     {cover && (
-                      <img
+                      <SafeImage
                         src={cover}
                         alt=""
-                        loading="lazy"
-                        decoding="async"
-                        onError={(e) => {
-                          ;(e.currentTarget as HTMLElement).style.display =
-                            'none'
-                        }}
+                        fallbackSrc="/static/icons/og-cover.png"
+                        fallbackIcon="ti-article"
                         style={{
                           position: 'absolute',
                           top: 0,
@@ -270,7 +267,7 @@ export function ArticlesView() {
                           borderRadius: 6,
                           background: 'rgba(10, 11, 15, 0.85)',
                           border: '1px solid rgba(255, 255, 255, 0.12)',
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: 500,
                           color: 'var(--text-muted)',
                           fontFamily: 'ui-monospace, SFMono-Regular, monospace',
@@ -290,7 +287,7 @@ export function ArticlesView() {
                             borderRadius: 6,
                             background: 'rgba(10, 11, 15, 0.85)',
                             border: '1px solid rgba(255, 255, 255, 0.12)',
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: 500,
                             color: '#eab308',
                             display: 'flex',

@@ -96,7 +96,7 @@ export function AnimeListTracker({
         <div
           style={{
             color: 'var(--text-dim)',
-            fontSize: 11,
+            fontSize: 12,
             marginBottom: 6,
             fontWeight: 500,
           }}
@@ -105,6 +105,7 @@ export function AnimeListTracker({
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <button
+            className="mx-touch-target"
             onClick={() => setUserEpisode((prev) => Math.max(0, prev - 1))}
             aria-label="Уменьшить просмотренные серии"
             style={{
@@ -144,11 +145,12 @@ export function AnimeListTracker({
               style={{ fontSize: 13, color: 'var(--accent)' }}
             />
             <span>{userEpisode}</span>
-            <span style={{ color: 'var(--text-dim)', fontSize: 11 }}>
+            <span style={{ color: 'var(--text-dim)', fontSize: 12 }}>
               / {totalEpisodes} эп.
             </span>
           </div>
           <button
+            className="mx-touch-target"
             onClick={() =>
               setUserEpisode((prev) => Math.min(totalEpisodes, prev + 1))
             }
@@ -187,7 +189,7 @@ export function AnimeListTracker({
               <span
                 style={{
                   color: 'var(--text-dim)',
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: 500,
                 }}
               >
@@ -259,13 +261,13 @@ export function AnimeListTracker({
               <span
                 style={{
                   color: 'var(--text-dim)',
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: 500,
                 }}
               >
                 Личная заметка
               </span>
-              <span style={{ color: 'var(--text-dim)', fontSize: 10 }}>
+              <span style={{ color: 'var(--text-dim)', fontSize: 12 }}>
                 ↕ можно растягивать
               </span>
             </div>
@@ -297,6 +299,7 @@ export function AnimeListTracker({
       {/* Action Buttons */}
       <div style={{ display: 'flex', gap: 8 }}>
         <button
+          className="mx-touch-target"
           onClick={onSaveRate}
           style={{
             flex: 1,
@@ -325,6 +328,7 @@ export function AnimeListTracker({
           <span>{savedSuccess ? 'Сохранено' : 'Сохранить'}</span>
         </button>
         <button
+          className="mx-touch-target"
           onClick={onDeleteRate}
           aria-label="Удалить оценку из списка"
           title="Удалить из списка"

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { isUnreleasedAnime } from '../hooks/useAnimeStreams'
+import { AnimeCard } from '../components/AnimeCard'
 import { LoginModal } from '../components/LoginModal'
 import { FilterPresets } from '../components/FilterPresets'
 import { ToastProvider } from '../context/ToastContext'
@@ -189,4 +190,26 @@ describe('StatusView', () => {
       expect(fetchMock).toHaveBeenCalledWith('/api/system/status?refresh=1')
     })
   })
+})
+
+it('кнопка отложенного просмотра в расписании не открывает карточку', () => {
+  const select = vi.fn()
+  render(
+    <AnimeCard
+      anime={{ id: 1024, name: 'Test', russian: 'Тест', image: '' }}
+      onSelect={select}
+      scheduleBadge="12:00"
+    />
+  )
+  const later = screen.getByRole('button', {
+    name: 'Отложить на этом устройстве',
+  })
+  expect(later).toHaveClass('mx-later', 'mx-later--right')
+  fireEvent.click(later)
+  expect(later).toHaveAttribute('aria-pressed', 'true')
+  fireEvent.click(later)
+  expect(later).toHaveAttribute('aria-pressed', 'false')
+  expect(select).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Тест' }))
+  expect(select).toHaveBeenCalledWith(1024)
 })

@@ -276,7 +276,7 @@ export function CalendarView({ onOpenAnime }: CalendarViewProps) {
                     borderRadius: 6,
                     background: 'rgba(255, 255, 255, 0.05)',
                     border: '1px solid rgba(255, 255, 255, 0.08)',
-                    fontSize: 11,
+                    fontSize: 12,
                     color: 'var(--text-muted)',
                     fontWeight: 500,
                     fontFamily: 'ui-monospace, SFMono-Regular, monospace',

@@ -6,6 +6,16 @@ import pytest
 os.environ["DISABLE_CUSTOM_LOGGING"] = "1"
 os.environ["FLASK_SECRET_KEY"] = "test_secret_key_for_unit_tests_32char"
 
+# app.py initialises the schema on import, before any pytest fixture runs.
+_test_home = tempfile.TemporaryDirectory(prefix="shiki-pytest-")
+os.environ.update(
+    DB_PATH=os.path.join(_test_home.name, "startup.db"),
+    TURSO_DATABASE_URL="",
+    DISABLE_FCM_POLLER="1",
+    DISABLE_CACHE_WARMUP="1",
+    PYTHON_DOTENV_DISABLED="1",
+)
+
 from app import app as flask_app
 import database
 

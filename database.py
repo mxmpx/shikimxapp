@@ -131,7 +131,7 @@ class _LibsqlConnection:
         try:
             return getattr(self._conn, name)(*args)
         except Exception as exc:
-            if not self._is_stream_error(exc):
+            if getattr(self, "_migrating", False) or not self._is_stream_error(exc):
                 raise
             logger.warning("Turso stream error (%s); reconnecting and retrying once", exc)
             try:
@@ -485,8 +485,26 @@ MIGRATIONS = [
         ALTER TABLE users ADD COLUMN mal_id INTEGER;
         CREATE UNIQUE INDEX IF NOT EXISTS idx_users_anilist_id ON users(anilist_id) WHERE anilist_id IS NOT NULL;
         CREATE UNIQUE INDEX IF NOT EXISTS idx_users_mal_id ON users(mal_id) WHERE mal_id IS NOT NULL;
-    """)
+    """),
+    (10, "remove_duplicate_unique_indexes", """
+        DROP INDEX IF EXISTS idx_users_shikimori_id;
+        DROP INDEX IF EXISTS idx_users_google_id;
+        DROP INDEX IF EXISTS idx_user_settings_user_id_key;
+        DROP INDEX IF EXISTS idx_api_tokens_hash;
+    """),
 ]
+
+
+def _migration_statements(sql):
+    # executescript commits pending work before running the script.
+    statement = ""
+    for line in sql.splitlines(keepends=True):
+        statement += line
+        if sqlite3.complete_statement(statement):
+            yield statement.strip()
+            statement = ""
+    if statement.strip():
+        raise ValueError("Незавершённая команда миграции")
 
 
 def run_migrations(conn: sqlite3.Connection):
@@ -500,23 +518,38 @@ def run_migrations(conn: sqlite3.Connection):
     """)
     conn.commit()
 
-    cur = conn.execute("SELECT version FROM schema_migrations")
-    applied = {row[0] for row in cur.fetchall()}
-
+    applied = {row[0] for row in conn.execute("SELECT version FROM schema_migrations").fetchall()}
     for version, name, sql in MIGRATIONS:
-        if version not in applied:
-            logger.info("Applying database migration %d: %s", version, name)
-            if hasattr(conn, "executescript"):
-                conn.executescript(sql)
-            else:
-                for stmt in (s.strip() for s in sql.split(";")):
-                    if stmt:
+        if version in applied:
+            continue
+        # A reconnect inside a transaction would lose the lock and atomicity.
+        remote = isinstance(conn, _LibsqlConnection)
+        if remote:
+            conn._migrating = True
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                # Another worker may have finished while we waited for the write lock.
+                if not conn.execute("SELECT 1 FROM schema_migrations WHERE version = ?", (version,)).fetchone():
+                    logger.info("Applying database migration %d: %s", version, name)
+                    for stmt in _migration_statements(sql):
+                        if version in (7, 9) and stmt.startswith("ALTER TABLE users ADD COLUMN "):
+                            # Recover partial upgrades made by the old executescript runner.
+                            columns = {row[1] for row in conn.execute("PRAGMA table_info(users)").fetchall()}
+                            if stmt.split()[5] in columns:
+                                continue
                         conn.execute(stmt)
-            conn.execute(
-                "INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)",
-                (version, name, datetime.now(timezone.utc).isoformat())
-            )
-            conn.commit()
+                    conn.execute(
+                        "INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)",
+                        (version, name, datetime.now(timezone.utc).isoformat())
+                    )
+                conn.commit()
+            except Exception:
+                conn.rollback()
+                raise
+        finally:
+            if remote:
+                conn._migrating = False
 
 
 def init_db():

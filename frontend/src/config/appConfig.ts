@@ -1,3 +1,4 @@
+import { version as buildVersion } from '../../package.json'
 import { AppConfig } from './appConfigTypes'
 import { AVATAR_PLACEHOLDER, POSTER_PLACEHOLDER } from '../utils/placeholders'
 import {
@@ -19,8 +20,8 @@ export const appConfig: AppConfig = {
   brand: {
     name: 'Shiki',
     suffix: 'MX',
-    version: '2.19.0',
-    buildDate: 'Декабрь 2026',
+    version: buildVersion,
+    buildDate: 'Январь 2027',
     tagline: 'Современный клиент Shikimori с мультиплеером и mxstyle2 дизайном',
     logoIcon: 'ti-device-tv',
     logoGradient: 'linear-gradient(135deg, #d199ff 0%, #7e22ce 100%)',
@@ -543,8 +544,8 @@ export const appConfig: AppConfig = {
   // ── 29. О приложении ──
   aboutModal: {
     appName: 'Shiki MX App',
-    version: '2.3.1',
-    releaseDate: 'Октябрь 2026',
+    version: buildVersion,
+    releaseDate: 'Январь 2027',
     tagline: 'Современный клиент Shikimori с мультиплеером и mxstyle2 дизайном',
     developer: 'MX Developer',
     githubUrl: 'https://github.com',

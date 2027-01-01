@@ -97,7 +97,7 @@ function UserCard({ user }: { user: UserSearchItem; index: number }) {
         </div>
         <div
           style={{
-            fontSize: 11,
+            fontSize: 12,
             color: 'var(--text-dim)',
             marginTop: 2,
             fontFamily: 'ui-monospace, SFMono-Regular, monospace',
@@ -109,7 +109,7 @@ function UserCard({ user }: { user: UserSearchItem; index: number }) {
         {user.last_online_at && (
           <div
             style={{
-              fontSize: 10.5,
+              fontSize: 12,
               color: 'var(--text-dim)',
               marginTop: 2,
               fontFamily: 'ui-monospace, SFMono-Regular, monospace',

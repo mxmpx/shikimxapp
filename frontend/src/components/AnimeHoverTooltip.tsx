@@ -191,11 +191,24 @@ export function AnimeHoverTooltip({
     }
   }
 
+  useEffect(() => {
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      const previews = document.querySelectorAll('.mx-hover-tooltip')
+      if (previews[previews.length - 1] !== preview.current) return
+      event.stopImmediatePropagation()
+      onClose()
+    }
+    window.addEventListener('keydown', dismiss, true)
+    return () => window.removeEventListener('keydown', dismiss, true)
+  }, [onClose])
+  const preview = React.useRef<HTMLDivElement>(null)
   const activeStatusLabel = localStatus ? statusLabelFor(localStatus) : null
 
   return createPortal(
     <div
-      role="dialog"
+      ref={preview}
+      role="region"
       aria-label={title}
       className={`mx-hover-tooltip is-${side}`}
       style={{ top, left, width: POPOVER_WIDTH, zIndex }}

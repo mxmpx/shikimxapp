@@ -203,7 +203,7 @@ export const AnimeSidebarHeader: React.FC<AnimeSidebarHeaderProps> = ({
       >
         {/* Combined Shikimori + MyAnimeList Badge (single shared score) */}
         <div
-          className="reveal-pop stagger-1"
+          className="reveal-pop stagger-1 mx-score-links"
           style={{
             flex: 1.6,
             display: 'flex',

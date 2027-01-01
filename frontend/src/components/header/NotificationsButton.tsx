@@ -185,8 +185,8 @@ export const NotificationsButton: React.FC<NotificationsButtonProps> = ({
         title="Новые серии онгоингов"
         style={{
           position: 'relative',
-          width: 34,
-          height: 34,
+          width: 44,
+          height: 44,
           borderRadius: 9,
           background: isOpen
             ? 'rgba(var(--accent-rgb), 0.16)'

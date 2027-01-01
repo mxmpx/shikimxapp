@@ -155,7 +155,7 @@ export function AnimeCard({ anime, onSelect, scheduleBadge }: AnimeCardProps) {
 
         {!anime.is_manga && anime.content_type !== 'manga' && (
           <button
-            className={`mx-action mx-later${scheduleBadge ? 'mx-later--right' : ''}`}
+            className={`mx-action mx-later ${scheduleBadge ? 'mx-later--right' : ''}`}
             aria-label={
               saved ? 'Убрать из отложенного' : 'Отложить на этом устройстве'
             }

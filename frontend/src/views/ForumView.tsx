@@ -146,6 +146,7 @@ export function ForumView({ initialForum = 'all' }: { initialForum?: string }) {
           const isActive = selectedForum === cat.id
           return (
             <button
+              className="mx-touch-target"
               key={cat.id}
               onClick={() => setSelectedForum(cat.id)}
               style={{

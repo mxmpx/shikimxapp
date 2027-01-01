@@ -94,7 +94,7 @@ function ClubCard({ club }: { club: ClubItem; index: number }) {
             display: 'flex',
             alignItems: 'center',
             gap: 10,
-            fontSize: 11,
+            fontSize: 12,
             color: 'var(--text-dim)',
           }}
         >
@@ -123,7 +123,7 @@ function ClubCard({ club }: { club: ClubItem; index: number }) {
               color: 'var(--accent)',
               marginLeft: 'auto',
               fontWeight: 500,
-              fontSize: 11.5,
+              fontSize: 12,
             }}
           >
             Открыть{' '}

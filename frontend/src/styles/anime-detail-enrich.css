@@ -513,7 +513,7 @@
   color: var(--text-dim);
   font-variant-numeric: tabular-nums;
   text-align: right;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 /* ── Compact Anime/Manga/Ranobe Detail Layout ── */
@@ -585,7 +585,7 @@
 }
 
 .mx-detail-tab-count {
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 700;
   padding: 1px 6px;
   border-radius: 999px;
@@ -611,7 +611,7 @@
   border: 1px solid var(--card-border);
   background: rgb(255 255 255 / 4%);
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
   transition:
@@ -836,7 +836,7 @@
 
 .mx-anime-comment-date {
   margin-left: auto;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-dim);
 }
 
@@ -928,7 +928,7 @@
   border-radius: 6px;
   background: rgb(0 0 0 / 74%);
   color: #fff;
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.02em;
 }
@@ -994,4 +994,20 @@
     gap: 8px !important;
     padding: 10px !important;
   }
+}
+
+@media (width <= 768px) {
+  .mx-anime-comments-sort .mx-wo-tab,
+  .mx-anime-comment-author,
+  .mx-ext-link-chip,
+  .mx-detail-tabs .mx-detail-tab {
+    min-height: 44px;
+  }
+}
+
+.mx-score-links > button,
+button.info-val {
+  min-height: 28px;
+  min-width: 28px;
+  justify-content: center;
 }

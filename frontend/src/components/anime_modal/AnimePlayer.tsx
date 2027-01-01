@@ -554,7 +554,7 @@ export function AnimePlayer({
                       setTorrentsOpen(false)
                     }}
                     title="Пакетное скачивание нескольких серий (AniLibria)"
-                    aria-label="Скачать несколько серий"
+                    aria-label="Скачать сезон — выбрать несколько серий"
                     style={{
                       height: 34,
                       padding: '0 12px',
