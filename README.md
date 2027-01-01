@@ -27,7 +27,7 @@
 
 ### Требования
 - **Python 3.12 / 3.13**
-- **Node.js 20+** и **npm**
+- **Node.js 24 LTS** и **npm**
 - **FFmpeg** (в `PATH`, нужен для сборки скачиваемых HLS-серий в MP4)
 - **Java 21 (JDK/JRE)** (опционально — для встроенной читалки манги `manga-bridge` на базе `kotatsu-parsers-redo`)
 
@@ -127,12 +127,12 @@ docker-compose up -d --build
 
 | Слой | Технологии |
 |---|---|
-| **Frontend** | React 19, TypeScript 5.7, Vite 8, Tailwind CSS v4, `hls.js`, `anime4k-webgpu`, Tabler Icons |
-| **Backend** | Python 3.12 / 3.13, Flask 3.x (21 Blueprint), Gunicorn, Shikimori / AniList / MAL OAuth & API |
-| **Читалка манги** | Kotlin / JVM 21, Javalin 6, `Kotatsu-Redo/kotatsu-parsers-redo` (991 источник) |
-| **Данные и кэш** | SQLite 3 (WAL mode), многоуровневый RAM SWR-кэш + дисковый кэш |
+| **Frontend** | React 19, TypeScript 5.9.3, Vite 8, Tailwind CSS v4, `hls.js`, `anime4k-webgpu`, Tabler Icons |
+| **Backend** | Python 3.12 / 3.13, Flask 3.x (21 Blueprint), Gunicorn, Shikimori / Google / AniList / MAL OAuth & API |
+| **Читалка манги** | Kotlin 2.1.20 / JVM 21, Javalin 6.4.0, `Kotatsu-Redo/kotatsu-parsers-redo` |
+| **Данные и кэш** | SQLite 3 (WAL) или Turso/libSQL на Linux, многоуровневый RAM SWR-кэш + дисковый кэш |
 | **Медиа** | FFmpeg (ремукс HLS → MP4), проксирование потоков, страниц манги и обложек (AniList / MAL fallback) |
-| **Качество и CI** | Pytest (127 тестов), Vitest (38 тестов), TypeScript (`tsc --noEmit`), Stylelint, Prettier, GitHub Actions + CodeQL |
+| **Качество и CI** | Pytest, Vitest, Playwright, TypeScript (`tsc --noEmit`), Stylelint, Prettier, GitHub Actions + CodeQL |
 
 ---
 
@@ -152,12 +152,16 @@ npm --prefix frontend run dev
 ### Обязательные проверки
 ```bash
 # Frontend: проверка типов, Stylelint, Vitest и сборка в static/dist
+npm --prefix frontend run format:check
 npm --prefix frontend run lint
-npm --prefix frontend run test
+npm --prefix frontend test -- --run
 npm --prefix frontend run build
 
 # Backend: тесты (Pytest)
-pytest -v
+python -m pytest -q
+
+# E2E после установки зависимостей в корне и браузера Playwright
+npm run test:e2e
 ```
 
 ---
