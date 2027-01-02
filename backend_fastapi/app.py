@@ -31,6 +31,10 @@ async def lifespan(app):
     if not getattr(app.state, "registered", False):
         register(app, legacy)
         app.state.registered = True
+    else:
+        from concurrent.futures import ThreadPoolExecutor
+
+        app.state.fallback.executor = ThreadPoolExecutor(max_workers=32)
     limits = httpx.Limits(
         max_connections=128, max_keepalive_connections=40, keepalive_expiry=30
     )
@@ -56,6 +60,7 @@ async def lifespan(app):
             yield
         finally:
             await stop(app.state.bridge.process)
+            app.state.fallback.executor.shutdown(wait=False)
 
 
 def create_app():

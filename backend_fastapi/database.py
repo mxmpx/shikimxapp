@@ -72,7 +72,12 @@ class SharedCache:
             lifetime = ttl(value) if callable(ttl) else ttl
             await self.db.execute(
                 "UPDATE entries SET body=?,expires=? WHERE key=? AND expires=?",
-                (orjson.dumps(value), time.time() + lifetime, key, until),
+                (
+                    orjson.dumps(value, option=orjson.OPT_NON_STR_KEYS),
+                    time.time() + lifetime,
+                    key,
+                    until,
+                ),
             )
             return value
         finally:

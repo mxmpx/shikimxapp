@@ -129,7 +129,7 @@ async def get_anizip_data(state, mal_id: int) -> dict:
                     }
                 result["episodes"] = eps_out
     except Exception as exc:
-        logger.debug("Ani.zip fetch failed for %s: %s", mal_id, exc)
+        logger.debug("Ani.zip fetch failed: %s", type(exc).__name__)
 
     ttl = (
         86400
@@ -180,7 +180,7 @@ async def _fetch_anilist_artwork(state, mal_id: int) -> dict:
             "accent_color": str(cover.get("color") or "").strip(),
         }
     except Exception as exc:
-        logger.debug("AniList artwork fetch failed for %s: %s", mal_id, exc)
+        logger.debug("AniList artwork fetch failed: %s", type(exc).__name__)
         return {}
 
 
@@ -238,7 +238,7 @@ async def _fetch_anilist_meta(state, mal_id: int) -> dict:
             "tags": tags[:16],
         }
     except Exception as exc:
-        logger.debug("AniList meta fetch failed for %s: %s", mal_id, exc)
+        logger.debug("AniList meta fetch failed: %s", type(exc).__name__)
         return {}
 
 
@@ -270,7 +270,7 @@ async def _fetch_fanart_tmdb_artwork(state, cross_ids: dict) -> dict:
                 if bgs and isinstance(bgs[0], dict) and bgs[0].get("url"):
                     out["backdrop"] = str(bgs[0]["url"])
         except Exception as exc:
-            logger.debug("Fanart.tv fetch failed for tvdb=%s: %s", tvdb_id, exc)
+            logger.debug("Fanart.tv fetch failed: %s", type(exc).__name__)
 
     tmdb_id = cross_ids.get("themoviedb_id")
     if tmdb_key and tmdb_id and (not out["backdrop"] or not out["clearlogo"]):
@@ -300,7 +300,7 @@ async def _fetch_fanart_tmdb_artwork(state, cross_ids: dict) -> dict:
                             f"https://image.tmdb.org/t/p/original{logos[0]['file_path']}"
                         )
         except Exception as exc:
-            logger.debug("TMDB images fetch failed for tmdb=%s: %s", tmdb_id, exc)
+            logger.debug("TMDB images fetch failed: %s", type(exc).__name__)
 
     return out
 
@@ -371,7 +371,7 @@ async def get_aniskip_times(state, mal_id: int, episode: int) -> dict:
                     elif st == "recap" and result["recap"] is None:
                         result["recap"] = slot
     except Exception as exc:
-        logger.debug("AniSkip fetch failed for %s ep %s: %s", mal_id, episode, exc)
+        logger.debug("AniSkip fetch failed: %s", type(exc).__name__)
 
     has_any = bool(result["opening"] or result["ending"] or result["recap"])
     ttl = 86400 if has_any else 3600
@@ -432,7 +432,7 @@ async def _fetch_mangaupdates_adaptation(state, anime_name: str) -> dict | None:
             "url": str(detail.get("url") or "").strip(),
         }
     except Exception as exc:
-        logger.debug("MangaUpdates fetch failed for %s: %s", query, exc)
+        logger.debug("MangaUpdates fetch failed: %s", type(exc).__name__)
         return None
 
 
@@ -478,7 +478,7 @@ async def _fetch_vndb_info(state, anime_name: str) -> dict | None:
             "url": f"https://vndb.org/{vn_id}",
         }
     except Exception as exc:
-        logger.debug("VNDB fetch failed for %s: %s", query, exc)
+        logger.debug("VNDB fetch failed: %s", type(exc).__name__)
         return None
 
 
@@ -566,7 +566,7 @@ async def get_sakugabooru_clips(
                             }
                         )
         except Exception as exc:
-            logger.debug("Sakugabooru fetch failed for %s (%s): %s", anime_id, tag, exc)
+            logger.debug("Sakugabooru fetch failed: %s", type(exc).__name__)
 
     result = {"anime_id": int(anime_id), "tag": tag, "clips": clips}
     ttl = 86400 if clips else 3600
@@ -604,7 +604,7 @@ async def _fetch_animeschedule_status(state, anime_name: str) -> dict | None:
             "raw_time": str(item.get("rawTime") or "").strip(),
         }
     except Exception as exc:
-        logger.debug("AnimeSchedule fetch failed for %s: %s", anime_name, exc)
+        logger.debug("AnimeSchedule fetch failed: %s", type(exc).__name__)
         return None
 
 

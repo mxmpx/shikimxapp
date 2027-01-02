@@ -12,7 +12,7 @@ from a2wsgi.wsgi import build_environ
 from fastapi import APIRouter, Request
 from fastapi.responses import ORJSONResponse
 from flask import session
-from starlette.responses import Response
+from starlette.responses import Response, FileResponse
 
 from errors import AppError
 from . import media, google, manga, enrich, anime
@@ -56,7 +56,12 @@ def prepare(legacy, request, body):
                 request.path_params["anime_id"], "Anime"
             )
         payload = incoming.get_json(silent=True) if body and not reject else None
-        return reject, headers, session.get("db_user_id"), payload or {}
+        return (
+            reject,
+            headers,
+            session.get("db_user_id"),
+            payload if isinstance(payload, dict) else {},
+        )
 
 
 async def health(request):
@@ -84,13 +89,29 @@ async def start(request):
     return ORJSONResponse(data, status)
 
 
+async def job_control(request):
+    from services.video_download import _DOWNLOAD_JOBS, _JOBS_LOCK, _cleanup_job_files
+
+    job_id = request.path_params["job_id"]
+    with _JOBS_LOCK:
+        job = _DOWNLOAD_JOBS.get(job_id)
+    if not job:
+        return ORJSONResponse({"error": "Задача загрузки не найдена"}, 404)
+    if request.method == "GET":
+        return ORJSONResponse(await asyncio.to_thread(job.to_dict))
+    job.cancel_event.set()
+    if job.stage in ("ready", "error", "cancelled"):
+        job.stage = "cancelled"
+        await asyncio.to_thread(_cleanup_job_files, job)
+    return ORJSONResponse({"ok": True, "id": job_id})
+
+
 async def download(request):
     from services.video_download import (
         _DOWNLOAD_JOBS,
         _JOBS_LOCK,
         build_content_disposition,
     )
-    from starlette.responses import FileResponse
 
     with _JOBS_LOCK:
         job = _DOWNLOAD_JOBS.get(request.path_params["job_id"])
@@ -112,7 +133,34 @@ async def download(request):
     return FileResponse(job.file_path, headers=headers, media_type=job.content_type)
 
 
+DIST = Path(__file__).resolve().parents[2] / "static" / "dist"
+
+
+async def index(request):
+    path = DIST / "index.html"
+    if not await asyncio.to_thread(path.is_file):
+        return None
+    return FileResponse(path, headers={"Cache-Control": "no-cache"})
+
+
+async def static(request):
+    from starlette.staticfiles import StaticFiles
+    from starlette.exceptions import HTTPException
+
+    filename = request.path_params.get("filename", "")
+    if not filename.startswith("dist/"):
+        return None
+    try:
+        return await StaticFiles(directory=DIST, check_dir=False).get_response(
+            filename[5:], request.scope
+        )
+    except HTTPException:
+        return None
+
+
 NATIVE = {
+    "index": index,
+    "static": static,
     "get_anime_details": anime.details,
     "health": health,
     "get_about_info": about,
@@ -125,6 +173,8 @@ NATIVE = {
     "anime_youtube_trailer": google.youtube,
     "get_system_pagespeed": google.pagespeed,
     "download_video_start": start,
+    "download_video_status": job_control,
+    "download_video_cancel": job_control,
     "download_video_file": download,
 }
 
@@ -177,6 +227,7 @@ def endpoint(name, legacy, fallback):
 
 def register(app, legacy):
     fallback = WSGIMiddleware(legacy, workers=32, send_queue_size=2)
+    app.state.fallback = fallback
     groups = defaultdict(APIRouter)
     app.state.contract = []
     for rule in legacy.url_map.iter_rules():
