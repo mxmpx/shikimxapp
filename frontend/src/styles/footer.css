@@ -95,6 +95,20 @@
   color: rgba(255, 255, 255, 0.56);
 }
 
+.mx-footer-quick {
+  margin-top: 28px;
+}
+
+.mx-footer-quick .mx-footer-col-title {
+  margin-bottom: 14px;
+}
+
+.mx-footer-list--grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(110px, max-content));
+  gap: 12px 32px;
+}
+
 .mx-footer-meta {
   margin-top: 24px;
   display: flex;

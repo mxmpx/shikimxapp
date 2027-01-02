@@ -391,9 +391,10 @@
   inset: 0;
   background: linear-gradient(
     180deg,
-    rgb(10 11 15 / 12%) 0%,
-    rgb(10 11 15 / 18%) 42%,
-    rgb(10 11 15 / 74%) 72%,
+    rgb(10 11 15 / 14%) 0%,
+    rgb(10 11 15 / 16%) 32%,
+    rgb(10 11 15 / 54%) 54%,
+    rgb(10 11 15 / 86%) 76%,
     var(--modal-bg) 100%
   );
 }
@@ -402,7 +403,10 @@
   position: absolute;
   right: 72px;
   bottom: 332px;
-  max-height: 156px;
+  max-height: min(
+    132px,
+    calc(100% - 332px - var(--header-height, 56px) - 16px)
+  );
   max-width: 440px;
   width: auto;
   height: auto;

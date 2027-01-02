@@ -783,21 +783,27 @@ export function AnimeModal({
                       // Cross-origin fallback: use natural aspect ratio
                     }
                   }
-                  const targetArea = 46000
+                  const targetArea = 44000
+                  const parentHeight =
+                    img.parentElement?.clientHeight || window.innerHeight * 0.68
+                  const safeMaxH = Math.min(
+                    132,
+                    Math.max(96, Math.floor(parentHeight - 332 - 56 - 16))
+                  )
                   let w = Math.sqrt(targetArea * ratio)
                   let h = w / ratio
                   if (w > 420) {
                     w = 420
                     h = w / ratio
-                  } else if (w < 240) {
-                    w = 240
+                  } else if (w < 220) {
+                    w = 220
                     h = w / ratio
                   }
-                  if (h > 152) {
-                    h = 152
+                  if (h > safeMaxH) {
+                    h = safeMaxH
                     w = h * ratio
-                  } else if (h < 84) {
-                    h = 84
+                  } else if (h < 80) {
+                    h = 80
                     w = Math.min(440, h * ratio)
                   }
                   img.style.width = `${Math.round(w)}px`
