@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import { readLocal, storeLocal } from '../utils/device'
 import { fetchRates, incrementUserRate } from '../api/client'
 import { RateItem } from '../types/anime'
 import { ShikimoriIcon } from '../components/AnimeModalIcons'
@@ -6,7 +7,7 @@ import { ShikimoriIcon } from '../components/AnimeModalIcons'
 interface RatesViewProps {
   onOpenAnime: (id: number) => void
   onOpenManga?: (id: number) => void
-  initialTargetType?: 'Anime' | 'Manga'
+  userId?: number
   isGuest?: boolean
   profileLoading?: boolean
 }
@@ -32,14 +33,23 @@ const MANGA_STATUSES = [
 export function RatesView({
   onOpenAnime,
   onOpenManga,
-  initialTargetType = 'Anime',
+  userId,
   isGuest = false,
   profileLoading = false,
 }: RatesViewProps) {
-  const [targetType, setTargetType] = useState<'Anime' | 'Manga'>(
-    initialTargetType
+  const preference = `mx.rates.target.${userId ?? 'guest'}`
+  const [targetType, setTargetType] = useState<'Anime' | 'Manga'>(() =>
+    readLocal<string>(preference, 'Anime') === 'Manga' ? 'Manga' : 'Anime'
   )
-  const [activeStatus, setActiveStatus] = useState('watching')
+  const selectType = (type: 'Anime' | 'Manga') => {
+    setTargetType(type)
+    storeLocal(preference, type)
+  }
+  const [filters, setFilters] = useState({
+    Anime: 'watching',
+    Manga: 'watching',
+  })
+  const activeStatus = filters[targetType]
   const [rates, setRates] = useState<RateItem[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -186,7 +196,8 @@ export function RatesView({
         >
           <button
             className="mx-touch-target"
-            onClick={() => setTargetType('Anime')}
+            onClick={() => selectType('Anime')}
+            aria-pressed={targetType === 'Anime'}
             style={{
               padding: '6px 14px',
               borderRadius: 6,
@@ -212,7 +223,8 @@ export function RatesView({
           </button>
           <button
             className="mx-touch-target"
-            onClick={() => setTargetType('Manga')}
+            onClick={() => selectType('Manga')}
+            aria-pressed={targetType === 'Manga'}
             style={{
               padding: '6px 14px',
               borderRadius: 6,
@@ -262,7 +274,10 @@ export function RatesView({
             <button
               className="mx-touch-target"
               key={s.status}
-              onClick={() => setActiveStatus(s.status)}
+              onClick={() =>
+                setFilters((prev) => ({ ...prev, [targetType]: s.status }))
+              }
+              aria-pressed={isActive}
               style={{
                 padding: '6px 14px',
                 borderRadius: 8,

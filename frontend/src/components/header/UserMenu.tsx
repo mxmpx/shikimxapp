@@ -12,8 +12,6 @@ interface UserMenuProps {
   onOpenAnime: (id: number) => void
   onOpenStats: () => void
   onOpenSettings: () => void
-  onOpenAbout: () => void
-  onOpenRatesWithType: (type: 'Anime' | 'Manga') => void
 }
 
 export function UserMenu({
@@ -23,8 +21,6 @@ export function UserMenu({
   onOpenAnime,
   onOpenStats,
   onOpenSettings,
-  onOpenAbout,
-  onOpenRatesWithType,
 }: UserMenuProps) {
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const [loginMenuOpen, setLoginMenuOpen] = useState(false)
@@ -210,37 +206,7 @@ export function UserMenu({
               {/* Lists & Favourites */}
               <button
                 onClick={() => {
-                  onOpenRatesWithType('Anime')
-                  setUserMenuOpen(false)
-                }}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 10,
-                  padding: '8px 10px',
-                  borderRadius: 8,
-                  border: 'none',
-                  background: 'transparent',
-                  color: 'var(--text-primary)',
-                  fontSize: 12.5,
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                }}
-                onMouseEnter={(e) =>
-                  (e.currentTarget.style.background = 'var(--subtle-hover-bg)')
-                }
-                onMouseLeave={(e) =>
-                  (e.currentTarget.style.background = 'transparent')
-                }
-              >
-                <i className="ti ti-movie" style={{ color: 'var(--accent)' }} />
-                <span>Список аниме</span>
-              </button>
-
-              <button
-                onClick={() => {
-                  onOpenRatesWithType('Manga')
+                  setActiveTab('rates')
                   setUserMenuOpen(false)
                 }}
                 style={{
@@ -265,10 +231,10 @@ export function UserMenu({
                 }
               >
                 <i
-                  className="ti ti-book-2"
+                  className="ti ti-list-check"
                   style={{ color: 'var(--accent)' }}
                 />
-                <span>Список манги</span>
+                <span>Мои списки</span>
               </button>
 
               <button
@@ -432,36 +398,6 @@ export function UserMenu({
               >
                 <i className="ti ti-settings" />
                 <span>Настройки</span>
-              </button>
-
-              <button
-                onClick={() => {
-                  setUserMenuOpen(false)
-                  onOpenAbout()
-                }}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 10,
-                  padding: '8px 10px',
-                  borderRadius: 8,
-                  border: 'none',
-                  background: 'transparent',
-                  color: 'var(--text-primary)',
-                  fontSize: 12.5,
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                }}
-                onMouseEnter={(e) =>
-                  (e.currentTarget.style.background = 'var(--subtle-hover-bg)')
-                }
-                onMouseLeave={(e) =>
-                  (e.currentTarget.style.background = 'transparent')
-                }
-              >
-                <i className="ti ti-info-circle" />
-                <span>О сайте</span>
               </button>
 
               <div

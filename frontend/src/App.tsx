@@ -234,9 +234,6 @@ export default function App() {
       ? `${window.location.pathname}${window.location.hash}` || '/'
       : '/'
   )
-  const [ratesTargetType, setRatesTargetType] = useState<'Anime' | 'Manga'>(
-    'Anime'
-  )
   const [forumCategory, setForumCategory] = useState<string>('all')
   const [entityCloseTick, setEntityCloseTick] = useState(0)
   const [catalogFilter, setCatalogFilter] = useState<{
@@ -565,21 +562,6 @@ export default function App() {
     scrollPageToTop(isSameTab)
   }
 
-  const handleOpenRatesWithType = (type: 'Anime' | 'Manga') => {
-    const isSameTab = activeTab === 'rates' && !isAnyModalOpen
-    setIsNotFound(false)
-    setIsInitialDirectModalOpen(false)
-    if (!mini) setModalAnimeId(null)
-    setModalMangaId(null)
-    setEntityCloseTick((t) => t + 1)
-    setRatesTargetType(type)
-    setActiveTab('rates')
-    if (`${window.location.pathname}${window.location.hash}` !== '/#rates') {
-      window.history.pushState({ tab: 'rates' }, '', '/#rates')
-    }
-    scrollPageToTop(isSameTab)
-  }
-
   const handleNavigateFromExplore = (tab: string) => {
     if (tab === 'forum:news') {
       setForumCategory('news')
@@ -677,8 +659,6 @@ export default function App() {
           onOpenManga={handleOpenManga}
           onOpenStats={() => setShowStatsModal(true)}
           onOpenSettings={() => setShowSettingsModal(true)}
-          onOpenAbout={() => setShowAboutModal(true)}
-          onOpenRatesWithType={handleOpenRatesWithType}
         />
 
         {/* Main View Router for All Tabs with Suspense code splitting */}
@@ -758,7 +738,8 @@ export default function App() {
                   <RatesView
                     onOpenAnime={handleOpenAnime}
                     onOpenManga={handleOpenManga}
-                    initialTargetType={ratesTargetType}
+                    key={userProfile?.id ?? 'guest'}
+                    userId={userProfile?.id}
                     isGuest={!profileLoading && !userProfile}
                     profileLoading={profileLoading}
                   />

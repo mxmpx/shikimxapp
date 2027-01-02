@@ -14,8 +14,6 @@ export interface AppHeaderProps {
   onOpenManga?: (id: number) => void
   onOpenStats: () => void
   onOpenSettings: () => void
-  onOpenAbout: () => void
-  onOpenRatesWithType: (type: 'Anime' | 'Manga') => void
 }
 
 export function AppHeader({
@@ -26,8 +24,6 @@ export function AppHeader({
   onOpenManga,
   onOpenStats,
   onOpenSettings,
-  onOpenAbout,
-  onOpenRatesWithType,
 }: AppHeaderProps) {
   return (
     <header
@@ -59,8 +55,6 @@ export function AppHeader({
         onOpenAnime={onOpenAnime}
         onOpenStats={onOpenStats}
         onOpenSettings={onOpenSettings}
-        onOpenAbout={onOpenAbout}
-        onOpenRatesWithType={onOpenRatesWithType}
       />
     </header>
   )
