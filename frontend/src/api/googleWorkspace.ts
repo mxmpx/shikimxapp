@@ -276,11 +276,14 @@ export async function translateWithGemini(
   const data = (await res.json().catch(() => ({}))) as {
     message?: string
     translated?: string
+    error?: string
     cached?: boolean
     model?: string
   }
   if (!res.ok || !data.translated) {
-    throw new Error(data.message || 'Не удалось перевести текст через Gemini')
+    throw new Error(
+      data.error || data.message || 'Не удалось перевести текст через Gemini'
+    )
   }
   return {
     translated: data.translated,
@@ -321,10 +324,11 @@ export async function recommendWithGemini(
   const data = (await res.json().catch(() => ({}))) as {
     message?: string
     recommendations?: AiRecommendationItem[]
+    error?: string
   }
   if (!res.ok) {
     throw new Error(
-      data.message || 'Не удалось получить рекомендации от Gemini'
+      data.error || data.message || 'Не удалось получить рекомендации от Gemini'
     )
   }
   return data.recommendations || []

@@ -19,7 +19,7 @@ from errors import AppError
 logger = logging.getLogger("shikimxapp.google_cloud_ai")
 
 YOUTUBE_SEARCH_URL = "https://www.googleapis.com/youtube/v3/search"
-GEMINI_MODEL = os.getenv("GEMINI_MODEL") or "gemini-2.5-flash"
+GEMINI_MODEL = os.getenv("GEMINI_MODEL") or "gemini-3.1-flash-lite"
 GEMINI_URL_TMPL = (
     "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 )
@@ -171,7 +171,7 @@ async def _call_gemini(
     try:
         resp = await state.http.post(
             url,
-            params={"key": api_key},
+            headers={"x-goog-api-key": api_key},
             json=payload,
             timeout=20,
         )
@@ -181,6 +181,11 @@ async def _call_gemini(
 
     if resp.status_code != 200:
         logger.warning("Gemini API error HTTP %s", resp.status_code)
+        if resp.status_code == 404:
+            raise AppError(
+                "Настроенная модель Gemini недоступна. Сообщите администратору сайта.",
+                503,
+            )
         if resp.status_code == 429:
             raise AppError(
                 "Превышен лимит запросов к Gemini API, попробуйте чуть позже", 429

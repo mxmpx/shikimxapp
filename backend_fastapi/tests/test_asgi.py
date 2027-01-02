@@ -8,6 +8,38 @@ from backend_fastapi.services import aggregator
 pytestmark = pytest.mark.asyncio
 
 
+@pytest.mark.parametrize("status", [200, 404, 429])
+async def test_gemini_recommendations(client, monkeypatch, status):
+    from backend_fastapi.services import google
+
+    c, app = client
+    monkeypatch.setenv("GOOGLE_API_KEY", "test-only")
+
+    async def handler(req):
+        if req.url.host == "generativelanguage.googleapis.com":
+            assert req.url.path.endswith(f"/{google.GEMINI_MODEL}:generateContent")
+            assert req.headers["x-goog-api-key"] == "test-only"
+            assert "key" not in req.url.params
+            return httpx.Response(
+                status,
+                json={
+                    "candidates": [
+                        {"content": {"parts": [{"text": '[{"title_en":"Example"}]'}]}}
+                    ]
+                },
+            )
+        return httpx.Response(200, json=[{"id": 42, "name": "Example"}])
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as upstream:
+        app.state.http = upstream
+        r = await c.post("/api/ai/recommend", json={"prompt": "romance"})
+        assert r.status_code == {200: 200, 404: 503, 429: 429}[status]
+        if status == 200:
+            assert r.json()["recommendations"][0]["anime"]["id"] == 42
+        else:
+            assert "Gemini" in r.json()["error"]
+
+
 async def test_contract(client):
     c, app = client
     from app import app as old
