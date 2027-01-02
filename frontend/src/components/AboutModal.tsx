@@ -17,7 +17,7 @@ function renderInlineMarkdown(text: string): React.ReactNode {
       return (
         <strong
           key={idx}
-          style={{ color: 'var(--text-primary)', fontWeight: 600 }}
+          style={{ color: 'var(--text-primary)', fontWeight: 500 }}
         >
           {part.slice(2, -2)}
         </strong>
@@ -28,10 +28,10 @@ function renderInlineMarkdown(text: string): React.ReactNode {
         <code
           key={idx}
           style={{
-            padding: '1px 5px',
-            borderRadius: 5,
-            background: 'rgba(255, 255, 255, 0.08)',
-            border: '1px solid rgba(255, 255, 255, 0.1)',
+            padding: '1px 6px',
+            borderRadius: 4,
+            background: 'rgba(255, 255, 255, 0.06)',
+            border: '1px solid rgba(255, 255, 255, 0.08)',
             color: 'var(--text-primary)',
             fontSize: '0.92em',
             fontFamily:
@@ -70,24 +70,10 @@ export function AboutModal({ onClose }: AboutModalProps) {
     info?.features && info.features.length > 0
       ? info.features
       : [
-          'Встроенный плеер с пропуском опенингов, автопереходом серий и картинкой в картинке',
-          'Менеджер загрузок серий и сезонов прямо на устройство',
+          'Встроенный плеер с повышением чёткости, пропуском опенингов, автопереходом серий и картинкой в картинке',
+          'Загрузка серий и сезонов на устройство с отображением прогресса и оставшегося времени',
           'Память таймкода, озвучки, качества и автоотметка просмотренных серий',
           'Уведомления о новых сериях онгоингов, быстрый поиск Ctrl+K и горячие клавиши',
-        ]
-
-  const stack =
-    info?.stack && info.stack.length > 0
-      ? info.stack
-      : [
-          'Python 3.13',
-          'Flask',
-          'React 19',
-          'TypeScript',
-          'Vite',
-          'hls.js',
-          'FFmpeg',
-          'SQLite',
         ]
 
   const changelog = info?.changelog || []
@@ -105,8 +91,8 @@ export function AboutModal({ onClose }: AboutModalProps) {
         position: 'fixed',
         inset: 0,
         background: 'rgba(4, 6, 12, 0.72)',
-        backdropFilter: 'blur(10px)',
-        WebkitBackdropFilter: 'blur(10px)',
+        backdropFilter: 'blur(12px)',
+        WebkitBackdropFilter: 'blur(12px)',
         zIndex: 1350,
         display: 'flex',
         alignItems: 'center',
@@ -119,26 +105,27 @@ export function AboutModal({ onClose }: AboutModalProps) {
       }}
     >
       <div
-        className="modal-content reveal-pop"
+        className="modal-content"
         style={{
           width: '100%',
           maxWidth: 640,
-          background: 'rgba(13, 15, 23, 0.96)',
-          border: '1px solid rgba(255, 255, 255, 0.12)',
-          borderRadius: 20,
-          boxShadow: '0 24px 64px rgba(0, 0, 0, 0.7)',
+          background: '#111217',
+          border: '1px solid rgba(255, 255, 255, 0.09)',
+          borderRadius: 16,
+          boxShadow: '0 24px 64px rgba(0, 0, 0, 0.6)',
           overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column',
-          maxHeight: 'min(86dvh, 720px)',
+          maxHeight: 'min(86dvh, 680px)',
           contain: 'layout paint style',
         }}
       >
         {/* Top Header */}
         <div
           style={{
-            padding: '20px 24px 16px',
+            padding: '16px 20px',
             borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+            background: '#14151b',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -149,12 +136,12 @@ export function AboutModal({ onClose }: AboutModalProps) {
             <img
               src="/static/icons/icon-192.png?v=2"
               alt="Shiki MX App"
-              width={44}
-              height={44}
+              width={40}
+              height={40}
               style={{
-                width: 44,
-                height: 44,
-                borderRadius: 12,
+                width: 40,
+                height: 40,
+                borderRadius: 8,
                 display: 'block',
                 objectFit: 'cover',
                 flexShrink: 0,
@@ -166,10 +153,10 @@ export function AboutModal({ onClose }: AboutModalProps) {
                   id="about-modal-title"
                   style={{
                     margin: 0,
-                    fontSize: 18,
+                    fontSize: 16,
                     fontWeight: 600,
-                    color: '#fff',
-                    letterSpacing: '-0.01em',
+                    color: 'var(--text-primary)',
+                    lineHeight: 1.25,
                   }}
                 >
                   {info?.app_name || 'Shiki MX App'}
@@ -178,11 +165,12 @@ export function AboutModal({ onClose }: AboutModalProps) {
                   style={{
                     padding: '2px 8px',
                     borderRadius: 6,
-                    background: 'rgba(var(--accent-rgb), 0.14)',
-                    border: '1px solid rgba(var(--accent-rgb), 0.3)',
-                    color: 'var(--accent)',
-                    fontSize: 11,
-                    fontWeight: 600,
+                    background: 'rgba(255, 255, 255, 0.06)',
+                    border: '1px solid rgba(255, 255, 255, 0.08)',
+                    color: 'var(--text-secondary)',
+                    fontSize: 12,
+                    fontWeight: 500,
+                    fontVariantNumeric: 'tabular-nums',
                     fontFamily:
                       'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
                   }}
@@ -193,11 +181,11 @@ export function AboutModal({ onClose }: AboutModalProps) {
               <div
                 style={{
                   fontSize: 12.5,
-                  color: 'var(--text-muted)',
-                  marginTop: 3,
+                  color: 'var(--text-dim)',
+                  marginTop: 2,
                 }}
               >
-                Современный веб-клиент Shikimori с плеером и загрузчиком
+                Клиент для отслеживания и просмотра аниме и манги
               </div>
             </div>
           </div>
@@ -205,12 +193,12 @@ export function AboutModal({ onClose }: AboutModalProps) {
           <button
             type="button"
             onClick={onClose}
-            aria-label="Закрыть"
+            aria-label="Закрыть окно о приложении"
             style={{
-              width: 34,
-              height: 34,
-              borderRadius: 10,
-              border: '1px solid rgba(255, 255, 255, 0.12)',
+              width: 36,
+              height: 36,
+              borderRadius: 8,
+              border: '1px solid rgba(255, 255, 255, 0.08)',
               background: 'rgba(255, 255, 255, 0.04)',
               color: 'var(--text-muted)',
               display: 'inline-flex',
@@ -218,49 +206,76 @@ export function AboutModal({ onClose }: AboutModalProps) {
               justifyContent: 'center',
               cursor: 'pointer',
               flexShrink: 0,
+              transition:
+                'background-color 0.15s cubic-bezier(0.22, 1, 0.36, 1), color 0.15s cubic-bezier(0.22, 1, 0.36, 1)',
             }}
           >
-            <i className="ti ti-x" style={{ fontSize: 16 }} />
+            <i className="ti ti-x" style={{ fontSize: 18 }} />
           </button>
         </div>
 
         {/* Tabs */}
         <div
+          role="tablist"
+          aria-label="Разделы окна о приложении"
           style={{
             display: 'flex',
-            gap: 6,
-            padding: '12px 24px 0',
+            gap: 4,
+            padding: '8px 20px 0',
             borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+            background: '#14151b',
           }}
         >
           {(
             [
-              { key: 'overview', label: 'Обзор и стек' },
+              { key: 'overview', label: 'О приложении' },
               {
                 key: 'changelog',
-                label: `История версий${changelog.length ? ` (${changelog.length})` : ''}`,
+                label: 'История версий',
+                count: changelog.length || undefined,
               },
-            ] as const
+            ] as Array<{
+              key: 'overview' | 'changelog'
+              label: string
+              count?: number
+            }>
           ).map((t) => {
             const active = tab === t.key
             return (
               <button
                 key={t.key}
                 type="button"
+                role="tab"
+                aria-selected={active}
                 onClick={() => setTab(t.key)}
                 style={{
-                  padding: '8px 14px 10px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '8px 12px 10px',
                   background: 'none',
                   border: 'none',
                   borderBottom: `2px solid ${active ? 'var(--accent)' : 'transparent'}`,
-                  color: active ? '#fff' : 'var(--text-muted)',
-                  fontSize: 13,
-                  fontWeight: 700,
+                  color: active ? 'var(--text-primary)' : 'var(--text-muted)',
+                  fontSize: 13.5,
+                  fontWeight: 500,
                   cursor: 'pointer',
-                  transition: 'color 0.15s ease',
+                  transition:
+                    'color 0.15s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.15s cubic-bezier(0.22, 1, 0.36, 1)',
                 }}
               >
-                {t.label}
+                <span>{t.label}</span>
+                {t.count !== undefined && (
+                  <span
+                    style={{
+                      fontSize: 12,
+                      color: 'var(--text-dim)',
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
+                    {t.count}
+                  </span>
+                )}
               </button>
             )
           })}
@@ -268,8 +283,9 @@ export function AboutModal({ onClose }: AboutModalProps) {
 
         {/* Body */}
         <div
+          className="custom-scroll"
           style={{
-            padding: '20px 24px 22px',
+            padding: '20px 24px 24px',
             overflowY: 'auto',
             display: 'flex',
             flexDirection: 'column',
@@ -282,7 +298,7 @@ export function AboutModal({ onClose }: AboutModalProps) {
                 style={{
                   margin: 0,
                   fontSize: 13.5,
-                  lineHeight: 1.65,
+                  lineHeight: 1.6,
                   color: 'var(--text-secondary)',
                 }}
               >
@@ -290,49 +306,51 @@ export function AboutModal({ onClose }: AboutModalProps) {
                   'Быстрый веб-клиент для отслеживания и просмотра аниме и манги со встроенным плеером, загрузкой серий, уведомлениями об онгоингах и синхронизацией списков.'}
               </p>
 
-              {/* Features Grid */}
+              {/* Features List */}
               <div>
                 <div
                   style={{
-                    fontSize: 11,
-                    fontWeight: 700,
-                    letterSpacing: '0.08em',
+                    fontSize: 12.5,
+                    fontWeight: 500,
                     color: 'var(--text-dim)',
-                    marginBottom: 10,
+                    marginBottom: 8,
                   }}
                 >
-                  Ключевые возможности
+                  Возможности
                 </div>
                 <div
                   style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-                    gap: 8,
+                    background: '#17181f',
+                    border: '1px solid rgba(255, 255, 255, 0.08)',
+                    borderRadius: 12,
+                    overflow: 'hidden',
                   }}
                 >
-                  {features.map((feat) => (
+                  {features.map((feat, idx) => (
                     <div
                       key={feat}
                       style={{
                         display: 'flex',
                         alignItems: 'flex-start',
-                        gap: 9,
-                        padding: '10px 12px',
-                        borderRadius: 11,
-                        background: 'rgba(255, 255, 255, 0.03)',
-                        border: '1px solid rgba(255, 255, 255, 0.07)',
-                        fontSize: 12.5,
-                        lineHeight: 1.45,
-                        color: '#e5e7eb',
+                        gap: 10,
+                        padding: '12px 16px',
+                        borderTop:
+                          idx > 0
+                            ? '1px solid rgba(255, 255, 255, 0.06)'
+                            : 'none',
+                        fontSize: 13,
+                        lineHeight: 1.5,
+                        color: 'var(--text-secondary)',
                       }}
                     >
                       <span
+                        aria-hidden="true"
                         style={{
-                          width: 6,
-                          height: 6,
+                          width: 4,
+                          height: 4,
                           borderRadius: '50%',
-                          background: 'var(--accent)',
-                          marginTop: 6,
+                          background: 'var(--text-dim)',
+                          marginTop: 8,
                           flexShrink: 0,
                         }}
                       />
@@ -341,44 +359,9 @@ export function AboutModal({ onClose }: AboutModalProps) {
                   ))}
                 </div>
               </div>
-
-              {/* Tech Stack */}
-              <div>
-                <div
-                  style={{
-                    fontSize: 11,
-                    fontWeight: 700,
-                    letterSpacing: '0.08em',
-                    color: 'var(--text-dim)',
-                    marginBottom: 10,
-                  }}
-                >
-                  Технологический стек
-                </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                  {stack.map((tech) => (
-                    <span
-                      key={tech}
-                      style={{
-                        padding: '4px 10px',
-                        borderRadius: 8,
-                        background: 'rgba(255, 255, 255, 0.05)',
-                        border: '1px solid rgba(255, 255, 255, 0.09)',
-                        fontSize: 11.5,
-                        fontWeight: 600,
-                        color: 'var(--text-secondary)',
-                        fontFamily:
-                          'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-                      }}
-                    >
-                      {tech}
-                    </span>
-                  ))}
-                </div>
-              </div>
             </>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               {changelog.length === 0 ? (
                 <div
                   style={{
@@ -388,24 +371,25 @@ export function AboutModal({ onClose }: AboutModalProps) {
                     fontSize: 13,
                   }}
                 >
-                  История изменений загружается...
+                  История изменений загружается…
                 </div>
               ) : (
                 changelog.map((rel, idx) => (
                   <div
                     key={`${rel.version}-${idx}`}
                     style={{
-                      padding: '14px 16px',
-                      borderRadius: 13,
-                      background:
-                        idx === 0
-                          ? 'rgba(var(--accent-rgb), 0.07)'
-                          : 'rgba(255, 255, 255, 0.025)',
+                      padding: 16,
+                      borderRadius: 12,
+                      background: idx === 0 ? '#1b1d26' : '#17181f',
                       border: `1px solid ${
                         idx === 0
-                          ? 'rgba(var(--accent-rgb), 0.28)'
+                          ? 'rgba(255, 255, 255, 0.12)'
                           : 'rgba(255, 255, 255, 0.07)'
                       }`,
+                      boxShadow:
+                        idx === 0
+                          ? 'inset 0 1px 0 rgba(255, 255, 255, 0.08)'
+                          : 'none',
                     }}
                   >
                     <div
@@ -413,25 +397,51 @@ export function AboutModal({ onClose }: AboutModalProps) {
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
-                        gap: 8,
+                        gap: 12,
                         marginBottom: 8,
                       }}
                     >
-                      <span
+                      <div
                         style={{
-                          fontSize: 13,
-                          fontWeight: 600,
-                          color: idx === 0 ? 'var(--accent)' : '#fff',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 8,
+                          minWidth: 0,
                         }}
                       >
-                        v{rel.version}
-                        {rel.title ? ` — ${rel.title}` : ''}
-                      </span>
+                        <span
+                          style={{
+                            fontSize: 13.5,
+                            fontWeight: 600,
+                            color: 'var(--text-primary)',
+                            fontVariantNumeric: 'tabular-nums',
+                          }}
+                        >
+                          v{rel.version}
+                          {rel.title ? ` — ${rel.title}` : ''}
+                        </span>
+                        {idx === 0 && (
+                          <span
+                            style={{
+                              padding: '2px 6px',
+                              borderRadius: 6,
+                              background: 'rgba(255, 255, 255, 0.08)',
+                              color: 'var(--text-secondary)',
+                              fontSize: 11,
+                              fontWeight: 500,
+                              flexShrink: 0,
+                            }}
+                          >
+                            Текущая
+                          </span>
+                        )}
+                      </div>
                       {rel.date && (
                         <span
                           style={{
-                            fontSize: 11.5,
+                            fontSize: 12,
                             color: 'var(--text-dim)',
+                            fontVariantNumeric: 'tabular-nums',
                             flexShrink: 0,
                           }}
                         >
@@ -447,8 +457,8 @@ export function AboutModal({ onClose }: AboutModalProps) {
                         display: 'flex',
                         flexDirection: 'column',
                         gap: 8,
-                        fontSize: 12.5,
-                        lineHeight: 1.55,
+                        fontSize: 13,
+                        lineHeight: 1.5,
                         color: 'var(--text-secondary)',
                       }}
                     >
@@ -458,20 +468,17 @@ export function AboutModal({ onClose }: AboutModalProps) {
                           style={{
                             display: 'flex',
                             alignItems: 'flex-start',
-                            gap: 9,
+                            gap: 10,
                           }}
                         >
                           <span
                             aria-hidden="true"
                             style={{
-                              width: 5,
-                              height: 5,
+                              width: 4,
+                              height: 4,
                               borderRadius: '50%',
-                              background:
-                                idx === 0
-                                  ? 'var(--accent)'
-                                  : 'rgba(255, 255, 255, 0.35)',
-                              marginTop: 7,
+                              background: 'var(--text-dim)',
+                              marginTop: 8,
                               flexShrink: 0,
                             }}
                           />
@@ -491,19 +498,20 @@ export function AboutModal({ onClose }: AboutModalProps) {
         {/* Footer bar */}
         <div
           style={{
-            padding: '12px 24px',
+            padding: '12px 20px',
             borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+            background: '#14151b',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             flexWrap: 'wrap',
-            gap: 10,
+            gap: 12,
             fontSize: 12,
             color: 'var(--text-dim)',
           }}
         >
-          <span>© {new Date().getFullYear()} Shiki MX App • Mxmpx</span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          <span>© {new Date().getFullYear()} Shiki MX App · Mxmpx</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
             <a
               href="https://github.com/mxmpx/shikimxapp"
               target="_blank"
@@ -513,11 +521,11 @@ export function AboutModal({ onClose }: AboutModalProps) {
                 textDecoration: 'none',
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: 5,
-                fontWeight: 600,
+                gap: 6,
+                fontWeight: 500,
               }}
             >
-              <i className="ti ti-brand-github" style={{ fontSize: 15 }} />
+              <i className="ti ti-brand-github" style={{ fontSize: 16 }} />
               GitHub
             </a>
             <a
@@ -527,10 +535,10 @@ export function AboutModal({ onClose }: AboutModalProps) {
               style={{
                 color: 'var(--text-muted)',
                 textDecoration: 'none',
-                fontWeight: 600,
+                fontWeight: 500,
               }}
             >
-              Shikimori.io
+              Shikimori
             </a>
           </div>
         </div>
