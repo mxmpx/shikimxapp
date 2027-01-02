@@ -211,8 +211,6 @@ export function AnimeModal({
   }, [mini])
 
   const scrollRef = useRef<HTMLDivElement>(null)
-  const topVignetteRef = useRef<HTMLDivElement>(null)
-  const bottomVignetteRef = useRef<HTMLDivElement>(null)
 
   const hasHeroBanner = Boolean(
     !mini && (artwork?.backdrop_image || artwork?.banner_image)
@@ -228,21 +226,11 @@ export function AnimeModal({
     }
   }, [hasHeroBanner])
 
-  // Vignette scroll handler
+  // Scroll handler for adaptive header
   const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
     const el = e.currentTarget
-    const isTop = el.scrollTop > 8
-    const canBottom = el.scrollHeight - el.scrollTop - el.clientHeight > 14
-
     if (hasHeroBanner) {
       document.body.classList.toggle('hero-banner-scrolled', el.scrollTop > 260)
-    }
-
-    if (topVignetteRef.current) {
-      topVignetteRef.current.style.opacity = isTop ? '1' : '0'
-    }
-    if (bottomVignetteRef.current) {
-      bottomVignetteRef.current.style.opacity = canBottom ? '1' : '0'
     }
   }
 
@@ -680,24 +668,6 @@ export function AnimeModal({
       >
         <i className="ti ti-x" style={{ fontSize: 16 }} />
       </button>
-
-      {/* Top scroll vignette */}
-      <div
-        ref={topVignetteRef}
-        style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          height: 36,
-          background:
-            'linear-gradient(to bottom, var(--modal-bg) 0%, transparent 100%)',
-          pointerEvents: 'none',
-          zIndex: 5,
-          opacity: 0,
-          transition: 'opacity 0.2s ease',
-        }}
-      />
 
       {/* ════════════ UNIFIED SCROLL CONTAINER (FULL AREA) ════════════ */}
       <div
@@ -1181,24 +1151,6 @@ export function AnimeModal({
         </div>
         {footer}
       </div>
-
-      {/* Bottom scroll vignette */}
-      <div
-        ref={bottomVignetteRef}
-        style={{
-          position: 'absolute',
-          bottom: 0,
-          left: 0,
-          right: 0,
-          height: 36,
-          background:
-            'linear-gradient(to top, var(--modal-bg) 0%, transparent 100%)',
-          pointerEvents: 'none',
-          zIndex: 5,
-          opacity: 0,
-          transition: 'opacity 0.2s ease',
-        }}
-      />
 
       {/* ── Fullscreen Lightbox Modal (Poster / Screenshots) ── */}
       {lightbox !== null && (

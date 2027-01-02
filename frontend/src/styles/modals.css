@@ -84,13 +84,14 @@ body.has-mini-player .reveal-on-scroll.is-revealed {
     display: none !important;
   }
   .modal-close-floating {
-    top: 12px !important;
+    top: calc(var(--header-height, 52px) + 10px) !important;
     right: 12px !important;
-    width: 44px !important;
-    height: 44px !important;
-    background: rgba(15, 10, 25, 0.85) !important;
-    backdrop-filter: blur(16px) !important;
-    -webkit-backdrop-filter: blur(16px) !important;
+    width: 36px !important;
+    height: 36px !important;
+    border-radius: 8px !important;
+    background: rgba(17, 18, 23, 0.72) !important;
+    backdrop-filter: blur(12px) !important;
+    -webkit-backdrop-filter: blur(12px) !important;
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4) !important;
   }
 }

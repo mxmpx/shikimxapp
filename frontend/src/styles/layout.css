@@ -34,9 +34,10 @@ body.has-hero-banner:not(.hero-banner-scrolled) .mx2-header {
     rgba(6, 7, 11, 0.44) 60%,
     rgba(6, 7, 11, 0) 100%
   );
+  background-repeat: no-repeat;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  border-bottom-color: transparent;
+  border-bottom: none;
   box-shadow: none;
 }
 
