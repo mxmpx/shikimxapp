@@ -898,52 +898,62 @@ export function AnimeModal({
               >
                 {title}
               </h1>
-              {origTitle && (
-                <div
-                  style={{
-                    color: 'var(--text-secondary)',
-                    fontSize: 13.5,
-                    marginTop: 4,
-                    fontWeight: 500,
-                  }}
-                >
-                  {origTitle}
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  gap: '6px 12px',
+                  marginTop: 6,
+                }}
+              >
+                {origTitle && (
+                  <span
+                    style={{
+                      color: 'var(--text-secondary)',
+                      fontSize: 13.5,
+                      fontWeight: 500,
+                      lineHeight: 1.3,
+                    }}
+                  >
+                    {origTitle}
+                  </span>
+                )}
+                <div className="mx-compact-meta-row" style={{ marginTop: 0 }}>
+                  {anime.kind && (
+                    <span className="mx-compact-meta-pill">
+                      {formatKind(anime.kind)}
+                    </span>
+                  )}
+                  {anime.status && (
+                    <span className="mx-compact-meta-pill">
+                      {formatStatus(anime.status)}
+                    </span>
+                  )}
+                  {totalEpisodes > 0 && (
+                    <span className="mx-compact-meta-pill">
+                      {anime.episodes_aired &&
+                      anime.episodes_aired < totalEpisodes
+                        ? `${anime.episodes_aired}/${totalEpisodes} эп.`
+                        : `${totalEpisodes} эп.`}
+                    </span>
+                  )}
+                  {anime.aired_on && (
+                    <span className="mx-compact-meta-pill">
+                      {String(anime.aired_on).slice(0, 4)}
+                    </span>
+                  )}
+                  {anime.rating && (
+                    <span className="mx-compact-meta-pill">
+                      {formatRating(anime.rating)}
+                    </span>
+                  )}
+                  {anime.studios && anime.studios.length > 0 && (
+                    <span className="mx-compact-meta-pill is-accent">
+                      {anime.studios[0]}
+                    </span>
+                  )}
                 </div>
-              )}
-              <div className="mx-compact-meta-row">
-                {anime.kind && (
-                  <span className="mx-compact-meta-pill">
-                    {formatKind(anime.kind)}
-                  </span>
-                )}
-                {anime.status && (
-                  <span className="mx-compact-meta-pill">
-                    {formatStatus(anime.status)}
-                  </span>
-                )}
-                {totalEpisodes > 0 && (
-                  <span className="mx-compact-meta-pill">
-                    {anime.episodes_aired &&
-                    anime.episodes_aired < totalEpisodes
-                      ? `${anime.episodes_aired}/${totalEpisodes} эп.`
-                      : `${totalEpisodes} эп.`}
-                  </span>
-                )}
-                {anime.aired_on && (
-                  <span className="mx-compact-meta-pill">
-                    {String(anime.aired_on).slice(0, 4)}
-                  </span>
-                )}
-                {anime.rating && (
-                  <span className="mx-compact-meta-pill">
-                    {formatRating(anime.rating)}
-                  </span>
-                )}
-                {anime.studios && anime.studios.length > 0 && (
-                  <span className="mx-compact-meta-pill is-accent">
-                    {anime.studios[0]}
-                  </span>
-                )}
               </div>
             </div>
 
