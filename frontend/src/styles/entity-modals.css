@@ -20,7 +20,7 @@
 
 .mx-entity-close-floating {
   position: absolute;
-  top: 14px;
+  top: calc(var(--header-height, 56px) + 14px);
   right: 20px;
   z-index: 120;
   width: 36px;

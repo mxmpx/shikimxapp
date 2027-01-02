@@ -719,14 +719,7 @@ export function AnimeModal({
             )}
           </div>
         )}
-        <div
-          className="modal-columns-layout"
-          style={
-            !(artwork?.backdrop_image || artwork?.banner_image)
-              ? { paddingTop: 'calc(var(--header-height, 56px) + 20px)' }
-              : undefined
-          }
-        >
+        <div className="modal-columns-layout">
           {/* ════════════ LEFT COLUMN (COMPACT SIDEBAR) ════════════ */}
           <div
             className="modal-sidebar"

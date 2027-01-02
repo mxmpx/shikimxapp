@@ -362,7 +362,7 @@
   width: calc(100% + 96px);
   height: 296px;
   overflow: hidden;
-  margin: -28px -48px -86px;
+  margin: calc(-1 * (var(--header-height, 56px) + 20px)) -48px -86px;
   pointer-events: none;
   user-select: none;
 }
@@ -419,8 +419,8 @@
 @media (width <= 900px) {
   .mx-anime-hero-backdrop {
     width: calc(100% + 32px);
-    height: 140px;
-    margin: -16px -16px -56px;
+    height: 196px;
+    margin: calc(-1 * (var(--header-height, 56px) + 12px)) -16px -56px;
   }
 
   .mx-anime-hero-clearlogo {
