@@ -136,7 +136,9 @@ def _remux_ts_segments(
 
 def _run_download_job(job: DownloadJob) -> None:
     _context.job = job
-    tmpdir = tempfile.mkdtemp(prefix="shiki_job_")
+    tmpdir = tempfile.mkdtemp(
+        prefix="shiki_job_", dir=os.getenv("ASGI_DOWNLOAD_DIR") or None
+    )
     job.tmpdir = tmpdir
     headers = _build_request_headers(job.referer)
     session = get_proxy_session()

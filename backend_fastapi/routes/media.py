@@ -28,6 +28,7 @@ class Stream(StreamingResponse):
             await super().__call__(scope, receive, send)
         finally:
             await self.upstream.aclose()
+            await self.body_iterator.aclose()
 
 
 def playlist(body, base, ref, direct):
@@ -164,4 +165,64 @@ async def cached_cover(request):
         return FileResponse(
             path, headers={"Cache-Control": "public, max-age=31536000, immutable"}
         )
-    return None
+    from routes.media import is_valid_image_content
+    from utils import APP_NAME
+
+    if not await public_url(url):
+        return None
+    client = request.app.state.http
+    upstream = None
+    try:
+        upstream = await client.send(
+            client.build_request(
+                "GET", url, headers={"User-Agent": APP_NAME}, timeout=6
+            ),
+            stream=True,
+        )
+        if (
+            upstream.status_code != 200
+            or int(upstream.headers.get("content-length", 0)) > 15 * 1024 * 1024
+        ):
+            await upstream.aclose()
+            return None
+        chunks = upstream.aiter_bytes(65536)
+        first = await anext(chunks, b"")
+        kind = upstream.headers.get("content-type", "")
+        if not is_valid_image_content(first, kind):
+            await upstream.aclose()
+            return None
+    except (ValueError, httpx.HTTPError):
+        if upstream:
+            await upstream.aclose()
+        return None
+
+    async def store():
+        import tempfile
+
+        await asyncio.to_thread(root.mkdir, parents=True, exist_ok=True)
+        tmp = tempfile.NamedTemporaryFile(dir=root, delete=False)
+        try:
+            with tmp:
+                await asyncio.to_thread(tmp.write, first)
+                yield first
+                size = len(first)
+                async for part in chunks:
+                    size += len(part)
+                    if size > 15 * 1024 * 1024:
+                        return
+                    await asyncio.to_thread(tmp.write, part)
+                    yield part
+            await asyncio.to_thread(os.replace, tmp.name, path)
+        finally:
+            Path(tmp.name).unlink(missing_ok=True)
+
+    response = Stream(
+        upstream,
+        {
+            "Content-Type": kind,
+            "X-Accel-Buffering": "no",
+            "Cache-Control": "public, max-age=31536000, immutable",
+        },
+    )
+    response.body_iterator = store()
+    return response
