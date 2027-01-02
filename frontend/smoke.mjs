@@ -168,6 +168,15 @@ try {
         has: page.getByRole('listbox', { name: 'Серия', exact: true }),
       })
       await dropdown.waitFor()
+      const aligned = await dropdown.locator('.mx2-dropdown-search-wrap').evaluate((wrap) => {
+        const input = wrap.querySelector('input')
+        const field = input.getBoundingClientRect()
+        const icon = wrap.querySelector('i').getBoundingClientRect()
+        const textStart = field.left + parseFloat(getComputedStyle(input).paddingLeft)
+        return Math.abs(icon.top + icon.height / 2 - field.top - field.height / 2) < 1 &&
+          textStart - icon.right >= 6
+      })
+      assert.ok(aligned, 'Search icon must be centered and clear of the text')
       const overlap = await dropdown.evaluate((menu) => {
         const field = document.querySelector(
           '.player-dropdowns-bar [aria-label^="Озвучка"]'

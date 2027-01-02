@@ -215,7 +215,10 @@ export function MxSelect({
         <div className="mx2-dropdown-menu">
           {searchable && (
             <div className="mx2-dropdown-search-wrap">
-              <i className="ti ti-search mx2-dropdown-search-icon" />
+              <i
+                className="ti ti-search mx2-dropdown-search-icon"
+                aria-hidden="true"
+              />
               <input
                 ref={searchInputRef}
                 type="search"
