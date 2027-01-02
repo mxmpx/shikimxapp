@@ -7,8 +7,9 @@
   right: 0;
   width: 100%;
   height: 56px;
-  background: #0a0b0f;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  background-color: #0a0b0f;
+  background-image: none;
+  border-bottom: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -18,17 +19,18 @@
   flex-shrink: 0;
   box-sizing: border-box;
   box-shadow:
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08),
     0 10px 32px rgba(0, 0, 0, 0.75),
     0 2px 8px rgba(0, 0, 0, 0.55);
   transition:
-    background-color 0.22s ease,
-    border-color 0.22s ease,
-    box-shadow 0.22s ease;
+    background-color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 body.has-hero-banner:not(.hero-banner-scrolled) .app-header-mx2,
 body.has-hero-banner:not(.hero-banner-scrolled) .mx2-header {
-  background: linear-gradient(
+  background-color: transparent;
+  background-image: linear-gradient(
     180deg,
     rgba(6, 7, 11, 0.86) 0%,
     rgba(6, 7, 11, 0.44) 60%,
