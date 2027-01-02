@@ -114,11 +114,11 @@ export function CatalogView({ onOpenAnime, initialFilter }: CatalogViewProps) {
         <div>
           <h2
             style={{
-              fontSize: 24,
-              fontWeight: 700,
+              fontSize: 20,
+              fontWeight: 600,
               color: 'var(--text-primary)',
               margin: 0,
-              letterSpacing: '-0.01em',
+              letterSpacing: 0,
             }}
           >
             Каталог аниме

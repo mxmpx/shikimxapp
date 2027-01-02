@@ -123,7 +123,7 @@ export function FavouritesView({
           <h2
             style={{
               fontSize: 22,
-              fontWeight: 700,
+              fontWeight: 600,
               color: 'var(--text-primary)',
               margin: 0,
               letterSpacing: '-0.01em',

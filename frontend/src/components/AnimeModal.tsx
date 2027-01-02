@@ -855,26 +855,30 @@ export function AnimeModal({
             {/* ── Video Player (ShikiPlayer HLS + all dubs/mirrors) ── */}
             {!isUnreleased && (
               <div {...playback} className="mx-player-host">
-                {onMini && playerOpen && (
+                {onMini && mini && (
                   <div className="mx-dock-tools">
-                    <button className="mx-action" onClick={() => onMini(!mini)}>
-                      {mini ? 'Развернуть' : 'Мини-плеер'}
+                    <button
+                      type="button"
+                      className="mx-action"
+                      onClick={() => onMini(false)}
+                    >
+                      Развернуть
                     </button>
-                    {mini && (
-                      <button
-                        className="mx-action"
-                        onClick={onClose}
-                        aria-label="Закрыть мини-плеер"
-                      >
-                        ×
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      className="mx-action"
+                      onClick={onClose}
+                      aria-label="Закрыть мини-плеер"
+                    >
+                      ×
+                    </button>
                   </div>
                 )}
                 <AnimePlayer
                   animeId={animeId}
                   playerOpen={playerOpen}
                   setPlayerOpen={setPlayerOpen}
+                  onEnterMini={onMini && !mini ? () => onMini(true) : undefined}
                   selectedEpisode={selectedEpisode}
                   onEpisodeChange={(ep) => {
                     handleEpisodeChange(ep)

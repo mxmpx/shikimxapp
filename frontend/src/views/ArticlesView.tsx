@@ -74,13 +74,13 @@ export function ArticlesView() {
             width: 40,
             height: 40,
             borderRadius: 10,
-            background: 'var(--sub-bg)',
-            border: '1px solid var(--border-subtle)',
+            background: 'var(--surface-card, #17181f)',
+            border: '1px solid rgba(255, 255, 255, 0.08)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            color: 'var(--accent)',
-            fontSize: 20,
+            color: 'var(--text-secondary)',
+            fontSize: 19,
           }}
         >
           <i className="ti ti-file-text" />
@@ -88,11 +88,11 @@ export function ArticlesView() {
         <div>
           <h2
             style={{
-              fontSize: 24,
-              fontWeight: 700,
+              fontSize: 20,
+              fontWeight: 600,
               color: 'var(--text-primary)',
               margin: 0,
-              letterSpacing: '-0.01em',
+              letterSpacing: 0,
             }}
           >
             Статьи и аналитика
@@ -452,10 +452,7 @@ export function ArticlesView() {
                   </>
                 ) : (
                   <>
-                    <i
-                      className="ti ti-plus"
-                      style={{ color: 'var(--accent)' }}
-                    />
+                    <i className="ti ti-chevron-down" aria-hidden="true" />
                     Загрузить ещё статьи
                   </>
                 )}

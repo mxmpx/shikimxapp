@@ -117,11 +117,11 @@ export function Top100View({ onOpenAnime, onOpenManga }: Top100ViewProps) {
         <div>
           <h2
             style={{
-              fontSize: 24,
-              fontWeight: 700,
+              fontSize: 20,
+              fontWeight: 600,
               color: 'var(--text-primary)',
               margin: 0,
-              letterSpacing: '-0.01em',
+              letterSpacing: 0,
             }}
           >
             Топ 100 лучших
@@ -287,7 +287,7 @@ export function Top100View({ onOpenAnime, onOpenManga }: Top100ViewProps) {
                         ? 'none'
                         : '1px solid rgba(255, 255, 255, 0.12)',
                     fontSize: 12,
-                    fontWeight: 700,
+                    fontWeight: 600,
                     fontFamily: 'ui-monospace, SFMono-Regular, monospace',
                     fontVariantNumeric: 'tabular-nums',
                     zIndex: 5,

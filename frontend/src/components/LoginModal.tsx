@@ -123,8 +123,8 @@ export function LoginModal({ open, onClose }: LoginModalProps) {
         position: 'fixed',
         inset: 0,
         zIndex: 1100,
-        background: 'rgba(6, 8, 14, 0.72)',
-        backdropFilter: 'blur(10px)',
+        background: 'rgba(4, 6, 12, 0.72)',
+        backdropFilter: 'blur(12px)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -136,10 +136,10 @@ export function LoginModal({ open, onClose }: LoginModalProps) {
         style={{
           width: '100%',
           maxWidth: 420,
-          background: 'var(--modal-bg)',
-          border: '1px solid var(--card-border)',
-          borderRadius: 18,
-          boxShadow: '0 24px 64px rgba(0, 0, 0, 0.65)',
+          background: '#111217',
+          border: '1px solid rgba(255, 255, 255, 0.09)',
+          borderRadius: 16,
+          boxShadow: '0 24px 64px rgba(0, 0, 0, 0.6)',
           overflow: 'hidden',
         }}
       >
@@ -149,8 +149,9 @@ export function LoginModal({ open, onClose }: LoginModalProps) {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            padding: '18px 20px 14px',
-            borderBottom: '1px solid var(--border-sub)',
+            padding: '16px 20px',
+            background: '#14151b',
+            borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -159,15 +160,15 @@ export function LoginModal({ open, onClose }: LoginModalProps) {
               alt="Shiki MX"
               width={36}
               height={36}
-              style={{ borderRadius: 10, display: 'block', flexShrink: 0 }}
+              style={{ borderRadius: 8, display: 'block', flexShrink: 0 }}
             />
             <div>
               <h2
                 id="login-modal-title"
                 style={{
                   margin: 0,
-                  fontSize: 16.5,
-                  fontWeight: 700,
+                  fontSize: 16,
+                  fontWeight: 600,
                   color: 'var(--text-primary)',
                   lineHeight: 1.25,
                 }}
@@ -176,12 +177,12 @@ export function LoginModal({ open, onClose }: LoginModalProps) {
               </h2>
               <div
                 style={{
-                  fontSize: 12,
+                  fontSize: 12.5,
                   color: 'var(--text-dim)',
                   marginTop: 2,
                 }}
               >
-                Выберите сервис для авторизации
+                Выберите аккаунт для входа
               </div>
             </div>
           </div>
@@ -191,20 +192,21 @@ export function LoginModal({ open, onClose }: LoginModalProps) {
             onClick={onClose}
             aria-label="Закрыть"
             style={{
-              width: 34,
-              height: 34,
-              borderRadius: 10,
-              border: '1px solid var(--border-subtle)',
+              width: 36,
+              height: 36,
+              borderRadius: 8,
+              border: '1px solid rgba(255, 255, 255, 0.08)',
               background: 'rgba(255, 255, 255, 0.04)',
               color: 'var(--text-muted)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               cursor: 'pointer',
-              transition: 'background 0.15s ease, color 0.15s ease',
+              transition:
+                'background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), color 150ms cubic-bezier(0.22, 1, 0.36, 1)',
             }}
             onMouseEnter={(e) => {
-              e.currentTarget.style.background = 'rgba(255, 255, 255, 0.1)'
+              e.currentTarget.style.background = 'rgba(255, 255, 255, 0.09)'
               e.currentTarget.style.color = 'var(--text-primary)'
             }}
             onMouseLeave={(e) => {
@@ -219,10 +221,10 @@ export function LoginModal({ open, onClose }: LoginModalProps) {
         {/* Provider list */}
         <div
           style={{
-            padding: '16px 20px 20px',
+            padding: 16,
             display: 'flex',
             flexDirection: 'column',
-            gap: 10,
+            gap: 8,
           }}
         >
           {PROVIDERS.map((p) => (
@@ -232,30 +234,30 @@ export function LoginModal({ open, onClose }: LoginModalProps) {
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: 14,
+                gap: 12,
                 padding: '12px 14px',
                 borderRadius: 12,
-                border: '1px solid var(--card-border)',
-                background: 'var(--subtle-bg)',
+                border: '1px solid rgba(255, 255, 255, 0.08)',
+                background: '#17181f',
                 textDecoration: 'none',
                 color: 'var(--text-primary)',
                 transition:
-                  'background 0.15s ease, border-color 0.15s ease, transform 0.12s ease',
+                  'background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms cubic-bezier(0.22, 1, 0.36, 1)',
               }}
               onMouseEnter={(e) => {
-                e.currentTarget.style.background = 'var(--subtle-hover-bg)'
-                e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.2)'
+                e.currentTarget.style.background = '#1d1f29'
+                e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.16)'
               }}
               onMouseLeave={(e) => {
-                e.currentTarget.style.background = 'var(--subtle-bg)'
-                e.currentTarget.style.borderColor = 'var(--card-border)'
+                e.currentTarget.style.background = '#17181f'
+                e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.08)'
               }}
             >
               <span
                 style={{
-                  width: 38,
-                  height: 38,
-                  borderRadius: 10,
+                  width: 36,
+                  height: 36,
+                  borderRadius: 8,
                   background: p.accentBg,
                   display: 'flex',
                   alignItems: 'center',
@@ -269,8 +271,8 @@ export function LoginModal({ open, onClose }: LoginModalProps) {
                 <span
                   style={{
                     display: 'block',
-                    fontSize: 14,
-                    fontWeight: 700,
+                    fontSize: 13.5,
+                    fontWeight: 600,
                     color: 'var(--text-primary)',
                     lineHeight: 1.25,
                   }}
@@ -280,7 +282,7 @@ export function LoginModal({ open, onClose }: LoginModalProps) {
                 <span
                   style={{
                     display: 'block',
-                    fontSize: 11.5,
+                    fontSize: 12,
                     color: 'var(--text-dim)',
                     marginTop: 2,
                     lineHeight: 1.35,

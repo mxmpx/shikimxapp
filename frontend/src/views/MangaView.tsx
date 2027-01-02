@@ -117,13 +117,13 @@ export function MangaView({ onOpenManga }: MangaViewProps) {
               width: 40,
               height: 40,
               borderRadius: 10,
-              background: 'var(--sub-bg)',
-              border: '1px solid var(--border-subtle)',
+              background: 'var(--surface-card, #17181f)',
+              border: '1px solid rgba(255, 255, 255, 0.08)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: 'var(--accent)',
-              fontSize: 20,
+              color: 'var(--text-secondary)',
+              fontSize: 19,
             }}
           >
             <i className="ti ti-book-2" />
@@ -131,11 +131,11 @@ export function MangaView({ onOpenManga }: MangaViewProps) {
           <div>
             <h2
               style={{
-                fontSize: 24,
-                fontWeight: 700,
+                fontSize: 20,
+                fontWeight: 600,
                 color: 'var(--text-primary)',
                 margin: 0,
-                letterSpacing: '-0.01em',
+                letterSpacing: 0,
               }}
             >
               Каталог манги

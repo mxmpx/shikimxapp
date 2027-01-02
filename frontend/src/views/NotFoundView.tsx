@@ -51,7 +51,7 @@ export const NotFoundView: React.FC<NotFoundViewProps> = ({
           id="not-found-heading"
           style={{
             fontSize: 22,
-            fontWeight: 700,
+            fontWeight: 600,
             color: 'var(--text-primary, #f3f4f6)',
             margin: '0 0 10px',
           }}

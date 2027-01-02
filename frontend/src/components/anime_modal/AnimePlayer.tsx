@@ -58,6 +58,7 @@ interface AnimePlayerProps {
   animeOriginalName?: string
   shikiUrl: string
   onEpisodeWatched?: (episodeOrdinal: number) => void
+  onEnterMini?: () => void
 }
 
 export function AnimePlayer({
@@ -89,6 +90,7 @@ export function AnimePlayer({
   animeOriginalName = '',
   shikiUrl,
   onEpisodeWatched,
+  onEnterMini,
 }: AnimePlayerProps) {
   const isAniLibriaCdn =
     selectedSource === 'AniLibria CDN' && Boolean(activeHlsEpisode)
@@ -273,31 +275,38 @@ export function AnimePlayer({
       }}
     >
       {/* Accordion Header */}
-      <button
-        type="button"
-        onClick={() => setPlayerOpen(!playerOpen)}
-        aria-expanded={playerOpen}
+      <div
         style={{
           width: '100%',
-          padding: '16px 20px',
           background: playerOpen ? 'rgba(var(--accent-rgb), 0.08)' : 'none',
-          border: 'none',
           borderBottom: playerOpen ? '1px solid var(--card-border)' : 'none',
           borderRadius: playerOpen ? '20px 20px 0 0' : '20px',
-          color: 'var(--text-primary)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          cursor: 'pointer',
+          gap: 12,
+          paddingRight: 20,
+          boxSizing: 'border-box',
           transition: 'background-color 0.18s ease',
         }}
       >
-        <div
+        <button
+          type="button"
+          onClick={() => setPlayerOpen(!playerOpen)}
+          aria-expanded={playerOpen}
           style={{
+            flex: 1,
+            minWidth: 0,
+            padding: '16px 0 16px 20px',
+            background: 'none',
+            border: 'none',
+            color: 'var(--text-primary)',
             display: 'flex',
             alignItems: 'center',
             gap: 12,
             flexWrap: 'wrap',
+            textAlign: 'left',
+            cursor: 'pointer',
           }}
         >
           <div
@@ -309,6 +318,7 @@ export function AnimePlayer({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
+              flexShrink: 0,
             }}
           >
             <i
@@ -372,18 +382,60 @@ export function AnimePlayer({
               )}
             </div>
           )}
-        </div>
+        </button>
 
-        <i
-          className="ti ti-chevron-down"
+        <div
           style={{
-            fontSize: 16,
-            color: 'var(--text-muted)',
-            transform: playerOpen ? 'rotate(180deg)' : 'none',
-            transition: 'transform 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            flexShrink: 0,
           }}
-        />
-      </button>
+        >
+          {playerOpen && onEnterMini && (
+            <button
+              type="button"
+              onClick={onEnterMini}
+              className="mx-section-link"
+              title="Свернуть плеер в компактное окно"
+            >
+              <i
+                className="ti ti-picture-in-picture"
+                aria-hidden="true"
+                style={{ fontSize: 14, lineHeight: 1 }}
+              />
+              <span>Мини-плеер</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setPlayerOpen(!playerOpen)}
+            aria-label={playerOpen ? 'Свернуть плеер' : 'Развернуть плеер'}
+            style={{
+              width: 32,
+              height: 32,
+              borderRadius: 8,
+              background: 'none',
+              border: 'none',
+              color: 'var(--text-muted)',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+            }}
+          >
+            <i
+              className="ti ti-chevron-down"
+              style={{
+                fontSize: 16,
+                lineHeight: 1,
+                transform: playerOpen ? 'rotate(180deg)' : 'none',
+                transition: 'transform 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
+              }}
+            />
+          </button>
+        </div>
+      </div>
 
       {/* Player Body */}
       {playerOpen && (
@@ -452,83 +504,86 @@ export function AnimePlayer({
             </div>
           </div>
 
-          {/* Current Episode Metadata Strip (Title, Air Date, Filler/Recap) */}
-          {(currentEpisodeTitle ||
-            currentEpisodeAired ||
-            activeEpisodeMeta?.filler ||
-            activeEpisodeMeta?.recap) && (
-            <div className="mx-episode-meta-bar">
-              <div className="mx-episode-meta-main">
-                <i
-                  className="ti ti-movie"
+          {/* Current Episode Metadata & Actions Strip */}
+          {(() => {
+            const hasUpcomingEpisode = Boolean(
+              nextEpisodeAt &&
+              !Number.isNaN(Date.parse(nextEpisodeAt)) &&
+              Date.parse(nextEpisodeAt) > Date.now() - 3600 * 1000 &&
+              (!totalEpisodes || (episodesAired || 0) < totalEpisodes)
+            )
+            const hasMeta = Boolean(
+              currentEpisodeTitle ||
+              currentEpisodeAired ||
+              activeEpisodeMeta?.filler ||
+              activeEpisodeMeta?.recap
+            )
+            const hasActions = hlsEpisodes.length > 1 || hlsTorrents.length > 0
+            if (!hasMeta && !hasUpcomingEpisode && !hasActions) return null
+
+            return (
+              <div className="mx-episode-meta-bar">
+                <div className="mx-episode-meta-main">
+                  <i
+                    className="ti ti-movie"
+                    style={{
+                      fontSize: 14,
+                      color: 'var(--text-secondary)',
+                      flexShrink: 0,
+                    }}
+                  />
+                  <span className="mx-episode-meta-num">
+                    Серия {selectedEpisode}
+                  </span>
+                  {currentEpisodeTitle && (
+                    <>
+                      <span className="mx-episode-meta-sep">·</span>
+                      <span
+                        className="mx-episode-meta-title"
+                        title={currentEpisodeTitle}
+                      >
+                        {currentEpisodeTitle}
+                      </span>
+                    </>
+                  )}
+                  {activeEpisodeMeta?.filler && (
+                    <span
+                      className="mx2-dropdown-badge-amber"
+                      title="Филлерная серия — сюжетное ответвление, не входящее в первоисточник"
+                    >
+                      Филлер
+                    </span>
+                  )}
+                  {activeEpisodeMeta?.recap && (
+                    <span
+                      className="mx2-dropdown-badge-violet"
+                      title="Рекап — краткий пересказ предыдущих серий"
+                    >
+                      Рекап
+                    </span>
+                  )}
+                </div>
+
+                <div
                   style={{
-                    fontSize: 14,
-                    color: 'var(--accent)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: 8,
                     flexShrink: 0,
                   }}
-                />
-                <span className="mx-episode-meta-num">
-                  Серия {selectedEpisode}
-                </span>
-                {currentEpisodeTitle && (
-                  <>
-                    <span className="mx-episode-meta-sep">·</span>
-                    <span
-                      className="mx-episode-meta-title"
-                      title={currentEpisodeTitle}
-                    >
-                      {currentEpisodeTitle}
-                    </span>
-                  </>
-                )}
-                {activeEpisodeMeta?.filler && (
-                  <span
-                    className="mx2-dropdown-badge-amber"
-                    title="Филлерная серия — сюжетное ответвление, не входящее в первоисточник"
-                  >
-                    Филлер
-                  </span>
-                )}
-                {activeEpisodeMeta?.recap && (
-                  <span
-                    className="mx2-dropdown-badge-violet"
-                    title="Рекап — краткий пересказ предыдущих серий"
-                  >
-                    Рекап
-                  </span>
-                )}
-              </div>
-              {currentEpisodeAired && (
-                <span
-                  className="mx-episode-meta-date"
-                  title={`Дата выхода серии: ${currentEpisodeAired}`}
                 >
-                  <i className="ti ti-calendar" style={{ fontSize: 13 }} />
-                  <span>{currentEpisodeAired}</span>
-                </span>
-              )}
-            </div>
-          )}
+                  {currentEpisodeAired && (
+                    <span
+                      className="mx-episode-meta-date"
+                      title={`Дата выхода серии: ${currentEpisodeAired}`}
+                    >
+                      <i className="ti ti-calendar" style={{ fontSize: 13 }} />
+                      <span>{currentEpisodeAired}</span>
+                    </span>
+                  )}
 
-          {((nextEpisodeAt &&
-            !Number.isNaN(Date.parse(nextEpisodeAt)) &&
-            Date.parse(nextEpisodeAt) > Date.now() - 3600 * 1000) ||
-            hlsEpisodes.length > 1 ||
-            hlsTorrents.length > 0) && (
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: 8,
-                padding: '0 2px',
-              }}
-            >
-              <div>
-                {nextEpisodeAt &&
-                  !Number.isNaN(Date.parse(nextEpisodeAt)) &&
-                  Date.parse(nextEpisodeAt) > Date.now() - 3600 * 1000 && (
+                  {hasUpcomingEpisode && nextEpisodeAt && (
                     <div
                       className="mx-upcoming-ep-chip"
                       title={`Выход ${(episodesAired || totalEpisodes || 0) + 1} серии: ${new Date(nextEpisodeAt).toLocaleString('ru-RU')}`}
@@ -543,80 +598,61 @@ export function AnimePlayer({
                       </span>
                     </div>
                   )}
-              </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                {hlsEpisodes.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setBatchOpen((v) => !v)
-                      setTorrentsOpen(false)
-                    }}
-                    title="Пакетное скачивание нескольких серий (AniLibria)"
-                    aria-label="Скачать сезон — выбрать несколько серий"
-                    style={{
-                      height: 34,
-                      padding: '0 12px',
-                      borderRadius: 9,
-                      border: `1px solid ${batchOpen ? 'rgba(var(--accent-rgb), 0.5)' : 'var(--card-border)'}`,
-                      background: batchOpen
-                        ? 'rgba(var(--accent-rgb), 0.14)'
-                        : 'rgba(255, 255, 255, 0.04)',
-                      color: batchOpen
-                        ? 'var(--accent)'
-                        : 'var(--text-primary)',
-                      fontSize: 12,
-                      fontWeight: 700,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 6,
-                      cursor: 'pointer',
-                      flexShrink: 0,
-                    }}
-                  >
-                    <i className="ti ti-download" style={{ fontSize: 14 }} />
-                    <span>Скачать сезон</span>
-                  </button>
-                )}
+                  {hlsEpisodes.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBatchOpen((v) => !v)
+                        setTorrentsOpen(false)
+                      }}
+                      title="Пакетное скачивание нескольких серий (AniLibria)"
+                      aria-label="Скачать сезон — выбрать несколько серий"
+                      className="mx-section-link"
+                      style={{
+                        borderColor: batchOpen
+                          ? 'rgba(var(--accent-rgb), 0.5)'
+                          : undefined,
+                        background: batchOpen
+                          ? 'rgba(var(--accent-rgb), 0.14)'
+                          : undefined,
+                        color: batchOpen ? 'var(--accent)' : undefined,
+                      }}
+                    >
+                      <i className="ti ti-download" style={{ fontSize: 14 }} />
+                      <span>Скачать сезон</span>
+                    </button>
+                  )}
 
-                {hlsTorrents.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setTorrentsOpen((v) => !v)
-                      setBatchOpen(false)
-                    }}
-                    title="Торрент-раздачи сезона (AniLiberty)"
-                    aria-label="Торренты AniLiberty"
-                    aria-expanded={torrentsOpen}
-                    style={{
-                      height: 34,
-                      padding: '0 12px',
-                      borderRadius: 9,
-                      border: `1px solid ${torrentsOpen ? 'rgba(var(--accent-rgb), 0.5)' : 'var(--card-border)'}`,
-                      background: torrentsOpen
-                        ? 'rgba(var(--accent-rgb), 0.14)'
-                        : 'rgba(255, 255, 255, 0.04)',
-                      color: torrentsOpen
-                        ? 'var(--accent)'
-                        : 'var(--text-primary)',
-                      fontSize: 12,
-                      fontWeight: 700,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 6,
-                      cursor: 'pointer',
-                      flexShrink: 0,
-                    }}
-                  >
-                    <i className="ti ti-magnet" style={{ fontSize: 14 }} />
-                    <span>Торренты ({hlsTorrents.length})</span>
-                  </button>
-                )}
+                  {hlsTorrents.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTorrentsOpen((v) => !v)
+                        setBatchOpen(false)
+                      }}
+                      title="Торрент-раздачи сезона (AniLiberty)"
+                      aria-label="Торренты AniLiberty"
+                      aria-expanded={torrentsOpen}
+                      className="mx-section-link"
+                      style={{
+                        borderColor: torrentsOpen
+                          ? 'rgba(var(--accent-rgb), 0.5)'
+                          : undefined,
+                        background: torrentsOpen
+                          ? 'rgba(var(--accent-rgb), 0.14)'
+                          : undefined,
+                        color: torrentsOpen ? 'var(--accent)' : undefined,
+                      }}
+                    >
+                      <i className="ti ti-magnet" style={{ fontSize: 14 }} />
+                      <span>Торренты ({hlsTorrents.length})</span>
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
-          )}
+            )
+          })()}
 
           {torrentsOpen && hlsTorrents.length > 0 && (
             <div
