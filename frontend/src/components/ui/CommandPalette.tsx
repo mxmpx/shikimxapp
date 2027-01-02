@@ -141,7 +141,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       },
       {
         id: 'act-downloads',
-        label: 'Открыть Менеджер загрузок',
+        label: 'Загрузки',
         category: 'Действия',
         icon: 'ti-download',
         keywords: 'загрузки скачать downloads manager',
@@ -174,7 +174,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       },
       {
         id: 'act-shortcuts',
-        label: 'Горячие клавиши (?)',
+        label: 'Горячие клавиши',
         category: 'Действия',
         icon: 'ti-keyboard',
         keywords: 'клавиши шорткаты shortcuts help',
@@ -185,10 +185,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       },
       {
         id: 'act-about',
-        label: 'О проекте',
+        label: 'О приложении',
         category: 'Действия',
         icon: 'ti-info-circle',
-        keywords: 'о проекте версия about',
+        keywords: 'о проекте о приложении версия about',
         run: () => {
           onClose()
           onOpenAbout()
@@ -302,26 +302,26 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       className="mx-cmd-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label="Командная палитра"
+      aria-label="Быстрый поиск и переходы"
       onClick={onClose}
       onKeyDown={handleKeyDown}
     >
       <div className="mx-cmd-dialog" onClick={(e) => e.stopPropagation()}>
         <div className="mx-cmd-input-row">
-          <i className="ti ti-search mx-cmd-search-icon" />
+          <i className="ti ti-search mx-cmd-search-icon" aria-hidden="true" />
           <input
             ref={inputRef}
             type="text"
             className="mx-cmd-input"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Поиск аниме, манги или быстрая команда..."
-            aria-label="Поиск аниме, манги или команды"
+            placeholder="Поиск аниме, манги или раздела"
+            aria-label="Поиск аниме, манги или раздела"
           />
           <kbd className="mx-kbd">Esc</kbd>
         </div>
 
-        <div className="mx-cmd-body">
+        <div className="mx-cmd-body custom-scroll">
           {results.length > 0 && (
             <div className="mx-cmd-section">
               <div className="mx-cmd-section-title">
@@ -375,7 +375,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
           {filteredActions.length > 0 && (
             <div className="mx-cmd-section">
-              <div className="mx-cmd-section-title">Команды и разделы</div>
+              <div className="mx-cmd-section-title">Разделы</div>
               {filteredActions.map((act, idx) => {
                 const flatIdx = results.length + idx
                 return (
@@ -397,9 +397,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
           {combinedItems.length === 0 && (
             <div className="mx-cmd-empty">
-              {searching
-                ? 'Поиск...'
-                : 'Ничего не найдено. Попробуйте другой запрос.'}
+              {searching ? 'Поиск…' : 'Ничего не найдено'}
             </div>
           )}
         </div>

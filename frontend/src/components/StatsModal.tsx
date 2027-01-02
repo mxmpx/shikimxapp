@@ -7,9 +7,22 @@ interface StatsModalProps {
   onClose: () => void
 }
 
+function formatEpisodesCount(count: number): string {
+  const mod100 = count % 100
+  if (mod100 >= 11 && mod100 <= 14) return `${count} серий`
+  const mod10 = count % 10
+  if (mod10 === 1) return `${count} серия`
+  if (mod10 >= 2 && mod10 <= 4) return `${count} серии`
+  return `${count} серий`
+}
+
 export function StatsModal({ userProfile, onClose }: StatsModalProps) {
   const modalRef = useRef<HTMLDivElement>(null)
   const recent = historyEntries()
+  const topWeekly = weeklyTop(recent)
+  const localMinutes = Math.round(
+    recent.reduce((sum, x) => sum + (x.seconds || 0), 0) / 60
+  )
   const stats = userProfile?.stats
 
   useEffect(() => {
@@ -22,71 +35,21 @@ export function StatsModal({ userProfile, onClose }: StatsModalProps) {
   }, [onClose])
 
   const animeStatuses = [
-    {
-      key: 'watching',
-      label: 'Смотрю',
-      color: '#38bdf8',
-      icon: 'ti-player-play',
-    },
-    {
-      key: 'completed',
-      label: 'Просмотрено',
-      color: '#4ade80',
-      icon: 'ti-check',
-    },
-    {
-      key: 'planned',
-      label: 'В планах',
-      color: '#a78bfa',
-      icon: 'ti-calendar-time',
-    },
-    {
-      key: 'on_hold',
-      label: 'Отложено',
-      color: '#fbbf24',
-      icon: 'ti-player-pause',
-    },
-    { key: 'dropped', label: 'Брошено', color: '#f87171', icon: 'ti-x' },
-    {
-      key: 'rewatching',
-      label: 'Пересматриваю',
-      color: '#ec4899',
-      icon: 'ti-repeat',
-    },
+    { key: 'watching', label: 'Смотрю', color: '#38bdf8' },
+    { key: 'completed', label: 'Просмотрено', color: '#4cc38a' },
+    { key: 'planned', label: 'В планах', color: '#a78bfa' },
+    { key: 'on_hold', label: 'Отложено', color: '#e5b567' },
+    { key: 'dropped', label: 'Брошено', color: '#e5484d' },
+    { key: 'rewatching', label: 'Пересматриваю', color: '#e879a9' },
   ]
 
   const mangaStatuses = [
-    {
-      key: 'watching',
-      label: 'Читаю',
-      color: '#38bdf8',
-      icon: 'ti-player-play',
-    },
-    {
-      key: 'completed',
-      label: 'Прочитано',
-      color: '#4ade80',
-      icon: 'ti-check',
-    },
-    {
-      key: 'planned',
-      label: 'В планах',
-      color: '#a78bfa',
-      icon: 'ti-calendar-time',
-    },
-    {
-      key: 'on_hold',
-      label: 'Отложено',
-      color: '#fbbf24',
-      icon: 'ti-player-pause',
-    },
-    { key: 'dropped', label: 'Брошено', color: '#f87171', icon: 'ti-x' },
-    {
-      key: 'rereading',
-      label: 'Перечитываю',
-      color: '#ec4899',
-      icon: 'ti-repeat',
-    },
+    { key: 'watching', label: 'Читаю', color: '#38bdf8' },
+    { key: 'completed', label: 'Прочитано', color: '#4cc38a' },
+    { key: 'planned', label: 'В планах', color: '#a78bfa' },
+    { key: 'on_hold', label: 'Отложено', color: '#e5b567' },
+    { key: 'dropped', label: 'Брошено', color: '#e5484d' },
+    { key: 'rereading', label: 'Перечитываю', color: '#e879a9' },
   ]
 
   const getAnimeCount = (key: string) => {
@@ -121,8 +84,8 @@ export function StatsModal({ userProfile, onClose }: StatsModalProps) {
       style={{
         position: 'fixed',
         inset: 0,
-        background: 'rgba(5, 7, 12, 0.82)',
-        backdropFilter: 'blur(16px)',
+        background: 'rgba(4, 6, 12, 0.72)',
+        backdropFilter: 'blur(12px)',
         zIndex: 1000,
         display: 'flex',
         alignItems: 'center',
@@ -138,11 +101,11 @@ export function StatsModal({ userProfile, onClose }: StatsModalProps) {
         className="modal-content"
         style={{
           width: '100%',
-          maxWidth: 620,
-          background: 'var(--card-bg)',
-          border: '1px solid var(--card-border)',
+          maxWidth: 600,
+          background: '#111217',
+          border: '1px solid rgba(255, 255, 255, 0.09)',
           borderRadius: 16,
-          boxShadow: '0 24px 48px rgba(0, 0, 0, 0.65)',
+          boxShadow: '0 24px 64px rgba(0, 0, 0, 0.6)',
           overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column',
@@ -152,26 +115,26 @@ export function StatsModal({ userProfile, onClose }: StatsModalProps) {
         {/* Header */}
         <div
           style={{
-            padding: '20px 24px',
-            borderBottom: '1px solid var(--border-subtle)',
+            padding: '16px 20px',
+            borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            background: 'var(--modal-bg)',
+            background: '#14151b',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <div
               style={{
-                width: 38,
-                height: 38,
-                borderRadius: 10,
-                background: 'var(--sub-bg)',
-                border: '1px solid var(--border-subtle)',
+                width: 36,
+                height: 36,
+                borderRadius: 8,
+                background: 'rgba(255, 255, 255, 0.05)',
+                border: '1px solid rgba(255, 255, 255, 0.08)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                color: 'var(--accent)',
+                color: 'var(--text-secondary)',
                 fontSize: 18,
               }}
             >
@@ -181,17 +144,21 @@ export function StatsModal({ userProfile, onClose }: StatsModalProps) {
               <h3
                 id="stats-modal-title"
                 style={{
-                  fontSize: 17,
-                  fontWeight: 700,
+                  fontSize: 16,
+                  fontWeight: 600,
                   color: 'var(--text-primary)',
                   margin: 0,
-                  letterSpacing: '-0.01em',
+                  letterSpacing: 0,
                 }}
               >
                 Статистика просмотров
               </h3>
               <div
-                style={{ fontSize: 12, color: 'var(--text-dim)', marginTop: 2 }}
+                style={{
+                  fontSize: 12.5,
+                  color: 'var(--text-dim)',
+                  marginTop: 2,
+                }}
               >
                 {userProfile
                   ? `Пользователь: ${userProfile.nickname}`
@@ -201,20 +168,21 @@ export function StatsModal({ userProfile, onClose }: StatsModalProps) {
           </div>
 
           <button
+            type="button"
             onClick={onClose}
             aria-label="Закрыть статистику просмотров"
-            className="touch-btn"
             style={{
-              width: 44,
-              height: 44,
-              borderRadius: 10,
-              border: '1px solid var(--border-subtle)',
-              background: 'var(--subtle-bg)',
+              width: 36,
+              height: 36,
+              borderRadius: 8,
+              border: '1px solid rgba(255, 255, 255, 0.08)',
+              background: 'rgba(255, 255, 255, 0.04)',
               color: 'var(--text-muted)',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
+              fontSize: 16,
             }}
           >
             <i className="ti ti-x" />
@@ -223,37 +191,136 @@ export function StatsModal({ userProfile, onClose }: StatsModalProps) {
 
         {/* Body */}
         <div
+          className="custom-scroll"
           style={{
-            padding: '24px',
+            padding: 20,
             overflowY: 'auto',
             display: 'flex',
             flexDirection: 'column',
-            gap: 20,
+            gap: 16,
           }}
         >
           {recent.length > 0 && (
-            <section>
-              <strong>На этом устройстве</strong>
-              <p>
-                {recent.length} серий ·{' '}
-                {Math.round(recent.reduce((sum, x) => sum + x.seconds, 0) / 60)}{' '}
-                мин просмотра
-              </p>
-              <h4>Чаще смотрели за неделю</h4>
-              {weeklyTop(recent).map((x) => (
-                <div key={x.id}>
-                  {x.title} · {Math.round(x.seconds / 60)} мин
+            <section
+              style={{
+                background: '#17181f',
+                border: '1px solid rgba(255, 255, 255, 0.08)',
+                borderRadius: 12,
+                padding: 16,
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    fontSize: 14,
+                    fontWeight: 600,
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  <i
+                    className="ti ti-device-desktop"
+                    style={{ color: 'var(--text-secondary)', fontSize: 16 }}
+                  />
+                  <span>На этом устройстве</span>
                 </div>
-              ))}
+                <span
+                  style={{
+                    fontSize: 12.5,
+                    color: 'var(--text-dim)',
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {formatEpisodesCount(recent.length)} · {localMinutes} мин
+                </span>
+              </div>
+
+              {topWeekly.length > 0 && (
+                <div
+                  style={{
+                    marginTop: 12,
+                    paddingTop: 12,
+                    borderTop: '1px solid rgba(255, 255, 255, 0.06)',
+                  }}
+                >
+                  <div
+                    style={{
+                      fontSize: 12,
+                      fontWeight: 500,
+                      color: 'var(--text-dim)',
+                      marginBottom: 8,
+                    }}
+                  >
+                    Чаще смотрели за неделю
+                  </div>
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 6,
+                    }}
+                  >
+                    {topWeekly.map((x) => (
+                      <div
+                        key={x.id}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 12,
+                          padding: '7px 10px',
+                          borderRadius: 8,
+                          background: '#14151b',
+                          border: '1px solid rgba(255, 255, 255, 0.06)',
+                          fontSize: 13,
+                        }}
+                      >
+                        <span
+                          style={{
+                            color: 'var(--text-primary)',
+                            fontWeight: 500,
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {x.title}
+                        </span>
+                        <span
+                          style={{
+                            fontSize: 12,
+                            color: 'var(--text-dim)',
+                            fontVariantNumeric: 'tabular-nums',
+                            flexShrink: 0,
+                          }}
+                        >
+                          {Math.round(x.seconds / 60)} мин
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </section>
           )}
+
           {/* Anime Stats */}
           <div
             style={{
-              background: 'var(--subtle-bg)',
-              border: '1px solid var(--border-subtle)',
+              background: '#17181f',
+              border: '1px solid rgba(255, 255, 255, 0.08)',
               borderRadius: 12,
-              padding: '16px',
+              padding: 16,
             }}
           >
             <div
@@ -276,15 +343,14 @@ export function StatsModal({ userProfile, onClose }: StatsModalProps) {
               >
                 <i
                   className="ti ti-device-tv"
-                  style={{ color: 'var(--accent)' }}
+                  style={{ color: 'var(--text-secondary)', fontSize: 16 }}
                 />
                 <span>Аниме</span>
               </div>
               <span
                 style={{
-                  fontSize: 12,
+                  fontSize: 12.5,
                   color: 'var(--text-dim)',
-                  fontFamily: 'ui-monospace, SFMono-Regular, monospace',
                   fontVariantNumeric: 'tabular-nums',
                 }}
               >
@@ -297,7 +363,7 @@ export function StatsModal({ userProfile, onClose }: StatsModalProps) {
               style={{
                 height: 6,
                 borderRadius: 3,
-                background: 'rgba(255,255,255,0.06)',
+                background: 'rgba(255, 255, 255, 0.06)',
                 overflow: 'hidden',
                 display: 'flex',
                 marginBottom: 14,
@@ -318,7 +384,10 @@ export function StatsModal({ userProfile, onClose }: StatsModalProps) {
                 })
               ) : (
                 <div
-                  style={{ width: '100%', background: 'rgba(255,255,255,0.1)' }}
+                  style={{
+                    width: '100%',
+                    background: 'rgba(255, 255, 255, 0.08)',
+                  }}
                 />
               )}
             </div>
@@ -327,7 +396,7 @@ export function StatsModal({ userProfile, onClose }: StatsModalProps) {
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
                 gap: 8,
               }}
             >
@@ -337,9 +406,9 @@ export function StatsModal({ userProfile, onClose }: StatsModalProps) {
                   <div
                     key={s.key}
                     style={{
-                      background: 'var(--sub-bg)',
+                      background: '#14151b',
                       borderRadius: 8,
-                      border: '1px solid var(--border-subtle)',
+                      border: '1px solid rgba(255, 255, 255, 0.06)',
                       padding: '8px 12px',
                       display: 'flex',
                       alignItems: 'center',
@@ -350,8 +419,8 @@ export function StatsModal({ userProfile, onClose }: StatsModalProps) {
                       style={{
                         display: 'flex',
                         alignItems: 'center',
-                        gap: 6,
-                        fontSize: 12,
+                        gap: 8,
+                        fontSize: 12.5,
                         color: 'var(--text-muted)',
                       }}
                     >
@@ -367,10 +436,9 @@ export function StatsModal({ userProfile, onClose }: StatsModalProps) {
                     </div>
                     <span
                       style={{
-                        fontSize: 12.5,
+                        fontSize: 13,
                         fontWeight: 600,
                         color: 'var(--text-primary)',
-                        fontFamily: 'ui-monospace, SFMono-Regular, monospace',
                         fontVariantNumeric: 'tabular-nums',
                       }}
                     >
@@ -385,10 +453,10 @@ export function StatsModal({ userProfile, onClose }: StatsModalProps) {
           {/* Manga Stats */}
           <div
             style={{
-              background: 'var(--subtle-bg)',
-              border: '1px solid var(--border-subtle)',
+              background: '#17181f',
+              border: '1px solid rgba(255, 255, 255, 0.08)',
               borderRadius: 12,
-              padding: '16px',
+              padding: 16,
             }}
           >
             <div
@@ -409,14 +477,16 @@ export function StatsModal({ userProfile, onClose }: StatsModalProps) {
                   color: 'var(--text-primary)',
                 }}
               >
-                <i className="ti ti-book" style={{ color: 'var(--accent)' }} />
+                <i
+                  className="ti ti-book"
+                  style={{ color: 'var(--text-secondary)', fontSize: 16 }}
+                />
                 <span>Манга</span>
               </div>
               <span
                 style={{
-                  fontSize: 12,
+                  fontSize: 12.5,
                   color: 'var(--text-dim)',
-                  fontFamily: 'ui-monospace, SFMono-Regular, monospace',
                   fontVariantNumeric: 'tabular-nums',
                 }}
               >
@@ -429,7 +499,7 @@ export function StatsModal({ userProfile, onClose }: StatsModalProps) {
               style={{
                 height: 6,
                 borderRadius: 3,
-                background: 'rgba(255,255,255,0.06)',
+                background: 'rgba(255, 255, 255, 0.06)',
                 overflow: 'hidden',
                 display: 'flex',
                 marginBottom: 14,
@@ -450,7 +520,10 @@ export function StatsModal({ userProfile, onClose }: StatsModalProps) {
                 })
               ) : (
                 <div
-                  style={{ width: '100%', background: 'rgba(255,255,255,0.1)' }}
+                  style={{
+                    width: '100%',
+                    background: 'rgba(255, 255, 255, 0.08)',
+                  }}
                 />
               )}
             </div>
@@ -459,7 +532,7 @@ export function StatsModal({ userProfile, onClose }: StatsModalProps) {
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
                 gap: 8,
               }}
             >
@@ -469,9 +542,9 @@ export function StatsModal({ userProfile, onClose }: StatsModalProps) {
                   <div
                     key={s.key}
                     style={{
-                      background: 'var(--sub-bg)',
+                      background: '#14151b',
                       borderRadius: 8,
-                      border: '1px solid var(--border-subtle)',
+                      border: '1px solid rgba(255, 255, 255, 0.06)',
                       padding: '8px 12px',
                       display: 'flex',
                       alignItems: 'center',
@@ -482,8 +555,8 @@ export function StatsModal({ userProfile, onClose }: StatsModalProps) {
                       style={{
                         display: 'flex',
                         alignItems: 'center',
-                        gap: 6,
-                        fontSize: 12,
+                        gap: 8,
+                        fontSize: 12.5,
                         color: 'var(--text-muted)',
                       }}
                     >
@@ -499,10 +572,9 @@ export function StatsModal({ userProfile, onClose }: StatsModalProps) {
                     </div>
                     <span
                       style={{
-                        fontSize: 12.5,
+                        fontSize: 13,
                         fontWeight: 600,
                         color: 'var(--text-primary)',
-                        fontFamily: 'ui-monospace, SFMono-Regular, monospace',
                         fontVariantNumeric: 'tabular-nums',
                       }}
                     >

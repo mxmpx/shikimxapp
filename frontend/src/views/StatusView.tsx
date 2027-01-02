@@ -36,57 +36,54 @@ const STATUS_META: Record<
 > = {
   operational: {
     label: 'Работает',
-    color: '#34d399',
-    bg: 'rgba(52, 211, 153, 0.12)',
-    border: 'rgba(52, 211, 153, 0.28)',
+    color: '#4cc38a',
+    bg: 'rgba(76, 195, 138, 0.1)',
+    border: 'rgba(76, 195, 138, 0.22)',
   },
   degraded: {
     label: 'Замедление',
-    color: '#fbbf24',
-    bg: 'rgba(251, 191, 36, 0.12)',
-    border: 'rgba(251, 191, 36, 0.28)',
+    color: '#e5b567',
+    bg: 'rgba(229, 181, 103, 0.1)',
+    border: 'rgba(229, 181, 103, 0.22)',
   },
   down: {
     label: 'Недоступен',
-    color: '#f87171',
-    bg: 'rgba(248, 113, 113, 0.12)',
-    border: 'rgba(248, 113, 113, 0.28)',
+    color: '#e5484d',
+    bg: 'rgba(229, 72, 77, 0.1)',
+    border: 'rgba(229, 72, 77, 0.24)',
   },
   standby: {
     label: 'Ожидание',
-    color: '#94a3b8',
-    bg: 'rgba(148, 163, 184, 0.12)',
-    border: 'rgba(148, 163, 184, 0.24)',
+    color: '#85858b',
+    bg: 'rgba(255, 255, 255, 0.04)',
+    border: 'rgba(255, 255, 255, 0.09)',
   },
 }
 
 const OVERALL_META: Record<
   SystemStatusResponse['overall'],
-  { title: string; subtitle: string; color: string; bg: string; border: string }
+  { title: string; subtitle: string; color: string; border: string }
 > = {
   operational: {
     title: 'Все сервисы работают стабильно',
     subtitle:
       'Все источники данных, плееры и сервисы сайта отвечают в штатном режиме',
-    color: '#34d399',
-    bg: 'rgba(52, 211, 153, 0.08)',
-    border: 'rgba(52, 211, 153, 0.24)',
+    color: '#4cc38a',
+    border: 'rgba(76, 195, 138, 0.24)',
   },
   degraded: {
     title: 'Частичные сбои у внешних сервисов',
     subtitle:
       'Часть внешних источников отвечает медленно или недоступна — используются резервные',
-    color: '#fbbf24',
-    bg: 'rgba(251, 191, 36, 0.08)',
-    border: 'rgba(251, 191, 36, 0.26)',
+    color: '#e5b567',
+    border: 'rgba(229, 181, 103, 0.24)',
   },
   outage: {
     title: 'Наблюдаются сбои у ключевых сервисов',
     subtitle:
       'Основной источник временно недоступен — сайт переключён на резервные',
-    color: '#f87171',
-    bg: 'rgba(248, 113, 113, 0.08)',
-    border: 'rgba(248, 113, 113, 0.28)',
+    color: '#e5484d',
+    border: 'rgba(229, 72, 77, 0.26)',
   },
 }
 
@@ -172,7 +169,7 @@ export function StatusView() {
   const overallMeta = data ? OVERALL_META[data.overall] : null
 
   return (
-    <div className="page-container" style={{ maxWidth: 1080 }}>
+    <div className="page-container" style={{ maxWidth: 1000 }}>
       {/* Header */}
       <div
         style={{
@@ -184,32 +181,45 @@ export function StatusView() {
           marginBottom: 20,
         }}
       >
-        <div>
-          <h1
-            style={{
-              margin: 0,
-              fontSize: 22,
-              fontWeight: 700,
-              color: 'var(--text-primary)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 10,
-            }}
-          >
-            <i
-              className="ti ti-activity-heartbeat"
-              style={{ color: 'var(--accent)', fontSize: 24 }}
-            />
-            <span>Статус сервисов</span>
-          </h1>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <div
             style={{
-              fontSize: 13,
-              color: 'var(--text-dim)',
-              marginTop: 4,
+              width: 40,
+              height: 40,
+              borderRadius: 10,
+              background: '#17181f',
+              border: '1px solid rgba(255, 255, 255, 0.08)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: 'var(--text-secondary)',
+              fontSize: 19,
+              flexShrink: 0,
             }}
           >
-            Проверка работы источников данных, плееров и сервисов сайта
+            <i className="ti ti-activity-heartbeat" />
+          </div>
+          <div>
+            <h1
+              style={{
+                margin: 0,
+                fontSize: 20,
+                fontWeight: 600,
+                color: 'var(--text-primary)',
+                letterSpacing: 0,
+              }}
+            >
+              Статус сервисов
+            </h1>
+            <div
+              style={{
+                fontSize: 13,
+                color: 'var(--text-dim)',
+                marginTop: 2,
+              }}
+            >
+              Проверка работы источников данных, плееров и сервисов сайта
+            </div>
           </div>
         </div>
 
@@ -222,10 +232,14 @@ export function StatusView() {
             display: 'inline-flex',
             alignItems: 'center',
             gap: 8,
-            padding: '9px 16px',
-            borderRadius: 10,
+            padding: '8px 14px',
+            borderRadius: 8,
+            background: '#17181f',
+            border: '1px solid rgba(255, 255, 255, 0.09)',
+            fontSize: 13,
+            fontWeight: 500,
             cursor: loading || refreshing ? 'wait' : 'pointer',
-            opacity: loading || refreshing ? 0.75 : 1,
+            opacity: loading || refreshing ? 0.7 : 1,
           }}
         >
           <i
@@ -244,17 +258,17 @@ export function StatusView() {
             alignItems: 'center',
             justifyContent: 'center',
             gap: 10,
-            height: 220,
-            borderRadius: 16,
-            background: 'var(--card-bg)',
-            border: '1px solid var(--card-border)',
+            height: 200,
+            borderRadius: 12,
+            background: '#17181f',
+            border: '1px solid rgba(255, 255, 255, 0.08)',
             color: 'var(--text-dim)',
-            fontSize: 14,
+            fontSize: 13.5,
           }}
         >
           <i
             className="ti ti-loader animate-spin"
-            style={{ fontSize: 22, color: 'var(--accent)' }}
+            style={{ fontSize: 20, color: 'var(--text-secondary)' }}
           />
           <span>Проверяем состояние сервисов…</span>
         </div>
@@ -264,12 +278,12 @@ export function StatusView() {
       {error && !data && (
         <div
           style={{
-            padding: 24,
-            borderRadius: 16,
-            background: 'rgba(248, 113, 113, 0.08)',
-            border: '1px solid rgba(248, 113, 113, 0.25)',
-            color: '#fca5a5',
-            fontSize: 14,
+            padding: '16px 20px',
+            borderRadius: 12,
+            background: 'rgba(229, 72, 77, 0.08)',
+            border: '1px solid rgba(229, 72, 77, 0.24)',
+            color: '#f2a1a4',
+            fontSize: 13.5,
           }}
         >
           Не удалось загрузить статус сервисов: {error}
@@ -281,34 +295,33 @@ export function StatusView() {
         <>
           <div
             style={{
-              padding: '18px 20px',
-              borderRadius: 16,
-              background: overallMeta.bg,
+              padding: '16px 20px',
+              borderRadius: 12,
+              background: '#17181f',
               border: `1px solid ${overallMeta.border}`,
               display: 'flex',
               flexWrap: 'wrap',
               alignItems: 'center',
               justifyContent: 'space-between',
               gap: 14,
-              marginBottom: 22,
+              marginBottom: 20,
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <span
                 style={{
-                  width: 12,
-                  height: 12,
+                  width: 10,
+                  height: 10,
                   borderRadius: '50%',
                   background: overallMeta.color,
-                  boxShadow: `0 0 12px ${overallMeta.color}`,
                   flexShrink: 0,
                 }}
               />
               <div>
                 <div
                   style={{
-                    fontSize: 16,
-                    fontWeight: 700,
+                    fontSize: 15,
+                    fontWeight: 600,
                     color: 'var(--text-primary)',
                   }}
                 >
@@ -317,7 +330,7 @@ export function StatusView() {
                 <div
                   style={{
                     fontSize: 12.5,
-                    color: 'var(--text-muted)',
+                    color: 'var(--text-dim)',
                     marginTop: 2,
                   }}
                 >
@@ -334,15 +347,17 @@ export function StatusView() {
                 gap: 8,
                 fontSize: 12,
                 color: 'var(--text-muted)',
+                fontVariantNumeric: 'tabular-nums',
               }}
             >
               <span
                 style={{
-                  padding: '4px 10px',
-                  borderRadius: 999,
-                  background: 'rgba(52, 211, 153, 0.14)',
-                  color: '#34d399',
-                  fontWeight: 600,
+                  padding: '3px 8px',
+                  borderRadius: 6,
+                  background: 'rgba(76, 195, 138, 0.1)',
+                  border: '1px solid rgba(76, 195, 138, 0.22)',
+                  color: '#4cc38a',
+                  fontWeight: 500,
                 }}
               >
                 {data.counts.operational} в норме
@@ -350,11 +365,12 @@ export function StatusView() {
               {data.counts.degraded > 0 && (
                 <span
                   style={{
-                    padding: '4px 10px',
-                    borderRadius: 999,
-                    background: 'rgba(251, 191, 36, 0.14)',
-                    color: '#fbbf24',
-                    fontWeight: 600,
+                    padding: '3px 8px',
+                    borderRadius: 6,
+                    background: 'rgba(229, 181, 103, 0.1)',
+                    border: '1px solid rgba(229, 181, 103, 0.22)',
+                    color: '#e5b567',
+                    fontWeight: 500,
                   }}
                 >
                   {data.counts.degraded} замедл.
@@ -363,11 +379,12 @@ export function StatusView() {
               {data.counts.down > 0 && (
                 <span
                   style={{
-                    padding: '4px 10px',
-                    borderRadius: 999,
-                    background: 'rgba(248, 113, 113, 0.14)',
-                    color: '#f87171',
-                    fontWeight: 600,
+                    padding: '3px 8px',
+                    borderRadius: 6,
+                    background: 'rgba(229, 72, 77, 0.1)',
+                    border: '1px solid rgba(229, 72, 77, 0.24)',
+                    color: '#e5484d',
+                    fontWeight: 500,
                   }}
                 >
                   {data.counts.down} недоступно
@@ -380,26 +397,25 @@ export function StatusView() {
           </div>
 
           {/* Service Groups */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             {grouped.map(([category, items]) => (
               <section
                 key={category}
                 style={{
-                  borderRadius: 16,
-                  background: 'var(--card-bg)',
-                  border: '1px solid var(--card-border)',
+                  borderRadius: 12,
+                  background: '#17181f',
+                  border: '1px solid rgba(255, 255, 255, 0.08)',
                   overflow: 'hidden',
                 }}
               >
                 <div
                   style={{
-                    padding: '13px 18px',
-                    borderBottom: '1px solid var(--border-sub)',
-                    fontSize: 13,
-                    fontWeight: 700,
-                    color: 'var(--text-muted)',
-                    letterSpacing: '0.02em',
-                    textTransform: 'uppercase',
+                    padding: '10px 16px',
+                    background: '#14151b',
+                    borderBottom: '1px solid rgba(255, 255, 255, 0.07)',
+                    fontSize: 12.5,
+                    fontWeight: 500,
+                    color: 'var(--text-secondary)',
                   }}
                 >
                   {category}
@@ -417,9 +433,11 @@ export function StatusView() {
                           alignItems: 'center',
                           justifyContent: 'space-between',
                           gap: 12,
-                          padding: '14px 18px',
+                          padding: '12px 16px',
                           borderTop:
-                            idx === 0 ? 'none' : '1px solid var(--border-sub)',
+                            idx === 0
+                              ? 'none'
+                              : '1px solid rgba(255, 255, 255, 0.06)',
                         }}
                       >
                         <div style={{ minWidth: 220, flex: 1 }}>
@@ -433,8 +451,8 @@ export function StatusView() {
                           >
                             <span
                               style={{
-                                width: 8,
-                                height: 8,
+                                width: 7,
+                                height: 7,
                                 borderRadius: '50%',
                                 background: meta.color,
                                 flexShrink: 0,
@@ -442,8 +460,8 @@ export function StatusView() {
                             />
                             <span
                               style={{
-                                fontSize: 14,
-                                fontWeight: 700,
+                                fontSize: 13.5,
+                                fontWeight: 500,
                                 color: 'var(--text-primary)',
                               }}
                             >
@@ -454,7 +472,6 @@ export function StatusView() {
                                 style={{
                                   fontSize: 11.5,
                                   color: 'var(--text-dim)',
-                                  fontFamily: 'monospace',
                                 }}
                               >
                                 {item.host}
@@ -467,7 +484,7 @@ export function StatusView() {
                                 fontSize: 12,
                                 color: 'var(--text-dim)',
                                 marginTop: 3,
-                                paddingLeft: 16,
+                                paddingLeft: 15,
                               }}
                             >
                               {item.role}
@@ -487,8 +504,8 @@ export function StatusView() {
                             <span
                               style={{
                                 fontSize: 12,
-                                fontFamily: 'monospace',
                                 color: 'var(--text-dim)',
+                                fontVariantNumeric: 'tabular-nums',
                               }}
                             >
                               {item.latency_ms} мс
@@ -499,13 +516,14 @@ export function StatusView() {
                               display: 'inline-flex',
                               alignItems: 'center',
                               gap: 6,
-                              padding: '4px 10px',
-                              borderRadius: 999,
+                              padding: '3px 8px',
+                              borderRadius: 6,
                               fontSize: 12,
-                              fontWeight: 600,
+                              fontWeight: 500,
                               color: meta.color,
                               background: meta.bg,
                               border: `1px solid ${meta.border}`,
+                              fontVariantNumeric: 'tabular-nums',
                             }}
                           >
                             {item.detail || meta.label}
@@ -521,14 +539,14 @@ export function StatusView() {
         </>
       )}
 
-      {/* PageSpeed Insights (Lighthouse) Card */}
+      {/* PageSpeed Insights Card */}
       <section
         style={{
-          marginTop: 26,
-          padding: '18px 20px',
-          borderRadius: 16,
-          background: 'var(--card-bg)',
-          border: '1px solid var(--card-border)',
+          marginTop: 20,
+          padding: '16px 20px',
+          borderRadius: 12,
+          background: '#17181f',
+          border: '1px solid rgba(255, 255, 255, 0.08)',
         }}
       >
         <div
@@ -543,15 +561,18 @@ export function StatusView() {
           <div>
             <div
               style={{
-                fontSize: 15,
-                fontWeight: 700,
+                fontSize: 14,
+                fontWeight: 600,
                 color: 'var(--text-primary)',
                 display: 'flex',
                 alignItems: 'center',
                 gap: 8,
               }}
             >
-              <i className="ti ti-gauge" style={{ color: 'var(--accent)' }} />
+              <i
+                className="ti ti-gauge"
+                style={{ color: 'var(--text-secondary)', fontSize: 16 }}
+              />
               <span>Скорость сайта</span>
             </div>
             <div
@@ -597,7 +618,12 @@ export function StatusView() {
               className="mx-action"
               disabled={psiLoading}
               onClick={() => void runPageSpeed(psiStrategy, Boolean(psiData))}
-              style={{ padding: '7px 14px', borderRadius: 10 }}
+              style={{
+                padding: '7px 12px',
+                borderRadius: 8,
+                fontSize: 12.5,
+                fontWeight: 500,
+              }}
             >
               <i
                 className={`ti ${psiLoading ? 'ti-loader animate-spin' : 'ti-player-play'}`}
@@ -614,7 +640,7 @@ export function StatusView() {
         </div>
 
         {psiError && (
-          <div style={{ marginTop: 12, fontSize: 13, color: '#f87171' }}>
+          <div style={{ marginTop: 12, fontSize: 13, color: '#e5484d' }}>
             {psiError}
           </div>
         )}
@@ -638,27 +664,27 @@ export function StatusView() {
               ).map(([label, score]) => {
                 const color =
                   score === null
-                    ? '#94a3b8'
+                    ? '#85858b'
                     : score >= 90
-                      ? '#34d399'
+                      ? '#4cc38a'
                       : score >= 50
-                        ? '#fbbf24'
-                        : '#f87171'
+                        ? '#e5b567'
+                        : '#e5484d'
                 return (
                   <div
                     key={label}
                     style={{
                       padding: '12px 14px',
-                      borderRadius: 12,
-                      background: 'var(--subtle-bg)',
-                      border: '1px solid var(--border-subtle)',
+                      borderRadius: 8,
+                      background: '#14151b',
+                      border: '1px solid rgba(255, 255, 255, 0.06)',
                       textAlign: 'center',
                     }}
                   >
                     <div
                       style={{
-                        fontSize: 22,
-                        fontWeight: 800,
+                        fontSize: 20,
+                        fontWeight: 600,
                         color,
                         fontVariantNumeric: 'tabular-nums',
                       }}
@@ -682,11 +708,11 @@ export function StatusView() {
               style={{
                 display: 'flex',
                 flexWrap: 'wrap',
-                gap: 10,
+                gap: 12,
                 marginTop: 12,
                 fontSize: 12,
                 color: 'var(--text-muted)',
-                fontFamily: 'monospace',
+                fontVariantNumeric: 'tabular-nums',
               }}
             >
               <span>Первый экран: {psiData.metrics.fcp}</span>
