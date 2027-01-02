@@ -512,31 +512,38 @@ export function AnimePlayer({
               Date.parse(nextEpisodeAt) > Date.now() - 3600 * 1000 &&
               (!totalEpisodes || (episodesAired || 0) < totalEpisodes)
             )
-            const hasMeta = Boolean(
-              currentEpisodeTitle ||
-              currentEpisodeAired ||
-              activeEpisodeMeta?.filler ||
-              activeEpisodeMeta?.recap
+            const showEpisodeTitle =
+              !effectiveEpisode && Boolean(currentEpisodeTitle)
+            const hasBadges = Boolean(
+              activeEpisodeMeta?.filler || activeEpisodeMeta?.recap
             )
             const hasActions = hlsEpisodes.length > 1 || hlsTorrents.length > 0
-            if (!hasMeta && !hasUpcomingEpisode && !hasActions) return null
+            if (
+              !showEpisodeTitle &&
+              !currentEpisodeAired &&
+              !hasBadges &&
+              !hasUpcomingEpisode &&
+              !hasActions
+            ) {
+              return null
+            }
 
             return (
               <div className="mx-episode-meta-bar">
                 <div className="mx-episode-meta-main">
-                  <i
-                    className="ti ti-movie"
-                    style={{
-                      fontSize: 14,
-                      color: 'var(--text-secondary)',
-                      flexShrink: 0,
-                    }}
-                  />
-                  <span className="mx-episode-meta-num">
-                    Серия {selectedEpisode}
-                  </span>
-                  {currentEpisodeTitle && (
+                  {showEpisodeTitle ? (
                     <>
+                      <i
+                        className="ti ti-movie"
+                        style={{
+                          fontSize: 14,
+                          color: 'var(--text-secondary)',
+                          flexShrink: 0,
+                        }}
+                      />
+                      <span className="mx-episode-meta-num">
+                        Серия {selectedEpisode}
+                      </span>
                       <span className="mx-episode-meta-sep">·</span>
                       <span
                         className="mx-episode-meta-title"
@@ -545,7 +552,15 @@ export function AnimePlayer({
                         {currentEpisodeTitle}
                       </span>
                     </>
-                  )}
+                  ) : currentEpisodeAired ? (
+                    <span
+                      className="mx-episode-meta-date"
+                      title={`Дата выхода серии: ${currentEpisodeAired}`}
+                    >
+                      <i className="ti ti-calendar" style={{ fontSize: 13 }} />
+                      <span>Выход серии: {currentEpisodeAired}</span>
+                    </span>
+                  ) : null}
                   {activeEpisodeMeta?.filler && (
                     <span
                       className="mx2-dropdown-badge-amber"
@@ -573,7 +588,7 @@ export function AnimePlayer({
                     flexShrink: 0,
                   }}
                 >
-                  {currentEpisodeAired && (
+                  {showEpisodeTitle && currentEpisodeAired && (
                     <span
                       className="mx-episode-meta-date"
                       title={`Дата выхода серии: ${currentEpisodeAired}`}
