@@ -112,7 +112,13 @@ export function AnimeModal({
         '#player-section .mx-viewport'
       )
       if (viewport) {
-        viewport.scrollIntoView({ block: 'center' })
+        if (window.matchMedia('(max-width: 768px)').matches) {
+          viewport
+            .closest('.mx-player-host')
+            ?.scrollIntoView({ block: 'start' })
+        } else {
+          viewport.scrollIntoView({ block: 'center' })
+        }
         if (selectedSource || !loadingStream) setFocusPlayer(false)
       }
     })

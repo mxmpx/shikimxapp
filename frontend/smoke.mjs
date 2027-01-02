@@ -62,7 +62,13 @@ try {
         },
         '/api/anime/42/hls': {
           found: true,
+          torrents: [{ id: 1, episodes: '1–12' }],
           episodes: [
+            {
+              id: 2,
+              ordinal: 2,
+              sources: [{ label: '720p', type: 'mp4', url: '/demo.mp4' }],
+            },
             {
               id: 3,
               ordinal: 3,
@@ -109,6 +115,31 @@ try {
     await page.getByRole('button', { name: 'Продолжить Тест' }).click()
     const video = page.locator('video.sp-video')
     await video.waitFor()
+    if (width === 390) {
+      for (const w of [320, 412, 768, width]) {
+        await page.setViewportSize({ width: w, height: 924 })
+        const geometry = await page.locator('#player-section').evaluate((player) => {
+          const rect = (selector) => player.querySelector(selector).getBoundingClientRect()
+          const screen = rect('.mx-viewport')
+          const episode = rect('.mx-episode-picker [role=combobox]')
+          const prev = rect('.mx-step-episode')
+          const dub = rect('[aria-label^="Озвучка"]')
+          const source = rect('[aria-label^="Источник"]')
+          const actions = [...player.querySelectorAll('.mx-playback-actions button')]
+          return (
+            screen.width >= innerWidth - 1 &&
+            screen.bottom <= episode.top &&
+            Math.abs(prev.top - episode.top) < 1 &&
+            episode.bottom <= dub.top &&
+            Math.abs(dub.top - source.top) < 1 &&
+            dub.right <= source.left &&
+            actions.length === 3 &&
+            actions.every((a) => a.offsetTop === actions[0].offsetTop && a.offsetHeight >= 44)
+          )
+        })
+        assert.ok(geometry, `Mobile player controls at ${w}px`)
+      }
+    }
     assert(
       await page.evaluate(
         () => !!document.activeElement?.closest('.modal-shell')
@@ -208,6 +239,14 @@ try {
     )
     assert.equal(saved?.episode, 3)
     assert.equal(saved?.time, 378)
+    if (width === 390) {
+      const steps = page.locator('.mx-step-episode')
+      await steps.first().click()
+      await page.getByRole('combobox', { name: 'Серия: Серия 2', exact: true }).waitFor()
+      assert.ok(await steps.first().isDisabled())
+      await steps.last().click()
+      await page.getByRole('combobox', { name: 'Серия: Серия 3', exact: true }).waitFor()
+    }
     for (const path of ['forum', 'rates', 'catalog', 'top100']) {
       await page.goto(new URL(path, server.resolvedUrls.local[0]).href)
       const row = page.locator('.mx-scroll-tabs').first()

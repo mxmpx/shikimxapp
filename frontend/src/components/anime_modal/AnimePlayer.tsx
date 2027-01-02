@@ -260,6 +260,17 @@ export function AnimePlayer({
     ? hlsEpisodes.findIndex((ep) => ep.id === activeHlsEpisode.id)
     : -1
 
+  const previous =
+    hlsIdx > 0 ? hlsEpisodes[hlsIdx - 1].ordinal : selectedEpisode - 1
+  const next =
+    hlsIdx >= 0 && hlsIdx < hlsEpisodes.length - 1
+      ? hlsEpisodes[hlsIdx + 1].ordinal
+      : selectedEpisode + 1
+  const canGoBack = hlsIdx > 0 || (hlsIdx === -1 && selectedEpisode > 1)
+  const canGoForward =
+    (hlsIdx >= 0 && hlsIdx < hlsEpisodes.length - 1) ||
+    selectedEpisode < totalEpisodes
+
   return (
     <div
       id="player-section"
@@ -276,6 +287,7 @@ export function AnimePlayer({
     >
       {/* Accordion Header */}
       <div
+        className="mx-playback-heading"
         style={{
           width: '100%',
           background: playerOpen ? 'rgba(var(--accent-rgb), 0.08)' : 'none',
@@ -327,12 +339,16 @@ export function AnimePlayer({
             />
           </div>
           <span
+            className="mx-playback-label"
             style={{
               fontWeight: 600,
               fontSize: 14,
             }}
           >
             Онлайн просмотр
+          </span>
+          <span className="mx-playback-title">
+            {playerOpen ? animeTitle : 'Онлайн просмотр'}
           </span>
 
           {playerOpen && currentEpisodeAired && (
@@ -481,9 +497,26 @@ export function AnimePlayer({
               zIndex: 40,
             }}
           >
-            <div style={{ flex: '1 1 180px', minWidth: 0 }}>
+            <div
+              className="mx-episode-picker"
+              style={{ flex: '1 1 180px', minWidth: 0 }}
+            >
+              <button
+                className="mx-step-episode"
+                type="button"
+                aria-label="Предыдущая серия"
+                disabled={!canGoBack}
+                onClick={() => onEpisodeChange(previous)}
+              >
+                <i className="ti ti-chevron-left" aria-hidden="true" />
+              </button>
               <MxSelect
                 label="Серия"
+                triggerSuffix={
+                  totalEpisodes > 0 && (
+                    <span className="mx-episode-total"> / {totalEpisodes}</span>
+                  )
+                }
                 sublabel={`(${totalEpisodes} эп.)`}
                 icon="ti ti-layout-grid"
                 value={selectedEpisode}
@@ -492,6 +525,15 @@ export function AnimePlayer({
                 searchable={episodeOptions.length > 10}
                 searchPlaceholder="Номер серии..."
               />
+              <button
+                className="mx-step-episode"
+                type="button"
+                aria-label="Следующая серия"
+                disabled={!canGoForward}
+                onClick={() => onEpisodeChange(next)}
+              >
+                <i className="ti ti-chevron-right" aria-hidden="true" />
+              </button>
             </div>
 
             <div style={{ flex: '1.3 1 200px', minWidth: 0 }}>
@@ -535,17 +577,19 @@ export function AnimePlayer({
               activeEpisodeMeta?.filler || activeEpisodeMeta?.recap
             )
             const hasActions = hlsEpisodes.length > 1 || hlsTorrents.length > 0
-            if (
+            const miniOnly =
               !showEpisodeTitle &&
               !hasBadges &&
               !hasUpcomingEpisode &&
               !hasActions
-            ) {
+            if (miniOnly && !onEnterMini) {
               return null
             }
 
             return (
-              <div className="mx-episode-meta-bar">
+              <div
+                className={`mx-episode-meta-bar${miniOnly ? 'mx-mini-only' : ''}`}
+              >
                 <div className="mx-episode-meta-main">
                   {showEpisodeTitle && (
                     <>
@@ -588,6 +632,7 @@ export function AnimePlayer({
                 </div>
 
                 <div
+                  className="mx-playback-actions"
                   style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -631,6 +676,7 @@ export function AnimePlayer({
                       }}
                       title="Пакетное скачивание нескольких серий (AniLibria)"
                       aria-label="Скачать сезон — выбрать несколько серий"
+                      aria-expanded={batchOpen}
                       className="mx-section-link"
                       style={{
                         borderColor: batchOpen
@@ -643,7 +689,9 @@ export function AnimePlayer({
                       }}
                     >
                       <i className="ti ti-download" style={{ fontSize: 14 }} />
-                      <span>Скачать сезон</span>
+                      <span>
+                        Скачать<span className="mx-action-extra"> сезон</span>
+                      </span>
                     </button>
                   )}
 
@@ -669,7 +717,27 @@ export function AnimePlayer({
                       }}
                     >
                       <i className="ti ti-magnet" style={{ fontSize: 14 }} />
-                      <span>Торренты ({hlsTorrents.length})</span>
+                      <span>
+                        Торренты
+                        <span className="mx-action-extra">
+                          {' '}
+                          ({hlsTorrents.length})
+                        </span>
+                      </span>
+                    </button>
+                  )}
+                  {onEnterMini && (
+                    <button
+                      type="button"
+                      onClick={onEnterMini}
+                      className="mx-section-link mx-mobile-mini"
+                      aria-label="Мини-плеер"
+                    >
+                      <i
+                        className="ti ti-picture-in-picture"
+                        aria-hidden="true"
+                      />
+                      <span>Мини</span>
                     </button>
                   )}
                 </div>
@@ -1090,25 +1158,10 @@ export function AnimePlayer({
                       ? hlsEpisodes[hlsIdx + 1]?.title || null
                       : null
                   }
-                  hasPrev={hlsIdx > 0 || (hlsIdx === -1 && selectedEpisode > 1)}
-                  hasNext={
-                    (hlsIdx >= 0 && hlsIdx < hlsEpisodes.length - 1) ||
-                    selectedEpisode < totalEpisodes
-                  }
-                  onPrev={() => {
-                    if (hlsIdx > 0) {
-                      onEpisodeChange(hlsEpisodes[hlsIdx - 1].ordinal)
-                    } else if (selectedEpisode > 1) {
-                      onEpisodeChange(selectedEpisode - 1)
-                    }
-                  }}
-                  onNext={() => {
-                    if (hlsIdx >= 0 && hlsIdx < hlsEpisodes.length - 1) {
-                      onEpisodeChange(hlsEpisodes[hlsIdx + 1].ordinal)
-                    } else if (selectedEpisode < totalEpisodes) {
-                      onEpisodeChange(selectedEpisode + 1)
-                    }
-                  }}
+                  hasPrev={canGoBack}
+                  hasNext={canGoForward}
+                  onPrev={() => canGoBack && onEpisodeChange(previous)}
+                  onNext={() => canGoForward && onEpisodeChange(next)}
                   autoPlay={isPlaying}
                   onPlayingChange={setIsPlaying}
                   onEpisodeWatched={onEpisodeWatched}

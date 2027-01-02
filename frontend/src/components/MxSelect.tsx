@@ -17,6 +17,7 @@ export interface MxSelectGroup {
 }
 
 export interface MxSelectProps {
+  triggerSuffix?: React.ReactNode
   label?: string
   icon?: string
   sublabel?: string
@@ -33,6 +34,7 @@ export interface MxSelectProps {
 }
 
 export function MxSelect({
+  triggerSuffix,
   label,
   icon,
   sublabel,
@@ -179,6 +181,7 @@ export function MxSelect({
           )}
           <span className="mx2-dropdown-trigger-text">
             {selectedOption ? selectedOption.label : placeholder}
+            {triggerSuffix}
           </span>
           {selectedOption?.secondaryBadge && (
             <span

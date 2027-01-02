@@ -1445,7 +1445,7 @@ body.sp-theater-active .reveal-on-scroll.is-revealed {
 
 @media (width <= 768px) {
   .modal-shell:not(.mx-docked) .mx-player-body > .mx-viewport {
-    margin-inline: calc(-23px - var(--modal-inline-padding, 16px));
+    margin-inline: calc(-1 * var(--modal-inline-padding, 16px));
     border-inline: 0 !important;
     border-radius: 0 !important;
   }
@@ -1464,5 +1464,233 @@ body.sp-theater-active .reveal-on-scroll.is-revealed {
   .modal-shell .sp-root:not(.sp-tv-mode, .sp-mini) .sp-center-play {
     width: 40px;
     height: 40px;
+  }
+}
+
+/* Mobile playback controls. The docked player keeps its own geometry. */
+#player-section
+  :is(
+    .mx-step-episode,
+    .mx-episode-total,
+    .mx-playback-title,
+    .mx-mobile-mini,
+    .mx-mini-only
+  ) {
+  display: none;
+}
+
+@media (width <= 768px) {
+  /* Align the player title with the floating close button on "Watch". */
+  .modal-shell:not(.mx-docked) .mx-player-host {
+    scroll-margin-top: -54px;
+  }
+
+  .modal-shell:not(.mx-docked) #player-section {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+  }
+
+  #player-section .mx-playback-heading {
+    padding: 0 0 0 48px !important;
+    background: none !important;
+    border: 0 !important;
+    gap: 4px !important;
+  }
+
+  .mx-playback-heading > button {
+    padding: 0 !important;
+    min-height: 44px;
+    flex-wrap: nowrap !important;
+    justify-content: center;
+  }
+
+  #player-section
+    .mx-playback-heading
+    :is(.mx-playback-label, .mx-section-link, .mx-episode-meta-date),
+  .mx-playback-heading > button > div {
+    display: none !important;
+  }
+
+  #player-section .mx-playback-heading .mx-playback-title {
+    display: block;
+    font-weight: 650;
+    font-size: 16px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mx-playback-heading > div > button {
+    width: 44px !important;
+    height: 44px !important;
+  }
+
+  #player-section .mx-player-body {
+    padding: 0 !important;
+    gap: 10px !important;
+  }
+
+  .modal-shell:not(.mx-docked) .mx-player-body > .mx-viewport {
+    order: -1;
+    box-shadow: none !important;
+    border: 0 !important;
+  }
+
+  #player-section .player-dropdowns-bar,
+  #player-section .player-dropdowns-bar .mx2-dropdown,
+  #player-section .mx-episode-meta-bar {
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none;
+    backdrop-filter: none;
+    animation: none;
+  }
+
+  #player-section .player-dropdowns-bar {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px !important;
+  }
+
+  #player-section .player-dropdowns-bar .mx2-dropdown {
+    inset: auto;
+  }
+
+  #player-section .mx-episode-picker {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    gap: 6px;
+    align-items: center;
+  }
+
+  #player-section .mx-episode-picker .mx-step-episode {
+    display: grid;
+    place-items: center;
+    height: 44px;
+    border-radius: 12px;
+    background: var(--input-bg);
+    border: 1px solid var(--input-border);
+    font-size: 18px;
+    color: var(--text-primary);
+    cursor: pointer;
+  }
+
+  .mx-step-episode:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+
+  #player-section .mx-step-episode:active:not(:disabled) {
+    background: rgba(var(--accent-rgb), 0.18);
+  }
+
+  #player-section .mx-episode-picker .mx-episode-total {
+    display: inline;
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+
+  #player-section .mx2-dropdown-trigger {
+    height: 44px;
+    padding-inline: 10px;
+    font-weight: 600;
+  }
+
+  #player-section
+    .player-dropdowns-bar
+    > :not(.mx-episode-picker)
+    .mx2-dropdown-label {
+    display: flex;
+    position: absolute;
+    inset: 0 auto 0 10px;
+    align-items: center;
+    pointer-events: none;
+    color: var(--text-muted);
+  }
+
+  #player-section .mx2-dropdown-label span {
+    display: none;
+  }
+
+  #player-section
+    .player-dropdowns-bar
+    > :not(.mx-episode-picker)
+    .mx2-dropdown-trigger {
+    padding-left: 31px;
+  }
+
+  #player-section .mx-episode-picker .mx2-dropdown-trigger {
+    justify-content: center;
+    background: transparent;
+    border-color: transparent;
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  #player-section .mx2-dropdown-trigger:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+
+  #player-section
+    .mx2-dropdown-trigger-content
+    > span:not(.mx2-dropdown-trigger-text),
+  #player-section .mx2-dropdown-label,
+  #player-section .mx-action-extra {
+    display: none;
+  }
+
+  #player-section .mx2-dropdown-menu {
+    min-width: 0;
+    right: auto;
+    width: calc(200% + 10px);
+  }
+
+  #player-section .player-dropdowns-bar > :last-child .mx2-dropdown-menu {
+    left: auto;
+    right: 0;
+  }
+
+  #player-section .mx-episode-picker .mx2-dropdown-menu {
+    left: -50px;
+    width: calc(100% + 100px);
+  }
+
+  #player-section .mx2-dropdown-item {
+    min-height: 44px;
+  }
+
+  #player-section .mx-episode-meta-bar.mx-mini-only {
+    display: flex;
+  }
+
+  #player-section .mx-episode-meta-main:empty {
+    display: none;
+  }
+
+  #player-section .mx-playback-actions {
+    width: 100%;
+    gap: 2px !important;
+  }
+
+  #player-section .mx-playback-actions .mx-section-link {
+    display: inline-flex;
+    flex: 1 0 auto;
+    min-height: 44px;
+    justify-content: center;
+    padding: 0 4px;
+    gap: 5px;
+    background: transparent;
+    border: 0;
+    color: var(--text-secondary);
+    font-size: 12px;
+  }
+
+  #player-section .mx-playback-actions .mx-section-link:active {
+    color: var(--accent);
   }
 }
