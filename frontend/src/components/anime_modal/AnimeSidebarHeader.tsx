@@ -193,7 +193,7 @@ export const AnimeSidebarHeader: React.FC<AnimeSidebarHeaderProps> = ({
 
       {/* External Scores Badges */}
       <div
-        className="reveal-on-scroll stagger-2"
+        className="mx-title-scores reveal-on-scroll stagger-2"
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -337,7 +337,7 @@ export const AnimeSidebarHeader: React.FC<AnimeSidebarHeaderProps> = ({
 
       {/* Watch Action Buttons */}
       <div
-        className="sidebar-actions-col reveal-on-scroll stagger-3"
+        className="mx-title-actions sidebar-actions-col reveal-on-scroll stagger-3"
         style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
       >
         {isUnreleased ? (
@@ -555,6 +555,8 @@ export const AnimeSidebarHeader: React.FC<AnimeSidebarHeaderProps> = ({
         >
           <button
             type="button"
+            aria-label="Поделиться ссылкой"
+            title="Поделиться ссылкой"
             onClick={async () => {
               const shareUrl = `${window.location.origin}/animes/${animeId}`
               try {

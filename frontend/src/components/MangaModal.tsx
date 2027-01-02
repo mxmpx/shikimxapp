@@ -453,6 +453,7 @@ export function MangaModal({ mangaId, onClose, footer }: MangaModalProps) {
 
               {/* Scores Badges (Shikimori + MAL) */}
               <div
+                className="mx-title-scores"
                 style={{
                   display: 'flex',
                   alignItems: 'stretch',
@@ -517,6 +518,7 @@ export function MangaModal({ mangaId, onClose, footer }: MangaModalProps) {
 
               {/* Quick Share Row (Shikimori already linked on the white badge above) */}
               <div
+                className="mx-title-actions"
                 style={{
                   display: 'flex',
                   alignItems: 'center',

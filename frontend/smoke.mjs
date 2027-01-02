@@ -117,7 +117,7 @@ try {
     await video.waitFor()
     if (width === 390) {
       for (const w of [320, 412, 768, width]) {
-        await page.setViewportSize({ width: w, height: 924 })
+        await page.setViewportSize({ width: w, height: w === 889 ? 802 : w === 667 ? 375 : 924 })
         const geometry = await page.locator('#player-section').evaluate((player) => {
           const rect = (selector) => player.querySelector(selector).getBoundingClientRect()
           const screen = rect('.mx-viewport')
@@ -335,7 +335,7 @@ try {
         await modal.locator(banner ? '.has-hero-backdrop' : '.has-floating-close').waitFor()
         const title = modal.locator('.header-spacer, .mx-entity-title-row').first()
         await title.waitFor()
-        for (const w of [320, 412, 768, 820, 900]) {
+        for (const w of [320, 412, 540, 667, 768, 820, 889, 900]) {
           await page.setViewportSize({ width: w, height: 924 })
           const close = await modal.locator('.modal-close-floating, .mx-entity-close-floating').boundingBox()
           const box = await title.boundingBox()
@@ -345,6 +345,15 @@ try {
             assert.ok(poster && poster.width <= 140 && poster.x + poster.width + 10 <= box.x,
               `${path} at ${w}px: poster must sit beside the title`)
             assert.ok(poster.y + poster.height > box.y && box.y + box.height > poster.y)
+            if (w >= 540) {
+              for (const selector of ['.mx-title-scores', '.mx-title-actions']) {
+                const block = modal.locator(selector)
+                const rect = await block.boundingBox()
+                assert.ok(rect && rect.x >= poster.x + poster.width && rect.y < poster.y + poster.height,
+                  `${path} at ${w}px: ${selector} must sit beside poster`)
+                assert.ok(await block.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+              }
+            }
             const status = modal.locator('.modal-sidebar .mx2-dropdown').first()
             await status.waitFor()
             assert.ok(await status.evaluate((el) =>

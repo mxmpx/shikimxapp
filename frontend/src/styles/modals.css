@@ -312,6 +312,42 @@ body.has-mini-player .reveal-on-scroll.is-revealed {
   }
 }
 
+@media (540px <= width <= 900px) {
+  .mx-title-layout .modal-sidebar .sidebar-poster-box {
+    grid-row: 1 / span 3;
+    align-self: center;
+  }
+
+  .mx-title-layout .modal-sidebar .mx-title-scores {
+    grid-area: 2 / 2;
+    align-self: center;
+  }
+
+  .mx-title-layout .modal-sidebar .mx-title-actions {
+    grid-area: 3 / 2;
+    flex-direction: row !important;
+    align-items: center;
+    gap: 8px !important;
+  }
+
+  .mx-title-layout .sidebar-actions-col {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) 44px;
+  }
+
+  .mx-title-layout .sidebar-actions-col > *,
+  .mx-title-layout .sidebar-actions-col > div:last-child button {
+    min-width: 0;
+    min-height: 44px;
+    padding: 4px !important;
+    white-space: normal;
+  }
+
+  .mx-title-layout .sidebar-actions-col > div:last-child button span {
+    display: none;
+  }
+}
+
 /* ── Main Title ── */
 .title-main {
   color: var(--text-primary);

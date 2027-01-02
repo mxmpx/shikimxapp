@@ -444,11 +444,11 @@
 
 @media (width <= 900px) {
   .mx-anime-hero-backdrop {
-    height: 230px;
+    height: clamp(174px, 30svh, 230px);
   }
 
   .modal-unified-scroll.has-hero-backdrop {
-    padding-top: 182px;
+    padding-top: clamp(126px, 30svh - 48px, 182px);
   }
 
   .mx-anime-hero-clearlogo {
