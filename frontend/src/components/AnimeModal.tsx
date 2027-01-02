@@ -725,6 +725,7 @@ export function AnimeModal({
             <div className="mx-anime-hero-backdrop-fade" />
             {artwork.clearlogo && (
               <img
+                key={artwork.clearlogo}
                 src={artwork.clearlogo}
                 alt={title}
                 className={`mx-anime-hero-clearlogo ${logoLoaded ? 'is-loaded' : ''}`}
@@ -732,7 +733,34 @@ export function AnimeModal({
                 decoding="async"
                 fetchPriority="high"
                 referrerPolicy="no-referrer"
-                onLoad={() => setLogoLoaded(true)}
+                onLoad={(e) => {
+                  const img = e.currentTarget
+                  const nw = img.naturalWidth || 0
+                  const nh = img.naturalHeight || 0
+                  if (nw > 0 && nh > 0) {
+                    const ratio = nw / nh
+                    const targetArea = 24000
+                    let w = Math.sqrt(targetArea * ratio)
+                    let h = w / ratio
+                    if (w > 320) {
+                      w = 320
+                      h = w / ratio
+                    } else if (w < 170) {
+                      w = 170
+                      h = w / ratio
+                    }
+                    if (h > 118) {
+                      h = 118
+                      w = h * ratio
+                    } else if (h < 58) {
+                      h = 58
+                      w = Math.min(340, h * ratio)
+                    }
+                    img.style.width = `${Math.round(w)}px`
+                    img.style.height = `${Math.round(h)}px`
+                  }
+                  setLogoLoaded(true)
+                }}
               />
             )}
           </div>
