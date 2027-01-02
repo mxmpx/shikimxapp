@@ -205,12 +205,14 @@ export const AnimeSidebarHeader: React.FC<AnimeSidebarHeaderProps> = ({
         <div
           className="reveal-pop stagger-1 mx-score-links"
           style={{
-            flex: 1.6,
+            flex: 1,
+            height: 36,
+            boxSizing: 'border-box',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             gap: 6,
-            padding: '5px 10px',
+            padding: '0 10px',
             borderRadius: 8,
             background: '#ffffff',
             color: '#111217',
@@ -299,11 +301,13 @@ export const AnimeSidebarHeader: React.FC<AnimeSidebarHeaderProps> = ({
           }
           style={{
             flex: 1,
+            height: 36,
+            boxSizing: 'border-box',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            gap: 5,
-            padding: '5px 8px',
+            gap: 6,
+            padding: '0 10px',
             borderRadius: 8,
             background: '#0d0d0d',
             border: '1px solid rgba(255, 102, 0, 0.3)',
