@@ -330,11 +330,11 @@ export function AnimeModal({
           aria-label="Закрыть"
           style={{
             position: 'absolute',
-            top: 14,
-            right: 20,
-            width: 44,
-            height: 44,
-            borderRadius: '50%',
+            top: 'calc(var(--header-height, 56px) + 14px)',
+            left: 'max(var(--site-gutter, 32px), calc((100% - var(--site-max-width, 1400px)) / 2 + var(--site-gutter, 32px)))',
+            width: 36,
+            height: 36,
+            borderRadius: 8,
             background: 'var(--subtle-bg)',
             border: '1px solid var(--border-subtle)',
             color: 'var(--text-muted)',
@@ -350,21 +350,14 @@ export function AnimeModal({
 
         {/* Unified Scroll Skeleton */}
         <div
-          className="modal-unified-scroll"
+          className={`modal-unified-scroll ${hasHeroBanner ? 'has-hero-backdrop' : 'has-floating-close'}`}
           style={{
             flex: 1,
             overflowY: 'auto',
             overflowX: 'hidden',
           }}
         >
-          <div
-            className="modal-columns-layout"
-            style={
-              !(artwork?.backdrop_image || artwork?.banner_image)
-                ? { paddingTop: 'calc(var(--header-height, 56px) + 20px)' }
-                : undefined
-            }
-          >
+          <div className="modal-columns-layout">
             {/* Left Column Skeleton */}
             <div
               className="modal-sidebar"

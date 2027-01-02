@@ -152,6 +152,12 @@ div[style*='max-width: 1400px'] {
   }
 }
 
+@media (width <= 360px) {
+  .mx-header-brand-name {
+    display: none;
+  }
+}
+
 /* ── Poster Interactive Zoom & Lightbox styles ── */
 .sidebar-poster-box {
   cursor: zoom-in;
@@ -705,6 +711,7 @@ div[style*='max-width: 1400px'] {
 @media (max-width: 768px) {
   :root {
     --header-height: 52px;
+    --site-gutter: 16px;
     --bottom-nav-height: 58px;
     --card-min: 135px;
     --card-gap: 10px;

@@ -121,9 +121,10 @@ body.has-mini-player .reveal-on-scroll.is-revealed {
 /* Responsive modal rules (P0: AnimeModal & MangaModal full responsiveness without overflow) */
 @media (max-width: 900px) {
   .modal-unified-scroll {
-    --modal-inline-padding: 16px;
-    padding: calc(var(--header-height, 56px) + 12px) var(--modal-inline-padding)
-      calc(40px + env(safe-area-inset-bottom, 0)) !important;
+    --modal-inline-padding: var(--site-gutter, 16px);
+    padding-inline: var(--modal-inline-padding);
+    padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px));
+    scroll-padding-top: calc(var(--header-height, 56px) + 60px);
     overflow-x: hidden !important;
   }
   .modal-columns-layout {
@@ -194,8 +195,9 @@ body.has-mini-player .reveal-on-scroll.is-revealed {
     padding-right: 0 !important;
     margin-top: 0 !important;
   }
-  .header-spacer > .title-main {
-    padding-right: 48px !important;
+  .header-spacer,
+  .mx-entity-title-row {
+    overflow-wrap: anywhere;
   }
 }
 

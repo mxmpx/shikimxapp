@@ -507,10 +507,7 @@ html[data-reduced-motion='true'] .mx-footer-letter {
 
 @media (max-width: 900px) {
   .modal-unified-scroll .mx-footer {
-    margin-left: -16px;
-    margin-right: -16px;
     margin-bottom: calc(-40px - env(safe-area-inset-bottom, 0px));
-    width: calc(100% + 32px);
   }
 
   .mx-footer-grid {
@@ -534,7 +531,7 @@ html[data-reduced-motion='true'] .mx-footer-letter {
   }
 
   .mx-footer-inner {
-    padding: 24px 18px 12px;
+    padding: 24px var(--site-gutter, 16px) 12px;
   }
 
   .mx-footer-grid {

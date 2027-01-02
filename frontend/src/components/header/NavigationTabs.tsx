@@ -160,6 +160,7 @@ export function NavigationTabs({
           }}
         />
         <span
+          className="mx-header-brand-name"
           style={{
             fontSize: 15,
             whiteSpace: 'nowrap',

@@ -266,6 +266,36 @@ try {
     await mangaList.click()
     await page.reload()
     await page.getByRole('button', { name: 'Манга', exact: true, pressed: true }).waitFor()
+    if (width === 390) {
+      const fixture = {
+        id: 42, name: 'One Piece', russian: 'Ван-Пис', kind: 'tv',
+        episodes: 1180, genres: [], studios: [], related: [], videos: [],
+        roles: [], screenshots: [], animes: [], mangas: [], seyu: [],
+      }
+      for (const [path, api, banner] of [
+        ['animes', 'anime', true],
+        ['animes', 'anime', false],
+        ['mangas', 'manga', false],
+        ['characters', 'character', false],
+      ]) {
+        await page.route(`**/api/${api}/42`, (route) => route.fulfill({ json: fixture }))
+        await page.route('**/api/anime/42/artwork', (route) =>
+          route.fulfill({ json: banner ? { backdrop_image: '/static/test.jpg' } : {} })
+        )
+        await page.goto(new URL(`/${path}/42`, server.resolvedUrls.local[0]).href)
+        const modal = page.locator('.modal-shell').last()
+        await modal.locator(banner ? '.has-hero-backdrop' : '.has-floating-close').waitFor()
+        const title = modal.locator('.header-spacer, .mx-entity-title-row').first()
+        await title.waitFor()
+        for (const w of [320, 412, 768, 820, 900]) {
+          await page.setViewportSize({ width: w, height: 924 })
+          const close = await modal.locator('.modal-close-floating, .mx-entity-close-floating').boundingBox()
+          const box = await title.boundingBox()
+          assert.ok(close && box && box.y >= close.y + close.height + 6, `${path} at ${w}px: close overlaps content`)
+          assert.ok(await page.locator('.app-header-inner').evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+        }
+      }
+    }
     assert.deepEqual(errors, [])
     console.log('OK', width)
     await page.close()
