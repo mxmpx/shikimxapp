@@ -270,6 +270,55 @@ export const AppFooter: React.FC<AppFooterProps> = ({
                 {hint}
               </p>
             )}
+            <p
+              className="mx-footer-sub"
+              style={{
+                marginTop: 14,
+                fontSize: 13,
+                lineHeight: 1.55,
+                color: 'var(--text-dim)',
+              }}
+            >
+              Смотрите аниме, читайте мангу и ведите списки с синхронизацией и
+              быстрым поиском.
+            </p>
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: 8,
+                marginTop: 14,
+              }}
+            >
+              <button
+                type="button"
+                className="mx-section-link"
+                onClick={() => navigateTab('rates')}
+              >
+                <span>Мои списки</span>
+              </button>
+              <button
+                type="button"
+                className="mx-section-link"
+                onClick={() => navigateTab('favourites')}
+              >
+                <span>Избранное</span>
+              </button>
+              <button
+                type="button"
+                className="mx-section-link"
+                onClick={() => navigateTab('history')}
+              >
+                <span>История</span>
+              </button>
+              <button
+                type="button"
+                className="mx-section-link"
+                onClick={() => navigateTab('status')}
+              >
+                <span>Статус</span>
+              </button>
+            </div>
           </div>
 
           {/* Column 1: Каталог */}
