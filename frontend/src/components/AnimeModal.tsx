@@ -214,11 +214,29 @@ export function AnimeModal({
   const topVignetteRef = useRef<HTMLDivElement>(null)
   const bottomVignetteRef = useRef<HTMLDivElement>(null)
 
+  const hasHeroBanner = Boolean(
+    !mini && (artwork?.backdrop_image || artwork?.banner_image)
+  )
+
+  useEffect(() => {
+    document.body.classList.toggle('has-hero-banner', hasHeroBanner)
+    if (!hasHeroBanner) {
+      document.body.classList.remove('hero-banner-scrolled')
+    }
+    return () => {
+      document.body.classList.remove('has-hero-banner', 'hero-banner-scrolled')
+    }
+  }, [hasHeroBanner])
+
   // Vignette scroll handler
   const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
     const el = e.currentTarget
     const isTop = el.scrollTop > 8
     const canBottom = el.scrollHeight - el.scrollTop - el.clientHeight > 14
+
+    if (hasHeroBanner) {
+      document.body.classList.toggle('hero-banner-scrolled', el.scrollTop > 260)
+    }
 
     if (topVignetteRef.current) {
       topVignetteRef.current.style.opacity = isTop ? '1' : '0'
