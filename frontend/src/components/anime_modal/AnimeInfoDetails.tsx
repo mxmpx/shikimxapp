@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react'
 import { AnimeDetail } from '../../types/anime'
 import { StudioLogosStrip } from './StudioBadge'
 import { useToast } from '../../context/ToastContext'
-import { SectionLabel, Pill } from '../AnimeModalIcons'
+import { SectionLabel } from '../AnimeModalIcons'
 import { sanitizeHtml } from '../../utils/sanitizeHtml'
 import {
   addAnimeToGoogleTasks,
@@ -543,25 +543,27 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
                   if (genreId) {
                     return (
                       <button
-                        className="mx-touch-target"
+                        className="mx-genre-pill"
                         key={`g-${g}`}
                         type="button"
                         onClick={() =>
                           dispatchCatalogFilter({ genre: genreId, label: g })
                         }
                         title={`Открыть каталог: ${g}`}
-                        style={{
-                          border: 0,
-                          padding: 0,
-                          background: 'transparent',
-                          cursor: 'pointer',
-                        }}
                       >
-                        <Pill>{g}</Pill>
+                        {g}
                       </button>
                     )
                   }
-                  return <Pill key={`g-${g}`}>{g}</Pill>
+                  return (
+                    <span
+                      key={`g-${g}`}
+                      className="mx-genre-pill"
+                      style={{ cursor: 'default' }}
+                    >
+                      {g}
+                    </span>
+                  )
                 })}
                 {(anime.themes || []).map((t) => {
                   const themeId = GENRE_NAME_TO_ID[t.trim().toLowerCase()]

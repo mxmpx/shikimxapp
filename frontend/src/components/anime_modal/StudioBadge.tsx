@@ -109,7 +109,7 @@ export function StudioLogosStrip({
       >
         {visible.length > 1 ? 'Студии производства' : 'Студия производства'}
       </div>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
         {visible.map((st, idx) => {
           const key = st.id ? `id:${st.id}` : `name:${st.name.toLowerCase()}`
           const url = logos[key]
@@ -119,9 +119,11 @@ export function StudioLogosStrip({
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: 10,
-                padding: '6px 12px 6px 6px',
-                borderRadius: 12,
+                gap: inline ? 8 : 10,
+                height: inline ? 32 : undefined,
+                padding: inline ? '0 10px 0 4px' : '6px 12px 6px 6px',
+                boxSizing: 'border-box',
+                borderRadius: inline ? 8 : 12,
                 background: 'rgba(255, 255, 255, 0.04)',
                 border: '1px solid rgba(255, 255, 255, 0.08)',
               }}
@@ -131,11 +133,11 @@ export function StudioLogosStrip({
                   display: 'inline-flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  height: 46,
-                  minWidth: 46,
-                  maxWidth: 132,
-                  padding: '3px 6px',
-                  borderRadius: 9,
+                  height: inline ? 24 : 46,
+                  minWidth: inline ? 24 : 46,
+                  maxWidth: inline ? 68 : 132,
+                  padding: inline ? '2px 5px' : '3px 6px',
+                  borderRadius: inline ? 5 : 9,
                   background: '#ffffff',
                   flexShrink: 0,
                   overflow: 'hidden',
@@ -151,9 +153,9 @@ export function StudioLogosStrip({
                   }
                   style={{
                     height: '100%',
-                    maxHeight: 40,
+                    maxHeight: inline ? 20 : 40,
                     width: 'auto',
-                    maxWidth: 120,
+                    maxWidth: inline ? 58 : 120,
                     objectFit: 'contain',
                     display: 'block',
                   }}
@@ -161,8 +163,9 @@ export function StudioLogosStrip({
               </span>
               <span
                 style={{
-                  fontSize: 13,
-                  fontWeight: 600,
+                  fontSize: inline ? 12.5 : 13,
+                  fontWeight: inline ? 500 : 600,
+                  lineHeight: 1,
                   color: 'var(--text-primary)',
                 }}
               >
