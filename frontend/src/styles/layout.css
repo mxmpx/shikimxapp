@@ -956,6 +956,38 @@ input[type='search']::-webkit-search-results-decoration {
 }
 
 /* ── 12. Mobile UX Polish (Carousels, Calendar Pills, Filters, Touch Targets) ── */
+.mx-header-menu {
+  box-sizing: border-box;
+  max-width: calc(100vw - 32px);
+  max-height: calc(
+    100dvh - var(--header-height, 56px) - 18px -
+      env(safe-area-inset-bottom, 0px)
+  );
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.mx-header-menu > * {
+  flex-shrink: 0;
+}
+
+.mx-profile-name {
+  max-width: 12ch;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (width <= 768px) {
+  .mx-header-menu {
+    max-height: calc(
+      100dvh - var(--header-height, 52px) - var(--bottom-nav-height, 58px) -
+        18px - env(safe-area-inset-bottom, 0px)
+    );
+  }
+}
+
 .mx-scroll-tabs {
   display: flex;
   gap: 8px;

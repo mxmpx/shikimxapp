@@ -162,6 +162,7 @@ export function NavigationTabs({
         <span
           style={{
             fontSize: 15,
+            whiteSpace: 'nowrap',
             fontWeight: 700,
             letterSpacing: '-0.02em',
             color: 'var(--text-primary)',
@@ -220,7 +221,7 @@ export function NavigationTabs({
 
         {mainMenuOpen && (
           <div
-            className="reveal-pop"
+            className="reveal-pop mx-header-menu"
             style={{
               position: 'absolute',
               top: 'calc(100% + 8px)',

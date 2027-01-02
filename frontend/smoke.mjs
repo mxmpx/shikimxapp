@@ -226,6 +226,30 @@ try {
       await last.scrollIntoViewIfNeeded()
       await last.click()
     }
+    await page.route('**/api/profile', (route) =>
+      route.fulfill({
+        json: {
+          id: 1,
+          nickname: 'Test User',
+          auth_provider: 'google',
+          email: 'profile@example.org',
+        },
+      })
+    )
+    await page.setViewportSize({ width: Math.min(width, 924), height: 412 })
+    await page.goto(server.resolvedUrls.local[0])
+    const profile = page.getByRole('button', { name: 'Меню профиля пользователя' })
+    await profile.click()
+    const menu = page.locator('.mx-header-menu')
+    await menu.getByText('profile@example.org').waitFor()
+    assert.equal(await menu.getByText('Друзья', { exact: true }).count(), 0)
+    const logout = menu.getByRole('button', { name: 'Выйти из аккаунта' })
+    await logout.focus()
+    await logout.scrollIntoViewIfNeeded()
+    const bounds = await logout.boundingBox()
+    assert.ok(bounds && bounds.y + bounds.height <= 412 - (width === 390 ? 58 : 0))
+    await page.keyboard.press('Escape')
+    assert.ok(await profile.evaluate((el) => el === document.activeElement))
     assert.deepEqual(errors, [])
     console.log('OK', width)
     await page.close()

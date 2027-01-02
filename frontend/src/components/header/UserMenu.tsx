@@ -41,6 +41,9 @@ export function UserMenu({
     }
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (userMenuRef.current?.contains(document.activeElement)) {
+          userMenuRef.current.querySelector('button')?.focus()
+        }
         setUserMenuOpen(false)
       }
     }
@@ -121,7 +124,7 @@ export function UserMenu({
               }}
             />
             <span
-              className="desktop-only"
+              className="desktop-only mx-profile-name"
               style={{ fontSize: 13, fontWeight: 600 }}
             >
               {userProfile.nickname}
@@ -134,7 +137,7 @@ export function UserMenu({
 
           {userMenuOpen && (
             <div
-              className="reveal-pop"
+              className="reveal-pop mx-header-menu"
               style={{
                 position: 'absolute',
                 top: 'calc(100% + 8px)',
@@ -156,7 +159,6 @@ export function UserMenu({
               <div
                 style={{
                   padding: '8px 10px',
-                  borderBottom: '1px solid var(--border-sub)',
                   display: 'flex',
                   alignItems: 'center',
                   gap: 10,
@@ -167,9 +169,15 @@ export function UserMenu({
                   alt={userProfile.nickname}
                   loading="lazy"
                   decoding="async"
-                  style={{ width: 34, height: 34, borderRadius: '50%' }}
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: '50%',
+                    flexShrink: 0,
+                    objectFit: 'cover',
+                  }}
                 />
-                <div>
+                <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
                   <div
                     style={{
                       fontSize: 13,

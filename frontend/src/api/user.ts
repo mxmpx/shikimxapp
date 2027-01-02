@@ -262,10 +262,12 @@ export async function fetchUserProfileWithStatus(): Promise<UserProfileResult> {
         profile: {
           id: data.id,
           nickname: data.nickname,
+          auth_provider: data.auth_provider,
+          email: data.email,
           avatar:
             data.avatar ||
             (data.image && (data.image.x160 || data.image.x80)) ||
-            '',
+            '/static/icons/icon-192.png?v=2',
           stats: data.stats,
         },
       }
