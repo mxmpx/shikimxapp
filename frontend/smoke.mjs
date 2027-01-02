@@ -287,6 +287,18 @@ try {
     await page.setViewportSize({ width: Math.min(width, 924), height: 412 })
     await page.goto(server.resolvedUrls.local[0])
     const profile = page.getByRole('button', { name: 'Меню профиля пользователя' })
+    if (width === 1366) {
+      const name = profile.locator('.mx-profile-name')
+      await name.waitFor()
+      const fitsAt = 860 + Math.ceil((await name.locator('span').boundingBox()).width)
+      for (const w of [1366, fitsAt - 1, fitsAt, 889, 768, 1366]) {
+        await page.setViewportSize({ width: w, height: 412 })
+        await name.waitFor({ state: w >= fitsAt ? 'visible' : 'hidden' })
+        assert.ok(await profile.locator('img').isVisible())
+        assert.equal(await profile.locator('i').evaluate(el => getComputedStyle(el).display !== 'none'), w >= fitsAt)
+      }
+      await page.setViewportSize({ width: 924, height: 412 })
+    }
     await profile.click()
     const menu = page.locator('.mx-header-menu')
     await menu.getByText('profile@example.org').waitFor()

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { UserProfile } from '../../types/anime'
 import { LoginModal } from '../LoginModal'
 import { TabKey } from './NavigationTabs'
@@ -25,6 +25,27 @@ export function UserMenu({
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const [loginMenuOpen, setLoginMenuOpen] = useState(false)
   const userMenuRef = useRef<HTMLDivElement>(null)
+  const nameRef = useRef<HTMLSpanElement>(null)
+
+  useLayoutEffect(() => {
+    const slot = nameRef.current
+    const text = slot?.firstElementChild
+    const button = slot?.parentElement
+    if (!slot || !text || !button) return
+
+    // The hidden slot stays measurable when the viewport or font changes.
+    const measure = () => {
+      button.toggleAttribute(
+        'data-avatar-only',
+        text.getBoundingClientRect().width > slot.getBoundingClientRect().width
+      )
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(slot)
+    observer.observe(text)
+    return () => observer.disconnect()
+  }, [userProfile?.nickname])
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -92,6 +113,8 @@ export function UserMenu({
         <div ref={userMenuRef} style={{ position: 'relative' }}>
           <button
             onClick={() => setUserMenuOpen((prev) => !prev)}
+            className="mx-profile-trigger"
+            title={userProfile.nickname}
             aria-expanded={userMenuOpen}
             aria-label="Меню профиля пользователя"
             style={{
@@ -120,10 +143,11 @@ export function UserMenu({
               }}
             />
             <span
+              ref={nameRef}
               className="desktop-only mx-profile-name"
               style={{ fontSize: 13, fontWeight: 600 }}
             >
-              {userProfile.nickname}
+              <span>{userProfile.nickname}</span>
             </span>
             <i
               className="ti ti-caret-down desktop-only"

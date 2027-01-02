@@ -1026,11 +1026,40 @@ input[type='search']::-webkit-search-results-decoration {
   flex-shrink: 0;
 }
 
-.mx-profile-name {
-  max-width: 12ch;
-  white-space: nowrap;
+.mx-profile-trigger {
+  position: relative;
   overflow: hidden;
-  text-overflow: ellipsis;
+}
+
+.mx-profile-name {
+  flex: none;
+  width: max-content;
+  max-width: clamp(0px, 100vw - 860px, 12ch);
+  white-space: nowrap;
+}
+
+.mx-profile-name > span {
+  display: block;
+  width: max-content;
+}
+
+.mx-profile-trigger[data-avatar-only] .mx-profile-name {
+  position: absolute;
+  visibility: hidden;
+}
+
+.mx-profile-trigger[data-avatar-only] > i {
+  display: none;
+}
+
+.mx-profile-trigger[data-avatar-only] {
+  padding-right: 4px !important;
+}
+
+@media (width <= 768px) {
+  .mx-profile-trigger {
+    padding-right: 4px !important;
+  }
 }
 
 @media (width <= 768px) {
