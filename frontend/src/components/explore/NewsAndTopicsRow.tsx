@@ -64,22 +64,15 @@ export function NewsAndTopicsRow({
               </div>
               {onNavigateTab && (
                 <button
+                  type="button"
                   onClick={() => onNavigateTab('forum:news')}
-                  className="touch-btn"
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    color: 'var(--accent)',
-                    fontSize: 12,
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    minHeight: 44,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    padding: '4px 8px',
-                  }}
+                  className="mx-section-link"
                 >
-                  Все новости →
+                  <span>Все новости</span>
+                  <i
+                    className="ti ti-chevron-right mx-section-link-icon"
+                    aria-hidden="true"
+                  />
                 </button>
               )}
             </div>
@@ -214,22 +207,15 @@ export function NewsAndTopicsRow({
               </div>
               {onNavigateTab && (
                 <button
+                  type="button"
                   onClick={() => onNavigateTab('forum')}
-                  className="touch-btn"
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    color: 'var(--accent)',
-                    fontSize: 12,
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    minHeight: 44,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    padding: '4px 8px',
-                  }}
+                  className="mx-section-link"
                 >
-                  Форум →
+                  <span>Форум</span>
+                  <i
+                    className="ti ti-chevron-right mx-section-link-icon"
+                    aria-hidden="true"
+                  />
                 </button>
               )}
             </div>

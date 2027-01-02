@@ -47,22 +47,15 @@ export function OngoingSection({
           </div>
           {onNavigateTab && (
             <button
+              type="button"
               onClick={() => onNavigateTab('calendar')}
-              className="touch-btn"
-              style={{
-                background: 'none',
-                border: 'none',
-                color: 'var(--accent)',
-                fontSize: 13,
-                fontWeight: 600,
-                cursor: 'pointer',
-                minHeight: 44,
-                display: 'inline-flex',
-                alignItems: 'center',
-                padding: '4px 8px',
-              }}
+              className="mx-section-link"
             >
-              Расписание выхода серий →
+              <span>Расписание выхода серий</span>
+              <i
+                className="ti ti-chevron-right mx-section-link-icon"
+                aria-hidden="true"
+              />
             </button>
           )}
         </div>
@@ -186,22 +179,15 @@ export function OngoingSection({
             </div>
             {onNavigateTab && (
               <button
+                type="button"
                 onClick={() => onNavigateTab('articles')}
-                className="touch-btn"
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: 'var(--accent)',
-                  fontSize: 13,
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  minHeight: 44,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  padding: '4px 8px',
-                }}
+                className="mx-section-link"
               >
-                Все материалы →
+                <span>Все материалы</span>
+                <i
+                  className="ti ti-chevron-right mx-section-link-icon"
+                  aria-hidden="true"
+                />
               </button>
             )}
           </div>

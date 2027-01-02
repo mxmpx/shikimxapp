@@ -112,17 +112,15 @@ export function ProfileSummarySection({
             </div>
             {onNavigateTab && (
               <button
+                type="button"
                 onClick={() => onNavigateTab('rates')}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: 'var(--accent)',
-                  fontSize: 12,
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
+                className="mx-section-link"
               >
-                Списки →
+                <span>Списки</span>
+                <i
+                  className="ti ti-chevron-right mx-section-link-icon"
+                  aria-hidden="true"
+                />
               </button>
             )}
           </div>

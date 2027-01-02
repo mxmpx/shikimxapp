@@ -70,30 +70,20 @@ export function CatalogGrid({
       >
         {hasMore ? (
           <button
+            type="button"
             onClick={onLoadMore}
             disabled={catalogLoading}
-            style={{
-              minHeight: 44,
-              padding: '10px 24px',
-              borderRadius: 10,
-              border: '1px solid rgba(var(--accent-rgb), 0.4)',
-              background: 'var(--accent-btn-bg)',
-              color: '#fff',
-              fontSize: 13,
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-            }}
+            className="mx-load-more-btn"
           >
             {catalogLoading ? (
               <>
-                <i className="ti ti-loader animate-spin" /> Загрузка...
+                <i className="ti ti-loader animate-spin" aria-hidden="true" />
+                <span>Загрузка…</span>
               </>
             ) : (
               <>
-                <i className="ti ti-refresh" /> Загрузить ещё
+                <i className="ti ti-chevron-down" aria-hidden="true" />
+                <span>Загрузить ещё</span>
               </>
             )}
           </button>
