@@ -166,7 +166,7 @@ function buildVideoCardElement(doc: Document, el: Element): Element | null {
 
   const play = doc.createElement('span')
   play.setAttribute('class', 'mx-yt-card-play')
-  play.textContent = '▶'
+  play.setAttribute('aria-hidden', 'true')
   media.appendChild(play)
 
   const badge = doc.createElement('span')

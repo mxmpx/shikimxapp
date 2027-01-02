@@ -335,6 +335,23 @@ export function AnimePlayer({
             Онлайн просмотр
           </span>
 
+          {playerOpen && currentEpisodeAired && (
+            <span
+              className="mx-episode-meta-date"
+              title={`Дата выхода серии: ${currentEpisodeAired}`}
+              style={{
+                fontSize: 12,
+                color: 'var(--text-dim)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+              }}
+            >
+              <i className="ti ti-calendar" style={{ fontSize: 13 }} />
+              <span>{currentEpisodeAired}</span>
+            </span>
+          )}
+
           {!playerOpen && (
             <div
               style={{
@@ -520,7 +537,6 @@ export function AnimePlayer({
             const hasActions = hlsEpisodes.length > 1 || hlsTorrents.length > 0
             if (
               !showEpisodeTitle &&
-              !currentEpisodeAired &&
               !hasBadges &&
               !hasUpcomingEpisode &&
               !hasActions
@@ -531,7 +547,7 @@ export function AnimePlayer({
             return (
               <div className="mx-episode-meta-bar">
                 <div className="mx-episode-meta-main">
-                  {showEpisodeTitle ? (
+                  {showEpisodeTitle && (
                     <>
                       <i
                         className="ti ti-movie"
@@ -552,15 +568,7 @@ export function AnimePlayer({
                         {currentEpisodeTitle}
                       </span>
                     </>
-                  ) : currentEpisodeAired ? (
-                    <span
-                      className="mx-episode-meta-date"
-                      title={`Дата выхода серии: ${currentEpisodeAired}`}
-                    >
-                      <i className="ti ti-calendar" style={{ fontSize: 13 }} />
-                      <span>Выход серии: {currentEpisodeAired}</span>
-                    </span>
-                  ) : null}
+                  )}
                   {activeEpisodeMeta?.filler && (
                     <span
                       className="mx2-dropdown-badge-amber"

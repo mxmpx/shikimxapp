@@ -39,7 +39,13 @@ export interface StudioEntry {
   name: string
 }
 
-export function StudioLogosStrip({ studios }: { studios: StudioEntry[] }) {
+export function StudioLogosStrip({
+  studios,
+  inline = false,
+}: {
+  studios: StudioEntry[]
+  inline?: boolean
+}) {
   const [logos, setLogos] = useState<Record<string, string>>({})
   const [failed, setFailed] = useState<Record<string, boolean>>({})
 
@@ -83,11 +89,15 @@ export function StudioLogosStrip({ studios }: { studios: StudioEntry[] }) {
 
   return (
     <div
-      style={{
-        marginTop: 14,
-        paddingTop: 14,
-        borderTop: '1px solid rgba(255,255,255,0.06)',
-      }}
+      style={
+        inline
+          ? { flexShrink: 0 }
+          : {
+              marginTop: 14,
+              paddingTop: 14,
+              borderTop: '1px solid rgba(255,255,255,0.06)',
+            }
+      }
     >
       <div
         style={{

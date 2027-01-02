@@ -343,7 +343,14 @@ export function AnimeModal({
             overflowX: 'hidden',
           }}
         >
-          <div className="modal-columns-layout">
+          <div
+            className="modal-columns-layout"
+            style={
+              !(artwork?.backdrop_image || artwork?.banner_image)
+                ? { paddingTop: 'calc(var(--header-height, 56px) + 20px)' }
+                : undefined
+            }
+          >
             {/* Left Column Skeleton */}
             <div
               className="modal-sidebar"
@@ -605,12 +612,12 @@ export function AnimeModal({
       aria-labelledby="anime-modal-title"
       style={{
         position: 'fixed',
-        top: 'var(--header-height, 56px)',
+        top: 0,
         left: 0,
         right: 0,
         bottom: 0,
         width: '100%',
-        height: 'calc(100dvh - var(--header-height, 56px))',
+        height: '100dvh',
         zIndex: 1000,
         background: 'var(--modal-bg)',
         backdropFilter: 'blur(28px)',
@@ -627,34 +634,33 @@ export function AnimeModal({
         title="Закрыть (Esc)"
         style={{
           position: 'absolute',
-          top: 14,
+          top: 'calc(var(--header-height, 56px) + 14px)',
           right: 20,
-          width: 44,
-          height: 44,
-          borderRadius: '50%',
-          background: 'var(--subtle-bg)',
-          border: '1px solid var(--border-subtle)',
-          color: 'var(--text-muted)',
+          width: 36,
+          height: 36,
+          borderRadius: 8,
+          background: 'rgba(17, 18, 23, 0.64)',
+          backdropFilter: 'blur(12px)',
+          border: '1px solid rgba(255, 255, 255, 0.12)',
+          color: 'var(--text-secondary)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           cursor: 'pointer',
           zIndex: 10,
           transition:
-            'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease',
+            'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease',
         }}
         onMouseEnter={(e) => {
           e.currentTarget.style.color = 'var(--text-primary)'
-          e.currentTarget.style.background = 'var(--subtle-hover-bg)'
-          e.currentTarget.style.opacity = '0.92'
+          e.currentTarget.style.background = 'rgba(255, 255, 255, 0.14)'
         }}
         onMouseLeave={(e) => {
-          e.currentTarget.style.color = 'var(--text-muted)'
-          e.currentTarget.style.background = 'var(--subtle-bg)'
-          e.currentTarget.style.transform = 'none'
+          e.currentTarget.style.color = 'var(--text-secondary)'
+          e.currentTarget.style.background = 'rgba(17, 18, 23, 0.64)'
         }}
       >
-        <i className="ti ti-x" style={{ fontSize: 18 }} />
+        <i className="ti ti-x" style={{ fontSize: 16 }} />
       </button>
 
       {/* Top scroll vignette */}
@@ -713,7 +719,14 @@ export function AnimeModal({
             )}
           </div>
         )}
-        <div className="modal-columns-layout">
+        <div
+          className="modal-columns-layout"
+          style={
+            !(artwork?.backdrop_image || artwork?.banner_image)
+              ? { paddingTop: 'calc(var(--header-height, 56px) + 20px)' }
+              : undefined
+          }
+        >
           {/* ════════════ LEFT COLUMN (COMPACT SIDEBAR) ════════════ */}
           <div
             className="modal-sidebar"

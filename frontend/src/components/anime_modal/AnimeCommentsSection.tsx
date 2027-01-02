@@ -137,7 +137,7 @@ export function AnimeCommentsSection({
     <section className="mx-anime-comments-card" aria-label="Комментарии">
       <div className="mx-anime-comments-head">
         <SectionLabel icon="ti ti-messages" style={{ marginBottom: 0 }}>
-          КОММЕНТАРИИ
+          Комментарии
         </SectionLabel>
         <div
           className="mx-anime-comments-sort"
@@ -167,13 +167,14 @@ export function AnimeCommentsSection({
             value={commentText}
             onChange={(e) => setCommentText(e.target.value)}
             placeholder="Написать комментарий..."
-            rows={2}
+            rows={1}
             className="mx-anime-comment-input"
           />
           <button
             type="submit"
             disabled={submitting || !commentText.trim()}
             className="mx-enrich-cta"
+            style={{ flexShrink: 0, height: 42, padding: '0 16px' }}
           >
             <i
               className={
