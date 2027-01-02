@@ -373,7 +373,7 @@ export function SettingsModal({
             <div className="mx-set-subtitle">
               {userProfile
                 ? `Синхронизация с аккаунтом ${userProfile.nickname}`
-                : 'Локальный режим (войдите для облачной синхронизации)'}
+                : 'Хранятся на этом устройстве · войдите для синхронизации'}
             </div>
           </div>
         </div>
@@ -453,7 +453,7 @@ export function SettingsModal({
               }}
             >
               <i className="ti ti-info-circle" aria-hidden="true" />
-              <span>О Shiki MX App</span>
+              <span>О приложении</span>
               <i className="ti ti-chevron-right mx-set-chevron" />
             </button>
           </div>

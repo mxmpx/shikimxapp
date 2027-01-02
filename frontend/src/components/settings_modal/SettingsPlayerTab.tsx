@@ -4,9 +4,9 @@ import { SwitchRow } from './SettingsSwitchRow'
 
 const QUALITY_OPTIONS = [
   { value: '', label: 'Авто (лучшее)' },
-  { value: '1080p', label: '1080p Full HD' },
-  { value: '720p', label: '720p HD' },
-  { value: '480p', label: '480p SD' },
+  { value: '1080p', label: '1080p' },
+  { value: '720p', label: '720p' },
+  { value: '480p', label: '480p' },
   { value: '360p', label: '360p' },
 ]
 
@@ -25,7 +25,7 @@ export function SettingsPlayerTab({
     <div className="mx-set-stack">
       <div className="mx-set-card">
         <SwitchRow
-          title="Автопереход к следующей серии (Auto-Next)"
+          title="Автопереход к следующей серии"
           description="Запускает 5-секундный таймер перехода к следующему эпизоду в конце серии"
           checked={player.autoNext}
           onChange={(v) => updatePlayer({ autoNext: v })}
@@ -34,9 +34,8 @@ export function SettingsPlayerTab({
         <div className="mx-set-divider" />
 
         <SwitchRow
-          title="Авто-отметка просмотренной серии в Shikimori"
+          title="Автоотметка просмотренной серии"
           description="Автоматически увеличивает счётчик серий в списке при просмотре ≥ 85%"
-          badge="OAuth"
           checked={player.autoMarkWatched}
           onChange={(v) => updatePlayer({ autoMarkWatched: v })}
         />
@@ -45,7 +44,7 @@ export function SettingsPlayerTab({
 
         <SwitchRow
           title="Автопропуск опенинга"
-          description="Мгновенно перематывает вступительную заставку, если доступны таймкоды AniLibria"
+          description="Мгновенно перематывает вступительную заставку, если известны таймкоды"
           checked={player.autoSkipOpening}
           onChange={(v) => updatePlayer({ autoSkipOpening: v })}
         />
