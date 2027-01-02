@@ -737,28 +737,101 @@ export function AnimeModal({
                   const img = e.currentTarget
                   const nw = img.naturalWidth || 0
                   const nh = img.naturalHeight || 0
-                  if (nw > 0 && nh > 0) {
-                    const ratio = nw / nh
-                    const targetArea = 24000
-                    let w = Math.sqrt(targetArea * ratio)
-                    let h = w / ratio
-                    if (w > 320) {
-                      w = 320
-                      h = w / ratio
-                    } else if (w < 170) {
-                      w = 170
-                      h = w / ratio
-                    }
-                    if (h > 118) {
-                      h = 118
-                      w = h * ratio
-                    } else if (h < 58) {
-                      h = 58
-                      w = Math.min(340, h * ratio)
-                    }
-                    img.style.width = `${Math.round(w)}px`
-                    img.style.height = `${Math.round(h)}px`
+                  if (nw <= 0 || nh <= 0) {
+                    setLogoLoaded(true)
+                    return
                   }
+                  let ratio = nw / nh
+                  if (!img.dataset.trimmed) {
+                    try {
+                      const sampleScale = Math.min(1, 240 / Math.max(nw, nh))
+                      const sw = Math.max(1, Math.round(nw * sampleScale))
+                      const sh = Math.max(1, Math.round(nh * sampleScale))
+                      const sc = document.createElement('canvas')
+                      sc.width = sw
+                      sc.height = sh
+                      const sctx = sc.getContext('2d', {
+                        willReadFrequently: true,
+                      })
+                      if (sctx) {
+                        sctx.drawImage(img, 0, 0, sw, sh)
+                        const data = sctx.getImageData(0, 0, sw, sh).data
+                        let minX = sw
+                        let minY = sh
+                        let maxX = -1
+                        let maxY = -1
+                        for (let y = 0; y < sh; y++) {
+                          for (let x = 0; x < sw; x++) {
+                            if (data[(y * sw + x) * 4 + 3] > 20) {
+                              if (x < minX) minX = x
+                              if (x > maxX) maxX = x
+                              if (y < minY) minY = y
+                              if (y > maxY) maxY = y
+                            }
+                          }
+                        }
+                        if (maxX > minX && maxY > minY) {
+                          const pad = 2
+                          const sx = Math.max(
+                            0,
+                            Math.floor((minX - pad) / sampleScale)
+                          )
+                          const sy = Math.max(
+                            0,
+                            Math.floor((minY - pad) / sampleScale)
+                          )
+                          const ex = Math.min(
+                            nw,
+                            Math.ceil((maxX + 1 + pad) / sampleScale)
+                          )
+                          const ey = Math.min(
+                            nh,
+                            Math.ceil((maxY + 1 + pad) / sampleScale)
+                          )
+                          const tw = ex - sx
+                          const th = ey - sy
+                          if (
+                            tw > 16 &&
+                            th > 16 &&
+                            (tw < nw * 0.9 || th < nh * 0.9)
+                          ) {
+                            const tc = document.createElement('canvas')
+                            tc.width = tw
+                            tc.height = th
+                            const tctx = tc.getContext('2d')
+                            if (tctx) {
+                              tctx.drawImage(img, sx, sy, tw, th, 0, 0, tw, th)
+                              img.dataset.trimmed = '1'
+                              img.src = tc.toDataURL('image/png')
+                              return
+                            }
+                          }
+                          ratio = tw / th
+                        }
+                      }
+                    } catch {
+                      // Cross-origin fallback: use natural aspect ratio
+                    }
+                  }
+                  const targetArea = 46000
+                  let w = Math.sqrt(targetArea * ratio)
+                  let h = w / ratio
+                  if (w > 420) {
+                    w = 420
+                    h = w / ratio
+                  } else if (w < 240) {
+                    w = 240
+                    h = w / ratio
+                  }
+                  if (h > 152) {
+                    h = 152
+                    w = h * ratio
+                  } else if (h < 84) {
+                    h = 84
+                    w = Math.min(440, h * ratio)
+                  }
+                  img.style.width = `${Math.round(w)}px`
+                  img.style.height = `${Math.round(h)}px`
                   setLogoLoaded(true)
                 }}
               />
