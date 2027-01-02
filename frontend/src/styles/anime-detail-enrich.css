@@ -360,9 +360,9 @@
 .mx-anime-hero-backdrop {
   position: relative;
   width: calc(100% + 96px);
-  height: 296px;
+  height: 368px;
   overflow: hidden;
-  margin: calc(-1 * (var(--header-height, 56px) + 20px)) -48px -86px;
+  margin: calc(-1 * (var(--header-height, 56px) + 20px)) -48px -72px;
   pointer-events: none;
   user-select: none;
 }
@@ -419,8 +419,8 @@
 @media (width <= 900px) {
   .mx-anime-hero-backdrop {
     width: calc(100% + 32px);
-    height: 196px;
-    margin: calc(-1 * (var(--header-height, 56px) + 12px)) -16px -56px;
+    height: 230px;
+    margin: calc(-1 * (var(--header-height, 56px) + 12px)) -16px -48px;
   }
 
   .mx-anime-hero-clearlogo {
