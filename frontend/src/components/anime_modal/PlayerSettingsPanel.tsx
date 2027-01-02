@@ -10,16 +10,16 @@ const ANIME4K_OPTIONS: Array<{
   desc?: string
 }> = [
   { key: 'off', label: 'Выкл' },
-  { key: 'mode-c', label: 'Лёгкий (Mode C)', desc: 'Чёткость, малая нагрузка' },
+  { key: 'mode-c', label: 'Лёгкий', desc: 'Чёткость при малой нагрузке' },
   {
     key: 'mode-a',
-    label: 'Качество (Mode A)',
-    desc: 'Восстановление линий + 2×',
+    label: 'Высокое',
+    desc: 'Восстановление контуров и повышение чёткости',
   },
   {
     key: 'mode-aa',
-    label: 'Ультра (Mode A+A)',
-    desc: 'Максимум деталей (мощный GPU)',
+    label: 'Максимальное',
+    desc: 'Максимум деталей, требует мощной видеокарты',
   },
 ]
 
@@ -47,7 +47,7 @@ const PLAYER_HOTKEYS: Array<{ label: string; keys: string[] }> = [
   { label: 'Звук вкл/выкл', keys: ['M'] },
   { label: 'На весь экран', keys: ['F'] },
   { label: 'Режим кинотеатра', keys: ['T'] },
-  { label: 'Мини-плеер (PiP)', keys: ['P'] },
+  { label: 'Картинка в картинке', keys: ['P'] },
   { label: 'Скорость', keys: ['<', '>'] },
 ]
 
@@ -118,13 +118,13 @@ export const PlayerSettingsPanel: React.FC<PlayerSettingsPanelProps> = ({
         ? '100%'
         : `${videoZoom}%`
   const anime4kLabel = !anime4kSupported
-    ? 'Нет WebGPU'
+    ? 'Недоступно'
     : anime4kMode === 'mode-c'
       ? 'Лёгкий'
       : anime4kMode === 'mode-a'
-        ? 'Качество'
+        ? 'Высокое'
         : anime4kMode === 'mode-aa'
-          ? 'Ультра'
+          ? 'Максимальное'
           : 'Выкл'
 
   // Focus first interactive item when panel or subpage opens (essential for TV D-pad)

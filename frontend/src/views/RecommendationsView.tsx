@@ -126,12 +126,12 @@ export function RecommendationsView({ onOpenAnime }: RecommendationsViewProps) {
             Рекомендации аниме
           </h2>
           <div style={{ fontSize: 13, color: 'var(--text-dim)', marginTop: 2 }}>
-            Подборки на основе ваших оценок, популярных тайтлов и ИИ Gemini
+            Подборки по вашим оценкам и умный поиск по описанию
           </div>
         </div>
       </div>
 
-      {/* Gemini AI Recommendations & Plot Search */}
+      {/* AI Recommendations & Plot Search */}
       <div
         className="mx-set-card"
         style={{ marginBottom: 24, padding: '16px 18px' }}
@@ -148,7 +148,7 @@ export function RecommendationsView({ onOpenAnime }: RecommendationsViewProps) {
           }}
         >
           <i className="ti ti-sparkles" style={{ color: 'var(--accent)' }} />
-          <span>ИИ-подбор и поиск аниме по сюжету (Gemini)</span>
+          <span>Подбор по настроению и поиск по сюжету</span>
         </div>
         <form
           onSubmit={(e) => {

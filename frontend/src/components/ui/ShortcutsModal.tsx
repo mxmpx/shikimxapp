@@ -19,7 +19,7 @@ const GROUPS = [
     ],
   },
   {
-    title: 'Плеер ShikiPlayer',
+    title: 'Плеер',
     items: [
       { keys: ['Space', 'K'], desc: 'Пауза / Воспроизведение' },
       { keys: ['←', '→'], desc: 'Перемотка на ±5 секунд' },

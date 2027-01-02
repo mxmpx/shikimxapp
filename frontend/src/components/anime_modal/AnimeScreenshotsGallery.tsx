@@ -55,7 +55,7 @@ export function AnimeScreenshotsGallery({
   if (loading && (!screenshots || screenshots.length === 0)) {
     return (
       <div className="reveal-on-scroll">
-        <SectionLabel icon="ti ti-photo">КАДРЫ ИЗ АНИМЕ</SectionLabel>
+        <SectionLabel icon="ti ti-photo">Кадры из аниме</SectionLabel>
         <div
           className="screenshots-grid"
           style={{
@@ -91,7 +91,7 @@ export function AnimeScreenshotsGallery({
           borderRadius: 14,
         }}
       >
-        Кадры для этого тайтла пока недоступны.
+        Кадры для этого тайтла пока недоступны
       </div>
     )
   }
@@ -136,7 +136,7 @@ export function AnimeScreenshotsGallery({
           marginBottom: 12,
         }}
       >
-        <SectionLabel icon="ti ti-photo">КАДРЫ ИЗ АНИМЕ</SectionLabel>
+        <SectionLabel icon="ti ti-photo">Кадры из аниме</SectionLabel>
         <span
           style={{
             padding: '3px 10px',

@@ -801,7 +801,7 @@ export function MangaModal({ mangaId, onClose, footer }: MangaModalProps) {
                       }}
                     >
                       <SectionLabel icon="ti ti-align-left">
-                        ОПИСАНИЕ СЮЖЕТА
+                        Описание сюжета
                       </SectionLabel>
                       <div
                         style={{

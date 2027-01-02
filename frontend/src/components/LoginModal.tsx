@@ -28,7 +28,7 @@ const PROVIDERS: ProviderOption[] = [
   {
     id: 'google',
     name: 'Google',
-    subtitle: 'Локальные списки и бэкап в Google Диск',
+    subtitle: 'Локальные списки и сохранение в Google Диск',
     href: '/api/auth/google/login',
     accentBg: 'rgba(255, 255, 255, 0.08)',
     icon: (

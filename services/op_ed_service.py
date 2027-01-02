@@ -2,8 +2,11 @@ import html as html_lib
 import json
 import logging
 import os
+import re
 import threading
 import time
+import unicodedata
+from contextlib import closing
 from html.parser import HTMLParser
 
 import requests
@@ -86,6 +89,31 @@ def _parse_theme_text(raw_text: str) -> tuple[str, str, str]:
     return title, artist, episodes
 
 
+def _order_dataset_group(group: list[dict]) -> None:
+    """Prefer source numbering, then episode chronology, over dataset order."""
+    explicit = [entry.pop("_source_number") for entry in group]
+    numbers = [entry["number"] for entry in group]
+    if len(group) < 2 or sorted(numbers) != list(range(1, len(group) + 1)):
+        return
+    assigned = [n for n in explicit if n]
+    if len(set(assigned)) != len(assigned) or not set(assigned).issubset(numbers):
+        return
+    remaining = sorted(set(numbers) - set(assigned))
+    pending = []
+    for entry, number in zip(group, explicit):
+        if number:
+            entry["number"] = number
+        else:
+            pending.append(entry)
+    starts = [re.match(r"eps?\.?\s*(\d+)", e["episodes"], re.I) for e in pending]
+    if all(starts) and len({int(m[1]) for m in starts}) == len(starts):
+        pending = [e for _, e in sorted(zip(starts, pending), key=lambda pair: int(pair[0][1]))]
+    else:
+        pending.sort(key=lambda e: e["number"])
+    for entry, number in zip(pending, remaining):
+        entry["number"] = number
+
+
 def _build_dataset_index(raw_items: list) -> dict[str, list[dict]]:
     index: dict[str, list[dict]] = {}
     for item in raw_items:
@@ -128,7 +156,9 @@ def _build_dataset_index(raw_items: list) -> dict[str, list[dict]]:
         except (TypeError, ValueError):
             views = 0
 
+        source_number = re.match(r"^#?(\d{1,3})\s*:", orig_text)
         entry = {
+            "_source_number": int(source_number[1]) if source_number else None,
             "type": theme_type,
             "number": max(1, num),
             "title": song_title,
@@ -148,6 +178,8 @@ def _build_dataset_index(raw_items: list) -> dict[str, list[dict]]:
         index.setdefault(key, []).append(entry)
 
     for entries in index.values():
+        for kind in ("opening", "ending"):
+            _order_dataset_group([e for e in entries if e["type"] == kind])
         entries.sort(key=lambda e: (0 if e["type"] == "opening" else 1, e["number"]))
     return index
 
@@ -401,6 +433,7 @@ def _fetch_animethemes_media(mal_id: int) -> dict[tuple[str, int], dict]:
                     link = str(vid.get("link") or "").strip()
                     if link.startswith("https://"):
                         video_url = link
+                        audio_url = ""
                         aud = vid.get("audio")
                         if isinstance(aud, dict) and str(aud.get("link") or "").startswith("https://"):
                             audio_url = str(aud["link"])
@@ -410,6 +443,7 @@ def _fetch_animethemes_media(mal_id: int) -> dict[tuple[str, int], dict]:
                     break
             if video_url or audio_url:
                 out[(ttype, seq)] = {
+                    "title": str((theme.get("song") or {}).get("title") or ""),
                     "direct_video_url": video_url,
                     "direct_audio_url": audio_url,
                 }
@@ -560,12 +594,35 @@ def search_songs_by_artist(artist_query: str) -> dict:
     return result
 
 
+def _song_key(title: str) -> str:
+    text = html_lib.unescape(title).casefold().replace("ō", "ou").replace("ū", "uu")
+    text = unicodedata.normalize("NFKD", text)
+    return "".join(ch for ch in text if ch.isalnum())
+
+
+def _match_song(entry: dict, candidates: dict) -> dict | None:
+    kind, number = entry["type"], entry["number"]
+    by_number = candidates.get((kind, number))
+    title = _song_key(entry.get("title") or "")
+    if not title:
+        return by_number
+    matches = [
+        item for (candidate_kind, _), item in candidates.items()
+        if candidate_kind == kind and _song_key(item.get("title") or "") == title
+    ]
+    if len(matches) == 1:
+        return matches[0]
+    if by_number and (not by_number.get("title") or by_number in matches):
+        return by_number
+    return None
+
+
 def get_anime_themes(anime_id: int, anime_name: str = "") -> dict:
     """Получить OP/ED/Insert аниме: YouTube-датасет + AnimeThemes.moe (.webm/.ogg) + AniSongDB + MAL фоллбэк."""
     now = time.time()
     norm_name = _normalize_title(anime_name)
     ram_key = (int(anime_id), norm_name)
-    cache_key = f"anime:themes:v4:{anime_id}:{norm_name[:64]}"
+    cache_key = f"anime:themes:v5:{anime_id}:{norm_name}"
 
     with _themes_ram_lock:
         cached = _themes_ram_cache.get(ram_key)
@@ -573,9 +630,9 @@ def get_anime_themes(anime_id: int, anime_name: str = "") -> dict:
             return cached["data"]
 
     try:
-        with get_connection() as conn:
+        with closing(get_connection()) as conn:
             row = conn.execute(
-                "SELECT data, expires_at FROM api_cache WHERE cache_key = ?",
+                "SELECT data, expires_at FROM api_cache WHERE url = ?",
                 (cache_key,),
             ).fetchone()
             if row and row["expires_at"] and float(row["expires_at"]) > now:
@@ -630,9 +687,8 @@ def get_anime_themes(anime_id: int, anime_name: str = "") -> dict:
     else:
         for bucket in (openings, endings):
             for entry in bucket:
-                key = (entry["type"], int(entry.get("number") or 1))
-                at_item = at_media.get(key)
-                asdb_item = asdb_by_key.get(key)
+                at_item = _match_song(entry, at_media)
+                asdb_item = _match_song(entry, asdb_by_key)
                 if at_item:
                     entry["direct_video_url"] = at_item.get("direct_video_url") or ""
                     entry["direct_audio_url"] = at_item.get("direct_audio_url") or ""
@@ -658,9 +714,9 @@ def get_anime_themes(anime_id: int, anime_name: str = "") -> dict:
         _themes_ram_cache[ram_key] = {"data": result, "exp": exp}
 
     try:
-        with get_connection() as conn:
+        with closing(get_connection()) as conn:
             conn.execute(
-                "INSERT OR REPLACE INTO api_cache (cache_key, data, expires_at) VALUES (?, ?, ?)",
+                "INSERT OR REPLACE INTO api_cache (url, data, expires_at) VALUES (?, ?, ?)",
                 (cache_key, json.dumps(result, ensure_ascii=False), exp),
             )
             conn.commit()

@@ -163,13 +163,13 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
       if (next !== 'off') {
         const label =
           next === 'mode-aa'
-            ? 'Ультра (Mode A+A)'
+            ? 'Максимальное'
             : next === 'mode-a'
-              ? 'Качество (Mode A)'
-              : 'Лёгкий (Mode C)'
-        showToast(`Anime4K WebGPU: ${label}`, 'info')
+              ? 'Высокое'
+              : 'Лёгкий'
+        showToast(`Улучшение чёткости: ${label}`, 'info')
       } else {
-        showToast('Anime4K выключен', 'info')
+        showToast('Улучшение чёткости выключено', 'info')
       }
     },
     [showToast]
@@ -1166,7 +1166,7 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
         </div>
         <div className="sp-top-badges">
           {anime4kActive && (
-            <span className="sp-tv-badge" title="Улучшение Anime4K (WebGPU)">
+            <span className="sp-tv-badge" title="Улучшение чёткости">
               4K
             </span>
           )}

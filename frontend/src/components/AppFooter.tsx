@@ -268,11 +268,11 @@ export const AppFooter: React.FC<AppFooterProps> = ({
 
           {/* Column 1: Каталог */}
           <div className="mx-footer-col">
-            <div className="mx-footer-col-title">КАТАЛОГ</div>
+            <div className="mx-footer-col-title">Каталог</div>
             <ul className="mx-footer-list">
               <li>
                 <button type="button" onClick={() => navigateTab('profile')}>
-                  ГЛАВНАЯ
+                  Главная
                 </button>
               </li>
               <li>
@@ -280,17 +280,17 @@ export const AppFooter: React.FC<AppFooterProps> = ({
                   type="button"
                   onClick={() => navigateTab('catalog-anime')}
                 >
-                  КАТАЛОГ АНИМЕ
+                  Каталог аниме
                 </button>
               </li>
               <li>
                 <button type="button" onClick={() => navigateTab('top100')}>
-                  ТОП-100
+                  Топ-100
                 </button>
               </li>
               <li>
                 <button type="button" onClick={() => navigateTab('calendar')}>
-                  КАЛЕНДАРЬ ОНГОИНГОВ
+                  Календарь онгоингов
                 </button>
               </li>
               <li>
@@ -298,7 +298,7 @@ export const AppFooter: React.FC<AppFooterProps> = ({
                   type="button"
                   onClick={() => navigateTab('recommendations')}
                 >
-                  РЕКОМЕНДАЦИИ
+                  Рекомендации
                 </button>
               </li>
               <li>
@@ -306,7 +306,7 @@ export const AppFooter: React.FC<AppFooterProps> = ({
                   type="button"
                   onClick={() => navigateTab('catalog-manga')}
                 >
-                  МАНГА
+                  Манга
                 </button>
               </li>
               <li>
@@ -314,7 +314,7 @@ export const AppFooter: React.FC<AppFooterProps> = ({
                   type="button"
                   onClick={() => navigateTab('catalog-ranobe')}
                 >
-                  РАНОБЭ
+                  Ранобэ
                 </button>
               </li>
             </ul>
@@ -322,16 +322,16 @@ export const AppFooter: React.FC<AppFooterProps> = ({
 
           {/* Column 2: Сообщество */}
           <div className="mx-footer-col">
-            <div className="mx-footer-col-title">СООБЩЕСТВО</div>
+            <div className="mx-footer-col-title">Сообщество</div>
             <ul className="mx-footer-list">
               <li>
                 <button type="button" onClick={() => navigateTab('forum')}>
-                  ФОРУМ
+                  Форум
                 </button>
               </li>
               <li>
                 <button type="button" onClick={() => navigateTab('clubs')}>
-                  КЛУБЫ
+                  Клубы
                 </button>
               </li>
               <li>
@@ -339,22 +339,22 @@ export const AppFooter: React.FC<AppFooterProps> = ({
                   type="button"
                   onClick={() => navigateTab('collections')}
                 >
-                  КОЛЛЕКЦИИ
+                  Коллекции
                 </button>
               </li>
               <li>
                 <button type="button" onClick={() => navigateTab('critiques')}>
-                  РЕЦЕНЗИИ
+                  Рецензии
                 </button>
               </li>
               <li>
                 <button type="button" onClick={() => navigateTab('articles')}>
-                  СТАТЬИ
+                  Статьи
                 </button>
               </li>
               <li>
                 <button type="button" onClick={() => navigateTab('users')}>
-                  ПОЛЬЗОВАТЕЛИ
+                  Пользователи
                 </button>
               </li>
             </ul>
@@ -362,21 +362,21 @@ export const AppFooter: React.FC<AppFooterProps> = ({
 
           {/* Column 3: Приложение */}
           <div className="mx-footer-col">
-            <div className="mx-footer-col-title">ПРИЛОЖЕНИЕ</div>
+            <div className="mx-footer-col-title">Приложение</div>
             <ul className="mx-footer-list">
               <li>
                 <button type="button" onClick={onOpenSettings}>
-                  НАСТРОЙКИ
+                  Настройки
                 </button>
               </li>
               <li>
                 <button type="button" onClick={onOpenStats}>
-                  СТАТИСТИКА
+                  Статистика
                 </button>
               </li>
               <li>
                 <button type="button" onClick={onOpenAbout}>
-                  ВЕРСИЯ И ИЗМЕНЕНИЯ
+                  Версия и изменения
                 </button>
               </li>
               <li>
@@ -385,12 +385,12 @@ export const AppFooter: React.FC<AppFooterProps> = ({
                   target="_blank"
                   rel="noreferrer"
                 >
-                  GITHUB
+                  GitHub
                 </a>
               </li>
               <li>
                 <a href="https://shikimori.io" target="_blank" rel="noreferrer">
-                  SHIKIMORI.IO
+                  Shikimori
                 </a>
               </li>
             </ul>

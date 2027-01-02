@@ -29,8 +29,8 @@ export function AnimeCommunitySection({
       >
         <SectionLabel icon="ti ti-users">
           {community?.is_authorized && community.friends.length > 0
-            ? 'У ДРУЗЕЙ'
-            : 'СМОТРЯТ НА SHIKIMORI'}
+            ? 'У друзей'
+            : 'Смотрят на Shikimori'}
         </SectionLabel>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {community?.is_authorized && community.friends.length === 0 && (

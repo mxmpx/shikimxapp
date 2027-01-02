@@ -39,7 +39,7 @@ function getStageText(d: ManagedDownload): string {
       return `${formatBytes(d.bytesDownloaded)}${speed}`
     }
     case 'remuxing':
-      return 'Сборка MP4 (ffmpeg)...'
+      return 'Подготовка видео…'
     case 'ready':
       return `Готово • ${formatBytes(d.fileSize || d.bytesDownloaded)}`
     case 'cancelled':

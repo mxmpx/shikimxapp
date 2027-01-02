@@ -100,7 +100,9 @@ export function useAnime4K({
         if (!adapter || cancelled) {
           if (!cancelled) {
             setActive(false)
-            onFallbackError?.('WebGPU недоступен на этом устройстве')
+            onFallbackError?.(
+              'Улучшение чёткости не поддерживается на этом устройстве'
+            )
           }
           return
         }
@@ -111,7 +113,7 @@ export function useAnime4K({
         const context = canvas.getContext('webgpu') as any
         if (!context) {
           setActive(false)
-          onFallbackError?.('Не удалось инициализировать WebGPU canvas')
+          onFallbackError?.('Не удалось включить улучшение чёткости')
           return
         }
 
@@ -252,7 +254,7 @@ export function useAnime4K({
                 destroyResources()
                 setActive(false)
                 onFallbackError?.(
-                  'Anime4K недоступен для этого источника видео (ограничение CORS)'
+                  'Улучшение чёткости недоступно для этого источника видео'
                 )
                 return
               }
@@ -270,7 +272,7 @@ export function useAnime4K({
       } catch {
         if (!cancelled) {
           setActive(false)
-          onFallbackError?.('Не удалось запустить Anime4K (WebGPU)')
+          onFallbackError?.('Не удалось включить улучшение чёткости')
         }
       }
     }

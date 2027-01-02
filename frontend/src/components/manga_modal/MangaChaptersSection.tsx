@@ -253,7 +253,7 @@ export function MangaChaptersSection({
     <div className="manga-reader-card">
       {/* Compact Header Row */}
       <div className="manga-reader-card-head">
-        <SectionLabel icon="ti ti-book-2">ЧИТАТЬ ОНЛАЙН</SectionLabel>
+        <SectionLabel icon="ti ti-book-2">Читать онлайн</SectionLabel>
 
         <div className="manga-reader-head-actions">
           {/* Source Picker Dropdown */}

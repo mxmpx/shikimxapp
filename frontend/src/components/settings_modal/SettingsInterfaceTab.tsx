@@ -67,11 +67,11 @@ export function SettingsInterfaceTab({
             ? { ...prev, subscribed: true, devices_count: res.devices_count }
             : prev
         )
-        showToast('Push-уведомления включены на этом устройстве!', 'success')
+        showToast('Уведомления включены на этом устройстве', 'success')
       }
     } catch (err) {
       showToast(
-        err instanceof Error ? err.message : 'Ошибка настройки Push',
+        err instanceof Error ? err.message : 'Не удалось включить уведомления',
         'error'
       )
     } finally {
@@ -103,7 +103,7 @@ export function SettingsInterfaceTab({
           <div className="mx-set-row-info">
             <div className="mx-set-row-title">Стартовая страница</div>
             <div className="mx-set-row-desc">
-              Какой раздел открывать при переходе на главную (/)
+              Какой раздел открывать при запуске
             </div>
           </div>
           <select
@@ -145,12 +145,12 @@ export function SettingsInterfaceTab({
             </div>
             <div className="mx-set-row-desc">
               {!pushSupported
-                ? 'Ваш браузер не поддерживает Web Push уведомления'
+                ? 'Ваш браузер не поддерживает уведомления'
                 : pushCfg && !pushCfg.enabled
-                  ? 'Ожидает настройки Firebase Cloud Messaging (FCM) на сервере'
+                  ? 'Уведомления на сервере пока не настроены'
                   : pushCfg && !pushCfg.authenticated
-                    ? 'Войдите через Shikimori или Google, чтобы получать push о новых сериях'
-                    : 'Присылает системное уведомление о выходе новой серии из списка «Смотрю», даже если сайт закрыт'}
+                    ? 'Войдите в аккаунт, чтобы получать уведомления о новых сериях'
+                    : 'Присылает уведомление о выходе новой серии из списка «Смотрю», даже если сайт закрыт'}
             </div>
           </div>
           <div className="mx-set-actions-inline">

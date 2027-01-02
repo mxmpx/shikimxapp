@@ -167,9 +167,9 @@ export function SeasonalHeroBanner({
               parts.push(featuredAnime.studios)
             }
             if (parts.length > 0) {
-              return `${parts.join(' · ')} — онгоинг сезона, доступен к просмотру в ShikiPlayer`
+              return `${parts.join(' · ')} — онгоинг сезона, доступен для просмотра онлайн`
             }
-            return 'Популярный онгоинг сезона — озвучки, расписание серий и встроенный ShikiPlayer'
+            return 'Популярный онгоинг сезона — озвучки, расписание серий и онлайн-плеер'
           })()}
         </p>
 

@@ -67,7 +67,7 @@ const OVERALL_META: Record<
   operational: {
     title: 'Все сервисы работают стабильно',
     subtitle:
-      'Все внешние API, видеоисточники и локальные модули отвечают в штатном режиме.',
+      'Все источники данных, плееры и сервисы сайта отвечают в штатном режиме',
     color: '#34d399',
     bg: 'rgba(52, 211, 153, 0.08)',
     border: 'rgba(52, 211, 153, 0.24)',
@@ -75,7 +75,7 @@ const OVERALL_META: Record<
   degraded: {
     title: 'Частичные сбои у внешних сервисов',
     subtitle:
-      'Некоторые сторонние API отвечают медленно или недоступны — работают резервные источники и кэш.',
+      'Часть внешних источников отвечает медленно или недоступна — используются резервные',
     color: '#fbbf24',
     bg: 'rgba(251, 191, 36, 0.08)',
     border: 'rgba(251, 191, 36, 0.26)',
@@ -83,7 +83,7 @@ const OVERALL_META: Record<
   outage: {
     title: 'Наблюдаются сбои у ключевых сервисов',
     subtitle:
-      'Основной источник данных временно недоступен — Shiki MX переключён на резервные API.',
+      'Основной источник временно недоступен — сайт переключён на резервные',
     color: '#f87171',
     bg: 'rgba(248, 113, 113, 0.08)',
     border: 'rgba(248, 113, 113, 0.28)',
@@ -123,7 +123,7 @@ export function StatusView() {
         setPsiError(
           err instanceof Error
             ? err.message
-            : 'Не удалось выполнить аудит PageSpeed Insights'
+            : 'Не удалось проверить скорость сайта'
         )
       } finally {
         setPsiLoading(false)
@@ -200,7 +200,7 @@ export function StatusView() {
               className="ti ti-activity-heartbeat"
               style={{ color: 'var(--accent)', fontSize: 24 }}
             />
-            <span>Статус сервисов и API</span>
+            <span>Статус сервисов</span>
           </h1>
           <div
             style={{
@@ -209,8 +209,7 @@ export function StatusView() {
               marginTop: 4,
             }}
           >
-            Доступность всех внешних сайтов, баз данных, видеоисточников и
-            модулей Shiki MX с сервера
+            Проверка работы источников данных, плееров и сервисов сайта
           </div>
         </div>
 
@@ -257,7 +256,7 @@ export function StatusView() {
             className="ti ti-loader animate-spin"
             style={{ fontSize: 22, color: 'var(--accent)' }}
           />
-          <span>Опрашиваем внешние API и локальные сервисы...</span>
+          <span>Проверяем состояние сервисов…</span>
         </div>
       )}
 
@@ -553,7 +552,7 @@ export function StatusView() {
               }}
             >
               <i className="ti ti-gauge" style={{ color: 'var(--accent)' }} />
-              <span>PageSpeed Insights (Lighthouse)</span>
+              <span>Скорость сайта</span>
             </div>
             <div
               style={{
@@ -562,8 +561,7 @@ export function StatusView() {
                 marginTop: 2,
               }}
             >
-              Проверка производительности, доступности и Core Web Vitals для
-              shikimxapp.online
+              Оценка загрузки, доступности и удобства сайта
             </div>
           </div>
 
@@ -691,11 +689,11 @@ export function StatusView() {
                 fontFamily: 'monospace',
               }}
             >
-              <span>FCP: {psiData.metrics.fcp}</span>
-              <span>LCP: {psiData.metrics.lcp}</span>
-              <span>CLS: {psiData.metrics.cls}</span>
-              <span>TBT: {psiData.metrics.tbt}</span>
-              <span>SI: {psiData.metrics.si}</span>
+              <span>Первый экран: {psiData.metrics.fcp}</span>
+              <span>Основной контент: {psiData.metrics.lcp}</span>
+              <span>Сдвиг макета: {psiData.metrics.cls}</span>
+              <span>Отклик: {psiData.metrics.tbt}</span>
+              <span>Индекс загрузки: {psiData.metrics.si}</span>
             </div>
           </div>
         )}

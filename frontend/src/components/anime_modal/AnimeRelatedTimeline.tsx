@@ -80,7 +80,7 @@ export function AnimeRelatedTimeline({
   return (
     <div className="reveal-on-scroll">
       <SectionLabel icon="ti ti-git-fork">
-        {`СВЯЗАННЫЕ ТАЙТЛЫ (${related.length})`}
+        {`Связанные тайтлы (${related.length})`}
       </SectionLabel>
       <div className="mx-related-compact-grid">
         {related.map((item) => {

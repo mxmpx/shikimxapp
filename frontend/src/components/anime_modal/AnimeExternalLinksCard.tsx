@@ -60,11 +60,10 @@ export const AnimeExternalLinksCard: React.FC<AnimeExternalLinksCardProps> = ({
         style={{
           color: '#9ca3af',
           fontWeight: 600,
-          fontSize: 11.5,
-          letterSpacing: '0.04em',
+          fontSize: 12,
         }}
       >
-        НА ДРУГИХ САЙТАХ
+        На других сайтах
       </div>
       <div className="mx-ext-links-chips">
         {links.map((link) => (

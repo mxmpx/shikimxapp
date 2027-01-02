@@ -81,10 +81,12 @@ export function SettingsDataTab({
             }
           : prev
       )
-      showToast('Бэкап сохранён в Google Диск!', 'success')
+      showToast('Копия сохранена в Google Диск', 'success')
     } catch (err) {
       showToast(
-        err instanceof Error ? err.message : 'Ошибка бэкапа в Google Диск',
+        err instanceof Error
+          ? err.message
+          : 'Не удалось сохранить копию в Google Диск',
         'error'
       )
     } finally {
@@ -105,7 +107,7 @@ export function SettingsDataTab({
       showToast(
         c
           ? `Восстановлено из Google Диска: списков ${c.rates}, избранного ${c.favourites}, истории ${c.continue_watching}`
-          : 'Данные восстановлены из Google Диска!',
+          : 'Данные восстановлены из Google Диска',
         'success'
       )
       refreshStats()
@@ -253,7 +255,7 @@ export function SettingsDataTab({
                 </span>
               </div>
               <div className="mx-set-row-desc">
-                Локальный кэш последних открытых серий
+                Список последних открытых серий на этом устройстве
               </div>
             </div>
             <button
@@ -336,19 +338,19 @@ export function SettingsDataTab({
         <div className="mx-set-row">
           <div className="mx-set-row-info">
             <div className="mx-set-row-title">
-              <span>Облачный бэкап в Google Диск</span>
+              <span>Резервная копия в Google Диске</span>
               {gStatus?.drive_connected && (
                 <span className="mx-set-badge">Подключён</span>
               )}
             </div>
             <div className="mx-set-row-desc">
               {!gStatus?.enabled
-                ? 'Google OAuth не настроен на сервере'
+                ? 'Интеграция с Google временно недоступна'
                 : !gStatus?.authenticated
-                  ? 'Войдите через Shikimori или Google, чтобы сохранять списки, настройки и историю в скрытую папку Google Диска'
+                  ? 'Войдите в аккаунт, чтобы сохранять списки, настройки и историю в скрытой папке Google Диска'
                   : lastBackupText
-                    ? `Списки, избранное, настройки и «Продолжить просмотр» хранятся в скрытой папке приложения. Последний бэкап: ${lastBackupText}`
-                    : 'Сохраняет списки, избранное, настройки и «Продолжить просмотр» в скрытую папку Google Диска (не засоряет ваши файлы)'}
+                    ? `Списки, избранное, настройки и «Продолжить просмотр» хранятся в скрытой папке приложения. Последнее сохранение: ${lastBackupText}`
+                    : 'Сохраняет списки, избранное, настройки и «Продолжить просмотр» в скрытой папке Google Диска'}
             </div>
           </div>
           <div className="mx-set-actions-inline">
@@ -416,7 +418,7 @@ export function SettingsDataTab({
             </div>
             <div className="mx-set-row-desc">
               {!gStatus?.enabled
-                ? 'Google OAuth не настроен на сервере'
+                ? 'Интеграция с Google временно недоступна'
                 : !gStatus?.authenticated
                   ? 'Войдите в аккаунт, чтобы выгрузить ваши списки аниме и манги в Google Таблицу'
                   : 'Создаёт аккуратную Google Таблицу с вкладками «Аниме» и «Манга», оценками, прогрессом и заметками'}

@@ -139,10 +139,10 @@ export function GoogleOneTap({
                 body: JSON.stringify({ credential: response.credential }),
               })
               if (!authRes.ok) {
-                showToast('Не удалось войти через Google One Tap', 'error')
+                showToast('Не удалось войти через Google', 'error')
                 return
               }
-              showToast('Вход через Google выполнен!', 'success')
+              showToast('Вход через Google выполнен', 'success')
               onSignedIn()
             } catch {
               showToast('Ошибка сети при входе через Google', 'error')

@@ -109,7 +109,7 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
         return
       }
       setTasksAdded(true)
-      showToast('Добавлено в Google Задачи!', 'success')
+      showToast('Добавлено в Google Задачи', 'success')
     } catch (err) {
       showToast(
         err instanceof Error
@@ -144,7 +144,7 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
       setAiTranslation(res.translated)
       setShowTranslated(true)
       setShowFullDesc(true)
-      showToast('Описание переведено через Gemini', 'success')
+      showToast('Описание переведено', 'success')
     } catch (err) {
       showToast(
         err instanceof Error ? err.message : 'Не удалось перевести описание',
@@ -183,7 +183,7 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
         return
       }
       setCalendarAdded(true)
-      showToast('Выход серий добавлен в Google Календарь!', 'success')
+      showToast('Выход серий добавлен в Google Календарь', 'success')
     } catch (err) {
       showToast(
         err instanceof Error
@@ -303,7 +303,7 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
             }}
           >
             <SectionLabel icon="ti ti-info-circle" style={{ marginBottom: 0 }}>
-              ИНФОРМАЦИЯ О ТАЙТЛЕ
+              Информация о тайтле
             </SectionLabel>
           </div>
           <div
@@ -647,7 +647,7 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
             }}
           >
             <SectionLabel icon="ti ti-align-left" style={{ marginBottom: 0 }}>
-              ОПИСАНИЕ СЮЖЕТА
+              Описание сюжета
             </SectionLabel>
             {(isMostlyNonRussian || aiTranslation) && (
               <button
@@ -666,8 +666,8 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
                     : aiTranslation
                       ? showTranslated
                         ? 'Показать оригинал'
-                        : 'Показать перевод (Gemini)'
-                      : 'Перевести на русский (Gemini)'}
+                        : 'Показать перевод'
+                      : 'Перевести на русский'}
                 </span>
               </button>
             )}
@@ -731,7 +731,7 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
           {scoreBars.items.length > 0 && (
             <div className="mx-analytics-card">
               <SectionLabel icon="ti ti-chart-bar">
-                {`ОЦЕНКИ ПОЛЬЗОВАТЕЛЕЙ (${scoreBars.total.toLocaleString('ru-RU')})`}
+                {`Оценки пользователей (${scoreBars.total.toLocaleString('ru-RU')})`}
               </SectionLabel>
               <div className="mx-score-hist">
                 {scoreBars.items.map((s) => {

@@ -53,7 +53,7 @@ export async function backupToGoogleDrive(): Promise<{
     }
   }
   if (!res.ok) {
-    throw new Error(data.message || 'Не удалось сохранить бэкап в Google Диск')
+    throw new Error(data.message || 'Не удалось сохранить копию в Google Диск')
   }
   return data
 }
@@ -94,7 +94,7 @@ export async function restoreFromGoogleDrive(): Promise<{
   }
   if (!res.ok) {
     throw new Error(
-      data.message || 'Не удалось восстановить бэкап из Google Диска'
+      data.message || 'Не удалось восстановить данные из Google Диска'
     )
   }
   return data
@@ -282,7 +282,7 @@ export async function translateWithGemini(
   }
   if (!res.ok || !data.translated) {
     throw new Error(
-      data.error || data.message || 'Не удалось перевести текст через Gemini'
+      data.error || data.message || 'Не удалось перевести описание'
     )
   }
   return {
@@ -327,9 +327,7 @@ export async function recommendWithGemini(
     error?: string
   }
   if (!res.ok) {
-    throw new Error(
-      data.error || data.message || 'Не удалось получить рекомендации от Gemini'
-    )
+    throw new Error(data.error || data.message || 'Не удалось подобрать аниме')
   }
   return data.recommendations || []
 }
@@ -365,9 +363,7 @@ export async function fetchPageSpeedInsights(
     message?: string
   }
   if (!res.ok) {
-    throw new Error(
-      data.message || 'Не удалось выполнить аудит PageSpeed Insights'
-    )
+    throw new Error(data.message || 'Не удалось проверить скорость сайта')
   }
   return data
 }

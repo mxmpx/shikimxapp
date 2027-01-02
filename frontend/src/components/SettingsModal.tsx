@@ -60,7 +60,7 @@ const SECTIONS: {
     id: 'player',
     label: 'Плеер',
     icon: 'ti-player-play',
-    desc: 'Качество, Auto-Next, пропуски OP/ED и Shikimori',
+    desc: 'Качество, автопереход серий и пропуски заставок',
   },
   {
     id: 'interface',
@@ -72,7 +72,7 @@ const SECTIONS: {
     id: 'data',
     label: 'Данные',
     icon: 'ti-database',
-    desc: 'Таймкоды, кэш памяти, экспорт и сброс',
+    desc: 'Таймкоды, память, резервная копия и сброс',
   },
 ]
 
@@ -288,7 +288,7 @@ export function SettingsModal({
     a.download = `shikimx-settings-${new Date().toISOString().slice(0, 10)}.json`
     a.click()
     URL.revokeObjectURL(url)
-    showToast('Настройки экспортированы в JSON', 'success')
+    showToast('Настройки сохранены в файл', 'success')
   }
 
   const handleImportSettings = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -308,9 +308,9 @@ export function SettingsModal({
         userDirtyRef.current = true
         setSettings(hydrated)
         scheduleServerSync(hydrated)
-        showToast('Настройки успешно импортированы', 'success')
+        showToast('Настройки импортированы', 'success')
       } catch {
-        showToast('Не удалось прочитать JSON-файл настроек', 'error')
+        showToast('Не удалось открыть файл настроек', 'error')
       }
     }
     reader.readAsText(file)
