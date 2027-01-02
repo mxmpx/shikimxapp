@@ -51,12 +51,12 @@ export class ErrorBoundary extends React.Component<
               height: 56,
               margin: '0 auto 16px',
               borderRadius: 16,
-              background: 'rgba(248, 113, 113, 0.12)',
-              border: '1px solid rgba(248, 113, 113, 0.35)',
+              background: 'rgba(var(--danger-rgb), 0.12)',
+              border: '1px solid rgba(var(--danger-rgb), 0.35)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: '#f87171',
+              color: 'var(--danger)',
               fontSize: 26,
             }}
           >

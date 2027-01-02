@@ -303,19 +303,19 @@ export function UserModal({ userId }: UserModalProps) {
                         key: 'completed',
                         name: 'Просмотрено',
                         value: data.completed_anime,
-                        color: '#22c55e',
+                        color: 'var(--success)',
                       },
                       {
                         key: 'watching',
                         name: 'Смотрит',
                         value: data.watching_anime,
-                        color: '#3b82f6',
+                        color: 'var(--info)',
                       },
                       {
                         key: 'planned',
                         name: 'В планах',
                         value: data.planned_anime,
-                        color: '#818cf8',
+                        color: 'var(--accent)',
                       },
                       {
                         key: 'on_hold',
@@ -327,7 +327,7 @@ export function UserModal({ userId }: UserModalProps) {
                         key: 'dropped',
                         name: 'Брошено',
                         value: data.dropped_anime,
-                        color: '#ef4444',
+                        color: 'var(--danger)',
                       },
                     ]}
                   />
@@ -339,19 +339,19 @@ export function UserModal({ userId }: UserModalProps) {
                         key: 'completed',
                         name: 'Прочитано',
                         value: data.completed_manga,
-                        color: '#22c55e',
+                        color: 'var(--success)',
                       },
                       {
                         key: 'reading',
                         name: 'Читает',
                         value: data.reading_manga,
-                        color: '#3b82f6',
+                        color: 'var(--info)',
                       },
                       {
                         key: 'planned',
                         name: 'В планах',
                         value: data.planned_manga,
-                        color: '#818cf8',
+                        color: 'var(--accent)',
                       },
                       {
                         key: 'on_hold',
@@ -363,7 +363,7 @@ export function UserModal({ userId }: UserModalProps) {
                         key: 'dropped',
                         name: 'Брошено',
                         value: data.dropped_manga,
-                        color: '#ef4444',
+                        color: 'var(--danger)',
                       },
                     ]}
                   />

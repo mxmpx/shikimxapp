@@ -434,7 +434,7 @@ export function MangaModal({ mangaId, onClose, footer }: MangaModalProps) {
                     width: 32,
                     height: 32,
                     borderRadius: '50%',
-                    background: 'rgba(10, 5, 20, 0.78)',
+                    background: 'rgba(10, 11, 15, 0.82)',
                     backdropFilter: 'blur(14px)',
                     WebkitBackdropFilter: 'blur(14px)',
                     border: '1px solid rgba(255, 255, 255, 0.22)',
@@ -475,14 +475,14 @@ export function MangaModal({ mangaId, onClose, footer }: MangaModalProps) {
                     padding: '6px 8px',
                     borderRadius: 9,
                     background: '#ffffff',
-                    color: '#111827',
+                    color: '#111217',
                     fontSize: 13,
                     fontWeight: 700,
                     textDecoration: 'none',
                     boxShadow: '0 2px 8px rgba(0, 0, 0, 0.25)',
                   }}
                 >
-                  <ShikimoriIcon size={16} color="#111827" />
+                  <ShikimoriIcon size={16} color="#111217" />
                   <span>{shikiScore}</span>
                 </a>
                 <a

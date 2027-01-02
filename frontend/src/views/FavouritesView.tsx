@@ -225,7 +225,9 @@ export function FavouritesView({
             color: 'var(--text-dim)',
           }}
         >
-          <div style={{ color: '#f87171', marginBottom: 12, fontSize: 14 }}>
+          <div
+            style={{ color: 'var(--danger)', marginBottom: 12, fontSize: 14 }}
+          >
             {error}
           </div>
           <button

@@ -35,11 +35,11 @@ interface AnimeHoverTooltipProps {
 }
 
 const RATE_STATUS_OPTIONS: { key: string; label: string; color: string }[] = [
-  { key: 'planned', label: 'В планах', color: '#818cf8' },
+  { key: 'planned', label: 'В планах', color: 'var(--accent)' },
   { key: 'watching', label: 'Смотрю', color: '#38bdf8' },
-  { key: 'completed', label: 'Просмотрено', color: '#34d399' },
-  { key: 'on_hold', label: 'Отложено', color: '#fbbf24' },
-  { key: 'dropped', label: 'Брошено', color: '#f87171' },
+  { key: 'completed', label: 'Просмотрено', color: 'var(--success)' },
+  { key: 'on_hold', label: 'Отложено', color: 'var(--warning)' },
+  { key: 'dropped', label: 'Брошено', color: 'var(--danger)' },
 ]
 
 const STATUS_LABEL_MAP: Record<string, string> = {

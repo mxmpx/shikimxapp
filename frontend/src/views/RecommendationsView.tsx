@@ -204,7 +204,9 @@ export function RecommendationsView({ onOpenAnime }: RecommendationsViewProps) {
         </div>
 
         {aiError && (
-          <div style={{ marginTop: 10, fontSize: 12.5, color: '#f87171' }}>
+          <div
+            style={{ marginTop: 10, fontSize: 12.5, color: 'var(--danger)' }}
+          >
             {aiError}
           </div>
         )}
@@ -279,7 +281,9 @@ export function RecommendationsView({ onOpenAnime }: RecommendationsViewProps) {
             color: 'var(--text-dim)',
           }}
         >
-          <div style={{ color: '#f87171', marginBottom: 12, fontSize: 14 }}>
+          <div
+            style={{ color: 'var(--danger)', marginBottom: 12, fontSize: 14 }}
+          >
             {error}
           </div>
           <button

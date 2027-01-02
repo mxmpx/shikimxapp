@@ -490,8 +490,8 @@ html .responsive-card-grid {
     color 0.15s ease;
 }
 .mx-presets-chip-del:hover {
-  background: rgba(239, 68, 68, 0.18);
-  color: #fca5a5;
+  background: rgba(var(--danger-rgb), 0.18);
+  color: var(--danger);
 }
 .mx-presets-empty {
   margin: 0;

@@ -21,8 +21,12 @@
   --bg-color: var(--bg-page); /* mxstyle1 alias */
 
   /* ── 2. Surfaces & Hairline Borders ── */
-  --modal-bg: #111218;
-  --modal-border: rgba(255, 255, 255, 0.08);
+  --modal-bg: #111217;
+  --surface-dialog: #111217;
+  --surface-bar: #14151b;
+  --surface-card: #17181f;
+  --backdrop-bg: rgba(4, 6, 12, 0.72);
+  --modal-border: rgba(255, 255, 255, 0.09);
   --sidebar-border: rgba(255, 255, 255, 0.07);
   --header-bg: rgba(10, 11, 15, 0.92);
 
@@ -48,8 +52,9 @@
 
   /* ── 4. Forms & Interactive Inputs ── */
   --input-bg: rgba(255, 255, 255, 0.04);
+  --input-focus-bg: rgba(255, 255, 255, 0.06);
   --input-border: rgba(255, 255, 255, 0.08);
-  --option-bg: #14161f;
+  --option-bg: #14151b;
   --search-bg: var(--input-bg);
 
   /* ── 5. Brand & Refined Indigo Accent ── */
@@ -64,16 +69,24 @@
   --accent-btn-bg: #6366f1;
   --accent-btn-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
 
-  /* ── 6. Semantic Accents ── */
+  /* ── 6. Semantic Accents (Unified Muted Palette) ── */
   --accent-gold: #eab308;
   --accent-gold-bg: rgba(234, 179, 8, 0.1);
-  --accent-gold-border: rgba(234, 179, 8, 0.25);
+  --accent-gold-border: rgba(234, 179, 8, 0.24);
   --score-color: var(--accent-gold);
-  --accent-coral: #f87171;
-  --danger: #ef4444;
-  --success: #22c55e;
-  --warning: #f59e0b;
-  --online-glow: rgba(34, 197, 94, 0.4);
+  --success: #4cc38a;
+  --success-rgb: 76, 195, 138;
+  --warning: #e5b567;
+  --warning-rgb: 229, 181, 103;
+  --danger: #e5484d;
+  --danger-rgb: 229, 72, 77;
+  --accent-coral: var(--danger);
+  --info: #38bdf8;
+  --info-rgb: 56, 189, 248;
+  --status-planned: #a78bfa;
+  --status-rewatch: #e879a9;
+  --status-muted: #85858b;
+  --online-glow: rgba(76, 195, 138, 0.35);
 
   /* ── 7. Radii & Geometry (Quiet Nested Radius) ── */
   --radius-card: 14px;
@@ -94,9 +107,9 @@
   --hover-shadow-alpha: rgba(0, 0, 0, 0.5);
 
   /* ── 9. Vignette & Background Layers ── */
-  --modal-fade-color: #0c0d12;
-  --modal-fade-rgb: 12, 13, 18;
-  --hero-banner-bg: #121319;
+  --modal-fade-color: #0a0b0f;
+  --modal-fade-rgb: 10, 11, 15;
+  --hero-banner-bg: #111217;
 
   /* ── 10. Layer System (z-index) ── */
   --z-header: 1000;

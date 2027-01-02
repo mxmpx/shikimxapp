@@ -66,7 +66,13 @@ const SNOWFLAKES = Array.from({ length: 42 }, (_, i) => ({
 
 const GARLAND_BULBS = Array.from({ length: 24 }, (_, i) => ({
   id: i,
-  color: ['#ef4444', '#fbbf24', '#34d399', '#38bdf8', '#c084fc'][i % 5],
+  color: [
+    'var(--danger)',
+    'var(--warning)',
+    'var(--success)',
+    '#38bdf8',
+    'var(--accent)',
+  ][i % 5],
   delay: `${(i % 5) * 0.35}s`,
 }))
 
@@ -413,8 +419,8 @@ export const AppFooter: React.FC<AppFooterProps> = ({
                 width: 7,
                 height: 7,
                 borderRadius: '50%',
-                background: '#34d399',
-                boxShadow: '0 0 8px rgba(52, 211, 153, 0.7)',
+                background: 'var(--success)',
+                boxShadow: '0 0 8px rgba(var(--success-rgb), 0.7)',
                 display: 'inline-block',
               }}
             />

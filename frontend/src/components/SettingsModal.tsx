@@ -81,7 +81,7 @@ const COLOR_PRESETS = [
   { id: 'cinema', name: 'Кинозал', color: '#0a0b0f' },
   { id: 'obsidian', name: 'Обсидиан', color: '#101116' },
   { id: 'midnight', name: 'Полночь', color: '#0c101c' },
-  { id: 'graphite', name: 'Графит', color: '#14161f' },
+  { id: 'graphite', name: 'Графит', color: '#14151b' },
   { id: 'charcoal', name: 'Уголь', color: '#121318' },
 ]
 

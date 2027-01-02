@@ -196,7 +196,9 @@ export function ForumView({ initialForum = 'all' }: { initialForum?: string }) {
             color: 'var(--text-dim)',
           }}
         >
-          <div style={{ color: '#f87171', marginBottom: 12, fontSize: 14 }}>
+          <div
+            style={{ color: 'var(--danger)', marginBottom: 12, fontSize: 14 }}
+          >
             {error}
           </div>
           <button
@@ -411,7 +413,7 @@ export function ForumView({ initialForum = 'all' }: { initialForum?: string }) {
                 onMouseEnter={(e) => {
                   if (!loadingMore) {
                     e.currentTarget.style.borderColor =
-                      'rgba(99, 102, 241, 0.5)'
+                      'rgba(var(--accent-rgb), 0.5)'
                   }
                 }}
                 onMouseLeave={(e) => {

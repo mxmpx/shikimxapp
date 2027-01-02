@@ -3,12 +3,12 @@ import { MxSelect, MxSelectOption } from '../MxSelect'
 import { SectionLabel, StarIcon } from '../AnimeModalIcons'
 
 const MANGA_STATUS_OPTIONS: MxSelectOption[] = [
-  { value: 'watching', label: 'Читаю', dotColor: '#3b82f6' },
-  { value: 'planned', label: 'В планах', dotColor: '#818cf8' },
-  { value: 'completed', label: 'Прочитано', dotColor: '#22c55e' },
+  { value: 'watching', label: 'Читаю', dotColor: 'var(--info)' },
+  { value: 'planned', label: 'В планах', dotColor: 'var(--accent)' },
+  { value: 'completed', label: 'Прочитано', dotColor: 'var(--success)' },
   { value: 'on_hold', label: 'Отложено', dotColor: '#eab308' },
-  { value: 'dropped', label: 'Брошено', dotColor: '#ef4444' },
-  { value: 'rereading', label: 'Перечитываю', dotColor: '#a855f7' },
+  { value: 'dropped', label: 'Брошено', dotColor: 'var(--danger)' },
+  { value: 'rereading', label: 'Перечитываю', dotColor: 'var(--accent)' },
 ]
 
 interface MangaRateFormProps {
@@ -98,7 +98,9 @@ export const MangaRateForm: React.FC<MangaRateFormProps> = ({
           title="Тома, оценка и личная заметка"
         >
           {score > 0 && (
-            <span style={{ color: '#ffd700', fontWeight: 700 }}>★ {score}</span>
+            <span style={{ color: 'var(--score-color)', fontWeight: 700 }}>
+              ★ {score}
+            </span>
           )}
           <span>{expanded ? 'Скрыть' : 'Тома и оценка'}</span>
           <i
@@ -255,7 +257,7 @@ export const MangaRateForm: React.FC<MangaRateFormProps> = ({
               </span>
               <span
                 style={{
-                  color: '#ffd700',
+                  color: 'var(--score-color)',
                   fontSize: 12,
                   fontWeight: 700,
                   display: 'flex',
@@ -358,7 +360,9 @@ export const MangaRateForm: React.FC<MangaRateFormProps> = ({
       )}
 
       {saveError && (
-        <div style={{ color: '#f87171', fontSize: 11.5 }}>{saveError}</div>
+        <div style={{ color: 'var(--danger)', fontSize: 11.5 }}>
+          {saveError}
+        </div>
       )}
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -371,7 +375,7 @@ export const MangaRateForm: React.FC<MangaRateFormProps> = ({
             height: 36,
             borderRadius: 10,
             border: 'none',
-            background: saved ? '#22c55e' : 'var(--accent)',
+            background: saved ? 'var(--success)' : 'var(--accent)',
             color: '#090a10',
             fontWeight: 700,
             fontSize: 12.5,
@@ -410,9 +414,9 @@ export const MangaRateForm: React.FC<MangaRateFormProps> = ({
               width: 36,
               height: 36,
               borderRadius: 10,
-              border: '1px solid rgba(239, 68, 68, 0.35)',
-              background: 'rgba(239, 68, 68, 0.1)',
-              color: '#f87171',
+              border: '1px solid rgba(var(--danger-rgb), 0.35)',
+              background: 'rgba(var(--danger-rgb), 0.1)',
+              color: 'var(--danger)',
               cursor: saving ? 'default' : 'pointer',
               display: 'inline-flex',
               alignItems: 'center',

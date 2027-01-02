@@ -65,17 +65,17 @@ interface AnimeInfoDetailsProps {
 }
 
 const STATUS_DIST_LABELS: Record<string, { label: string; color: string }> = {
-  planned: { label: 'Запланировано', color: '#818cf8' },
+  planned: { label: 'Запланировано', color: 'var(--accent)' },
   watching: { label: 'Смотрю', color: '#38bdf8' },
-  completed: { label: 'Просмотрено', color: '#34d399' },
-  on_hold: { label: 'Отложено', color: '#fbbf24' },
-  dropped: { label: 'Брошено', color: '#f87171' },
+  completed: { label: 'Просмотрено', color: 'var(--success)' },
+  on_hold: { label: 'Отложено', color: 'var(--warning)' },
+  dropped: { label: 'Брошено', color: 'var(--danger)' },
   rewatching: { label: 'Пересматриваю', color: '#a78bfa' },
-  Запланировано: { label: 'Запланировано', color: '#818cf8' },
+  Запланировано: { label: 'Запланировано', color: 'var(--accent)' },
   Смотрю: { label: 'Смотрю', color: '#38bdf8' },
-  Просмотрено: { label: 'Просмотрено', color: '#34d399' },
-  Отложено: { label: 'Отложено', color: '#fbbf24' },
-  Брошено: { label: 'Брошено', color: '#f87171' },
+  Просмотрено: { label: 'Просмотрено', color: 'var(--success)' },
+  Отложено: { label: 'Отложено', color: 'var(--warning)' },
+  Брошено: { label: 'Брошено', color: 'var(--danger)' },
 }
 
 export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
@@ -246,7 +246,7 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
         const key = String(s.status ?? '')
         const meta = STATUS_DIST_LABELS[key] || {
           label: key,
-          color: '#818cf8',
+          color: 'var(--accent)',
         }
         return {
           key,
@@ -469,7 +469,7 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
               <span className="info-key">Рейтинг:</span>
               <span
                 className="info-val"
-                style={{ color: '#fbbf24', fontWeight: 700 }}
+                style={{ color: 'var(--warning)', fontWeight: 700 }}
               >
                 {formatRating(anime.rating)}
               </span>

@@ -23,7 +23,7 @@ const PROVIDERS: ProviderOption[] = [
     subtitle: 'Списки, избранное, история и друзья',
     href: '/api/auth/login',
     accentBg: '#ffffff',
-    icon: <ShikimoriIcon size={20} color="#111827" />,
+    icon: <ShikimoriIcon size={20} color="#111217" />,
   },
   {
     id: 'google',

@@ -247,8 +247,8 @@ export function ExploreView({
                 marginBottom: 24,
                 padding: '14px 18px',
                 borderRadius: 12,
-                background: 'rgba(239, 68, 68, 0.08)',
-                border: '1px solid rgba(239, 68, 68, 0.25)',
+                background: 'rgba(var(--danger-rgb), 0.08)',
+                border: '1px solid rgba(var(--danger-rgb), 0.25)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
@@ -256,7 +256,7 @@ export function ExploreView({
                 flexWrap: 'wrap',
               }}
             >
-              <span style={{ color: '#fca5a5', fontSize: 13 }}>
+              <span style={{ color: 'var(--danger)', fontSize: 13 }}>
                 {exploreError}
               </span>
               <button
@@ -354,15 +354,15 @@ export function ExploreView({
                   marginBottom: 16,
                   padding: '12px 16px',
                   borderRadius: 10,
-                  background: 'rgba(239, 68, 68, 0.08)',
-                  border: '1px solid rgba(239, 68, 68, 0.25)',
+                  background: 'rgba(var(--danger-rgb), 0.08)',
+                  border: '1px solid rgba(var(--danger-rgb), 0.25)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
                   gap: 12,
                 }}
               >
-                <span style={{ color: '#fca5a5', fontSize: 13 }}>
+                <span style={{ color: 'var(--danger)', fontSize: 13 }}>
                   {catalogError}
                 </span>
                 <button

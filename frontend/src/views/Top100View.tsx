@@ -202,7 +202,7 @@ export function Top100View({ onOpenAnime, onOpenManga }: Top100ViewProps) {
             className="ti ti-alert-triangle"
             style={{
               fontSize: 36,
-              color: '#f87171',
+              color: 'var(--danger)',
               opacity: 0.85,
               marginBottom: 12,
               display: 'block',

@@ -22,7 +22,7 @@ export function relationColor(rel?: string) {
   if (rel === 'Сиквел' || rel === 'Продолжение') {
     return {
       bg: 'rgba(209,153,255,0.16)',
-      fg: '#d199ff',
+      fg: 'var(--accent)',
       border: 'rgba(209,153,255,0.3)',
     }
   }
@@ -35,15 +35,15 @@ export function relationColor(rel?: string) {
   }
   if (rel === 'Основное') {
     return {
-      bg: 'rgba(74,222,128,0.16)',
-      fg: '#4ade80',
-      border: 'rgba(74,222,128,0.3)',
+      bg: 'rgba(var(--success-rgb),0.16)',
+      fg: 'var(--success)',
+      border: 'rgba(var(--success-rgb),0.3)',
     }
   }
   return {
-    bg: 'rgba(251,191,36,0.14)',
-    fg: '#fbbf24',
-    border: 'rgba(251,191,36,0.28)',
+    bg: 'rgba(var(--warning-rgb),0.14)',
+    fg: 'var(--warning)',
+    border: 'rgba(var(--warning-rgb),0.28)',
   }
 }
 

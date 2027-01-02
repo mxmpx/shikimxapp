@@ -448,7 +448,7 @@
 .mx-rich-html .score-value {
   font-size: 16px;
   font-weight: 800;
-  color: #f59e0b;
+  color: var(--warning);
   font-variant-numeric: tabular-nums;
   margin-right: 6px;
 }
@@ -745,7 +745,7 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  color: #f59e0b;
+  color: var(--warning);
   font-weight: 600;
 }
 
@@ -1052,7 +1052,7 @@
 .mx-rich-html .b-catalog-entry-embedded .rating > span:first-child {
   font-size: 18px;
   font-weight: 800;
-  color: #f59e0b;
+  color: var(--warning);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1195,7 +1195,7 @@
 
 .mx-topic-composer-error {
   font-size: 12.5px;
-  color: #f87171;
+  color: var(--danger);
 }
 
 .mx-topic-composer-actions {

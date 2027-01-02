@@ -145,7 +145,7 @@ export function AnimeCommunitySection({
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             <span
               style={{
-                color: '#818cf8',
+                color: 'var(--accent)',
                 fontWeight: 600,
                 fontSize: 13,
                 letterSpacing: '0.04em',
@@ -156,7 +156,7 @@ export function AnimeCommunitySection({
             {community.total_favorites ? (
               <span
                 style={{
-                  color: '#d97706',
+                  color: 'var(--warning)',
                   fontWeight: 700,
                   fontSize: 13,
                 }}

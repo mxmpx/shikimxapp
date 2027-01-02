@@ -723,8 +723,8 @@ export function AnimePlayer({
                           style={{
                             padding: '2px 7px',
                             borderRadius: 6,
-                            background: 'rgba(245, 158, 11, 0.16)',
-                            color: '#fbbf24',
+                            background: 'rgba(var(--warning-rgb), 0.16)',
+                            color: 'var(--warning)',
                             fontSize: 11.5,
                             fontWeight: 600,
                           }}
@@ -749,7 +749,7 @@ export function AnimePlayer({
                       {t.seeders > 0 && (
                         <span
                           style={{
-                            color: '#4ade80',
+                            color: 'var(--success)',
                             fontSize: 11.5,
                             fontWeight: 600,
                           }}

@@ -246,7 +246,7 @@ export function CalendarView({ onOpenAnime }: CalendarViewProps) {
                     width: 6,
                     height: 6,
                     borderRadius: '50%',
-                    background: '#6366f1',
+                    background: 'var(--accent)',
                   }}
                 />
                 <h3
@@ -297,7 +297,7 @@ export function CalendarView({ onOpenAnime }: CalendarViewProps) {
                       entry.next_episode || entry.time_str ? (
                         <>
                           {entry.time_str && (
-                            <span style={{ color: '#818cf8' }}>
+                            <span style={{ color: 'var(--accent)' }}>
                               {entry.time_str}
                             </span>
                           )}

@@ -163,7 +163,7 @@ export const DownloadManagerButton: React.FC = () => {
               width: 7,
               height: 7,
               borderRadius: '50%',
-              background: '#4ade80',
+              background: 'var(--success)',
             }}
           />
         )}
@@ -199,7 +199,7 @@ export const DownloadManagerButton: React.FC = () => {
               display: 'flex',
               flexDirection: 'column',
               borderRadius: 16,
-              background: 'rgba(13, 15, 23, 0.86)',
+              background: 'rgba(17, 18, 23, 0.94)',
               border: '1px solid var(--card-border)',
               boxShadow: '0 16px 40px rgba(0, 0, 0, 0.55)',
               backdropFilter: 'blur(12px)',
@@ -298,9 +298,9 @@ export const DownloadManagerButton: React.FC = () => {
                     d.stage === 'remuxing'
                   const barColor =
                     d.stage === 'ready'
-                      ? '#4ade80'
+                      ? 'var(--success)'
                       : d.stage === 'error'
-                        ? '#ef4444'
+                        ? 'var(--danger)'
                         : d.stage === 'cancelled'
                           ? 'var(--text-dim)'
                           : 'var(--accent)'
@@ -369,9 +369,10 @@ export const DownloadManagerButton: React.FC = () => {
                               style={{
                                 padding: '4px 8px',
                                 borderRadius: 7,
-                                border: '1px solid rgba(74, 222, 128, 0.35)',
-                                background: 'rgba(74, 222, 128, 0.12)',
-                                color: '#4ade80',
+                                border:
+                                  '1px solid rgba(var(--success-rgb), 0.35)',
+                                background: 'rgba(var(--success-rgb), 0.12)',
+                                color: 'var(--success)',
                                 fontSize: 11.5,
                                 fontWeight: 700,
                                 cursor: 'pointer',
@@ -463,9 +464,9 @@ export const DownloadManagerButton: React.FC = () => {
                           fontSize: 11.5,
                           color:
                             d.stage === 'error'
-                              ? '#fca5a5'
+                              ? 'var(--danger)'
                               : d.stage === 'ready'
-                                ? '#4ade80'
+                                ? 'var(--success)'
                                 : 'var(--text-muted)',
                         }}
                       >

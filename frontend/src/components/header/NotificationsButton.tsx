@@ -249,7 +249,7 @@ export const NotificationsButton: React.FC<NotificationsButtonProps> = ({
               display: 'flex',
               flexDirection: 'column',
               borderRadius: 16,
-              background: 'rgba(13, 15, 23, 0.86)',
+              background: 'rgba(17, 18, 23, 0.94)',
               border: '1px solid var(--card-border)',
               boxShadow: '0 16px 40px rgba(0, 0, 0, 0.55)',
               backdropFilter: 'blur(12px)',

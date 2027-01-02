@@ -116,7 +116,7 @@ function ClubCard({ club }: { club: ClubItem; index: number }) {
             </span>
           )}
           {club.is_censored && (
-            <span style={{ color: '#f87171', fontWeight: 600 }}>18+</span>
+            <span style={{ color: 'var(--danger)', fontWeight: 600 }}>18+</span>
           )}
           <span
             style={{
@@ -317,7 +317,9 @@ export function ClubsView() {
             color: 'var(--text-dim)',
           }}
         >
-          <div style={{ color: '#f87171', marginBottom: 12, fontSize: 14 }}>
+          <div
+            style={{ color: 'var(--danger)', marginBottom: 12, fontSize: 14 }}
+          >
             {error}
           </div>
           <button

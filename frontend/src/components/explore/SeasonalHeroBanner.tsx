@@ -29,7 +29,7 @@ export function SeasonalHeroBanner({
       style={{
         borderRadius: 'var(--radius-card, 14px)',
         minHeight: 280,
-        background: 'var(--hero-banner-bg, #111218)',
+        background: 'var(--hero-banner-bg, #111217)',
         border: '1px solid var(--card-border)',
         marginBottom: 36,
         boxShadow: 'var(--shadow-card)',

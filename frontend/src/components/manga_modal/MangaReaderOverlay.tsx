@@ -413,7 +413,7 @@ export function MangaReaderOverlay({
           <div className="manga-reader-state">
             <i
               className="ti ti-alert-triangle"
-              style={{ fontSize: 36, color: '#f59e0b' }}
+              style={{ fontSize: 36, color: 'var(--warning)' }}
             />
             <div
               style={{ maxWidth: 420, textAlign: 'center', lineHeight: 1.5 }}

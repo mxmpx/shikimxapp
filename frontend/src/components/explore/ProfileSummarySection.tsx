@@ -144,7 +144,7 @@ export function ProfileSummarySection({
               <span style={{ color: 'var(--text-muted)' }}>
                 Просмотрено аниме:
               </span>
-              <span style={{ fontWeight: 700, color: '#4ade80' }}>
+              <span style={{ fontWeight: 700, color: 'var(--success)' }}>
                 {userProfile.stats?.statuses?.anime?.find(
                   (s: any) => s.name === 'completed'
                 )?.size || 0}

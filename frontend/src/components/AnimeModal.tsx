@@ -486,7 +486,7 @@ export function AnimeModal({
         <div style={{ textAlign: 'center', maxWidth: 400, padding: 24 }}>
           <i
             className="ti ti-alert-triangle"
-            style={{ fontSize: 48, color: '#ef4444', marginBottom: 12 }}
+            style={{ fontSize: 48, color: 'var(--danger)', marginBottom: 12 }}
           />
           <h2 style={{ fontSize: 18, color: '#fff', marginBottom: 8 }}>
             Не удалось загрузить аниме

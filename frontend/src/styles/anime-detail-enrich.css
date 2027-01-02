@@ -13,7 +13,7 @@
   border-radius: 12px;
   background: rgb(245 158 11 / 12%);
   border: 1px solid rgb(245 158 11 / 34%);
-  color: #fbbf24;
+  color: var(--warning);
   font-size: 12.5px;
   font-weight: 600;
 }
@@ -134,7 +134,7 @@
   border-radius: 8px;
   border: 1px solid rgb(245 158 11 / 32%);
   background: rgb(245 158 11 / 10%);
-  color: #fbbf24;
+  color: var(--warning);
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
@@ -318,7 +318,7 @@
   padding: 2px 7px;
   border-radius: 6px;
   background: rgb(0 0 0 / 72%);
-  color: #fbbf24;
+  color: var(--warning);
   font-size: 10.5px;
   font-weight: 700;
 }
@@ -490,15 +490,15 @@
 }
 
 .mx-score-hist-fill.is-high {
-  background: #34d399;
+  background: var(--success);
 }
 
 .mx-score-hist-fill.is-mid {
-  background: #fbbf24;
+  background: var(--warning);
 }
 
 .mx-score-hist-fill.is-low {
-  background: #f87171;
+  background: var(--danger);
 }
 
 .mx-score-hist-pct {
@@ -916,7 +916,7 @@
 }
 
 .mx-rich-html .mx-yt-card:hover .mx-yt-card-play {
-  background: #ef4444;
+  background: var(--danger);
   transform: scale(1.06);
 }
 

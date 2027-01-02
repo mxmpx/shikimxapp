@@ -118,8 +118,8 @@ dialog.mx-settings-dialog::backdrop {
 }
 
 .mx-set-sync-pill.is-local {
-  border-color: rgba(245, 158, 11, 0.24);
-  background: rgba(245, 158, 11, 0.08);
+  border-color: rgba(var(--warning-rgb), 0.24);
+  background: rgba(var(--warning-rgb), 0.08);
   color: #e5b567;
 }
 

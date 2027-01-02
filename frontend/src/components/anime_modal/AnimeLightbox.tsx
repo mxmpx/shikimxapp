@@ -73,7 +73,7 @@ export function AnimeLightbox({
         position: 'fixed',
         inset: 0,
         zIndex: 999999,
-        background: 'rgba(5, 2, 10, 0.96)',
+        background: 'rgba(4, 6, 12, 0.94)',
         WebkitBackdropFilter: 'blur(24px)',
         backdropFilter: 'blur(24px)',
         display: 'flex',

@@ -69,7 +69,7 @@ export function AnimeListTracker({
           title="Оценка и личная заметка"
         >
           {userRating > 0 && (
-            <span style={{ color: '#ffd700', fontWeight: 700 }}>
+            <span style={{ color: 'var(--score-color)', fontWeight: 700 }}>
               ★ {userRating}
             </span>
           )}
@@ -197,7 +197,7 @@ export function AnimeListTracker({
               </span>
               <span
                 style={{
-                  color: '#ffd700',
+                  color: 'var(--score-color)',
                   fontSize: 12,
                   fontWeight: 700,
                   display: 'flex',
@@ -309,10 +309,10 @@ export function AnimeListTracker({
             fontSize: 12,
             cursor: 'pointer',
             background: savedSuccess
-              ? 'rgba(74, 222, 128, 0.18)'
+              ? 'rgba(var(--success-rgb), 0.18)'
               : 'rgba(var(--accent-rgb), 0.14)',
-            border: `1px solid ${savedSuccess ? 'rgba(74, 222, 128, 0.4)' : 'rgba(var(--accent-rgb), 0.3)'}`,
-            color: savedSuccess ? '#4ade80' : 'var(--accent)',
+            border: `1px solid ${savedSuccess ? 'rgba(var(--success-rgb), 0.4)' : 'rgba(var(--accent-rgb), 0.3)'}`,
+            color: savedSuccess ? 'var(--success)' : 'var(--accent)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -337,9 +337,9 @@ export function AnimeListTracker({
             borderRadius: 10,
             fontSize: 14,
             cursor: 'pointer',
-            background: 'rgba(239, 68, 68, 0.08)',
-            border: '1px solid rgba(239, 68, 68, 0.22)',
-            color: 'rgba(248, 113, 113, 0.85)',
+            background: 'rgba(var(--danger-rgb), 0.08)',
+            border: '1px solid rgba(var(--danger-rgb), 0.22)',
+            color: 'rgba(var(--danger-rgb), 0.85)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',

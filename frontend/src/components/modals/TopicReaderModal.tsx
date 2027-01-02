@@ -27,13 +27,13 @@ const LINKED_STATUS_MAP: Record<string, string> = {
 }
 
 const STATUS_STAT_COLORS: Record<string, string> = {
-  Запланировано: '#818cf8',
+  Запланировано: 'var(--accent)',
   Смотрю: '#38bdf8',
   Читаю: '#38bdf8',
-  Просмотрено: '#34d399',
-  Прочитано: '#34d399',
-  Отложено: '#fbbf24',
-  Брошено: '#f87171',
+  Просмотрено: 'var(--success)',
+  Прочитано: 'var(--success)',
+  Отложено: 'var(--warning)',
+  Брошено: 'var(--danger)',
 }
 
 const AUTO_STUB_RE =

@@ -499,7 +499,9 @@ export function RatesView({
             color: 'var(--text-dim)',
           }}
         >
-          <div style={{ color: '#f87171', marginBottom: 12, fontSize: 14 }}>
+          <div
+            style={{ color: 'var(--danger)', marginBottom: 12, fontSize: 14 }}
+          >
             {error}
           </div>
           <button
@@ -693,7 +695,7 @@ export function RatesView({
                     {score > 0 && (
                       <span
                         style={{
-                          color: '#ffd700',
+                          color: 'var(--score-color)',
                           display: 'flex',
                           alignItems: 'center',
                           gap: 3,

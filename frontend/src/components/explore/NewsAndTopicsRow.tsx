@@ -129,7 +129,7 @@ export function NewsAndTopicsRow({
                         objectFit: 'cover',
                         borderRadius: 6,
                         flexShrink: 0,
-                        background: '#111218',
+                        background: 'var(--surface-dialog, #111217)',
                       }}
                     />
                   )}

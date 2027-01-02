@@ -41,7 +41,7 @@ export const NotFoundView: React.FC<NotFoundViewProps> = ({
             fontWeight: 600,
             lineHeight: 1,
             letterSpacing: '-0.04em',
-            color: 'var(--accent-primary, #818cf8)',
+            color: 'var(--accent-primary, var(--accent))',
             marginBottom: 16,
           }}
         >
@@ -97,7 +97,7 @@ export const NotFoundView: React.FC<NotFoundViewProps> = ({
               padding: '10px 20px',
               borderRadius: 10,
               border: 'none',
-              background: 'var(--accent-primary, #818cf8)',
+              background: 'var(--accent-primary, var(--accent))',
               color: '#0a0b0f',
               fontSize: 14,
               fontWeight: 600,

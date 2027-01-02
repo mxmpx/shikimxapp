@@ -172,7 +172,7 @@ export const AnimeSidebarHeader: React.FC<AnimeSidebarHeaderProps> = ({
             width: 32,
             height: 32,
             borderRadius: '50%',
-            background: 'rgba(10, 5, 20, 0.78)',
+            background: 'rgba(10, 11, 15, 0.82)',
             backdropFilter: 'blur(14px)',
             WebkitBackdropFilter: 'blur(14px)',
             border: '1px solid rgba(255, 255, 255, 0.22)',
@@ -213,7 +213,7 @@ export const AnimeSidebarHeader: React.FC<AnimeSidebarHeaderProps> = ({
             padding: '5px 10px',
             borderRadius: 8,
             background: '#ffffff',
-            color: '#111827',
+            color: '#111217',
             boxShadow: '0 2px 8px rgba(0,0,0,0.28)',
             transition: 'transform 0.15s ease',
           }}
@@ -237,7 +237,7 @@ export const AnimeSidebarHeader: React.FC<AnimeSidebarHeaderProps> = ({
               cursor: 'pointer',
             }}
           >
-            <ShikimoriIcon size={16} color="#111827" />
+            <ShikimoriIcon size={16} color="#111217" />
           </button>
           <span
             aria-hidden="true"
@@ -275,7 +275,7 @@ export const AnimeSidebarHeader: React.FC<AnimeSidebarHeaderProps> = ({
               padding: 0,
               background: 'none',
               border: 'none',
-              color: '#111827',
+              color: '#111217',
               fontSize: 13,
               fontWeight: 700,
               fontVariantNumeric: 'tabular-nums',
@@ -441,7 +441,7 @@ export const AnimeSidebarHeader: React.FC<AnimeSidebarHeaderProps> = ({
           >
             <i
               className={`ti ${ytLoading ? 'ti-loader animate-spin' : 'ti-brand-youtube'}`}
-              style={{ fontSize: 16, color: '#ef4444' }}
+              style={{ fontSize: 16, color: 'var(--danger)' }}
             />
             <span>{ytLoading ? 'Поиск трейлера…' : 'Трейлер на YouTube'}</span>
           </button>

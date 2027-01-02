@@ -452,7 +452,7 @@ export function MangaChaptersSection({
           <div className="manga-matched-info">
             <i
               className="ti ti-circle-check"
-              style={{ color: '#34d399', fontSize: 15 }}
+              style={{ color: 'var(--success)', fontSize: 15 }}
             />
             <span className="manga-matched-title">{activeHit.title}</span>
             <span className="manga-matched-sep">·</span>

@@ -263,7 +263,7 @@ export function UserMenu({
                   (e.currentTarget.style.background = 'transparent')
                 }
               >
-                <i className="ti ti-heart" style={{ color: '#f87171' }} />
+                <i className="ti ti-heart" style={{ color: 'var(--danger)' }} />
                 <span>Избранное</span>
               </button>
 
@@ -327,7 +327,10 @@ export function UserMenu({
                   (e.currentTarget.style.background = 'transparent')
                 }
               >
-                <i className="ti ti-history" style={{ color: '#fbbf24' }} />
+                <i
+                  className="ti ti-history"
+                  style={{ color: 'var(--warning)' }}
+                />
                 <span>История</span>
               </button>
 
@@ -357,7 +360,10 @@ export function UserMenu({
                   (e.currentTarget.style.background = 'transparent')
                 }
               >
-                <i className="ti ti-chart-bar" style={{ color: '#4ade80' }} />
+                <i
+                  className="ti ti-chart-bar"
+                  style={{ color: 'var(--success)' }}
+                />
                 <span>Статистика</span>
               </button>
 
@@ -431,7 +437,7 @@ export function UserMenu({
                   borderRadius: 8,
                   border: 'none',
                   background: 'transparent',
-                  color: '#f87171',
+                  color: 'var(--danger)',
                   fontSize: 12.5,
                   fontWeight: 600,
                   cursor: 'pointer',
@@ -440,7 +446,8 @@ export function UserMenu({
                   transition: 'background 0.15s ease',
                 }}
                 onMouseEnter={(e) =>
-                  (e.currentTarget.style.background = 'rgba(239, 68, 68, 0.12)')
+                  (e.currentTarget.style.background =
+                    'rgba(var(--danger-rgb), 0.12)')
                 }
                 onMouseLeave={(e) =>
                   (e.currentTarget.style.background = 'transparent')

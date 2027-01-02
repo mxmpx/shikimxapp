@@ -429,7 +429,7 @@ export function AnimeEnrichBlocks({
                       <span className="mx-enrich-k">Перевод</span>
                       <span
                         className="mx-enrich-v"
-                        style={{ color: '#4ade80' }}
+                        style={{ color: 'var(--success)' }}
                       >
                         Есть русский перевод
                       </span>
