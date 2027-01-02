@@ -84,6 +84,20 @@ export function MangaReaderOverlay({
   const [markedRead, setMarkedRead] = useState(false)
   const scrollRef = useRef<HTMLDivElement | null>(null)
 
+  useEffect(() => {
+    if (loading || readMode !== 'paged') return
+    const connection = (
+      navigator as Navigator & { connection?: { saveData?: boolean } }
+    ).connection
+    if (connection?.saveData) return
+    for (const page of pages.slice(currentPage + 1, currentPage + 4)) {
+      const image = new Image()
+      image.decoding = 'async'
+      image.fetchPriority = 'low'
+      image.src = buildMangaPageImageUrl(page.source || source, page.url)
+    }
+  }, [currentPage, loading, pages, readMode, source])
+
   const currentChapter = chapters[chapterIdx] || null
 
   const readerTabTitle = useMemo(() => {

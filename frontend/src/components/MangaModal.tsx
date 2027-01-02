@@ -10,7 +10,7 @@ import { formatKind, formatStatus } from '../utils/formatters'
 import { useToast } from '../context/ToastContext'
 import { MangaRateForm } from './manga_modal/MangaRateForm'
 import { MangaChaptersSection } from './manga_modal/MangaChaptersSection'
-import { MangaReaderOverlay } from './manga_modal/MangaReaderOverlay'
+
 import { MangaChapterItem, fetchMangaChapters } from '../api/mangaReader'
 import { AnimeLightbox } from './anime_modal/AnimeLightbox'
 import { AnimeCharacters } from './anime_modal/AnimeCharacters'
@@ -21,6 +21,11 @@ import { sanitizeHtml } from '../utils/sanitizeHtml'
 import { isEditableEventTarget } from '../utils/keyboard'
 import { useEntityModal } from '../context/ModalStackContext'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
+
+const MangaReaderOverlay = React.lazy(async () => ({
+  default: (await import('./manga_modal/MangaReaderOverlay'))
+    .MangaReaderOverlay,
+}))
 
 type MangaDetailTab = 'main' | 'characters' | 'related'
 
@@ -956,48 +961,54 @@ export function MangaModal({ mangaId, onClose, footer }: MangaModalProps) {
       </div>
 
       {readerSession && manga && (
-        <MangaReaderOverlay
-          mangaTitle={title}
-          source={readerSession.source}
-          sourceTitle={readerSession.sourceTitle}
-          chapters={readerSession.chapters}
-          initialChapterIndex={readerSession.chapterIndex}
-          onChapterChange={(chapter) => {
-            const { source, sourceTitle, bookUrl } = readerSession
-            storeLocal(readKey, {
-              source,
-              sourceTitle,
-              bookUrl,
-              url: chapter.url,
-              number: chapter.number,
-            })
-            bookmark('mx.read', {
-              id: mangaId,
-              title: title + (chapter.number ? ' · гл. ' + chapter.number : ''),
-            })
-          }}
-          onClose={() => setReaderSession(null)}
-          onMarkChapterRead={(chapterNum) => {
-            const nextChapters = Math.max(chapters, chapterNum)
-            const nextStatus = status === 'planned' ? 'watching' : status
-            setChapters(nextChapters)
-            setStatus(nextStatus)
-            void updateUserRate(
-              mangaId,
-              nextStatus,
-              0,
-              score,
-              note,
-              'Manga',
-              nextChapters,
-              volumes
-            ).then((ok) => {
-              if (ok) {
-                showToast(`Прогресс обновлён: глава ${nextChapters}`, 'success')
-              }
-            })
-          }}
-        />
+        <React.Suspense fallback={<span role="status">Загрузка...</span>}>
+          <MangaReaderOverlay
+            mangaTitle={title}
+            source={readerSession.source}
+            sourceTitle={readerSession.sourceTitle}
+            chapters={readerSession.chapters}
+            initialChapterIndex={readerSession.chapterIndex}
+            onChapterChange={(chapter) => {
+              const { source, sourceTitle, bookUrl } = readerSession
+              storeLocal(readKey, {
+                source,
+                sourceTitle,
+                bookUrl,
+                url: chapter.url,
+                number: chapter.number,
+              })
+              bookmark('mx.read', {
+                id: mangaId,
+                title:
+                  title + (chapter.number ? ' · гл. ' + chapter.number : ''),
+              })
+            }}
+            onClose={() => setReaderSession(null)}
+            onMarkChapterRead={(chapterNum) => {
+              const nextChapters = Math.max(chapters, chapterNum)
+              const nextStatus = status === 'planned' ? 'watching' : status
+              setChapters(nextChapters)
+              setStatus(nextStatus)
+              void updateUserRate(
+                mangaId,
+                nextStatus,
+                0,
+                score,
+                note,
+                'Manga',
+                nextChapters,
+                volumes
+              ).then((ok) => {
+                if (ok) {
+                  showToast(
+                    `Прогресс обновлён: глава ${nextChapters}`,
+                    'success'
+                  )
+                }
+              })
+            }}
+          />
+        </React.Suspense>
       )}
 
       {lightboxOpen && manga && (

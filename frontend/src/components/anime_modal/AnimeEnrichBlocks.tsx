@@ -16,7 +16,10 @@ import {
   translateMangaUpdatesText,
   translateWatchOrderName,
 } from '../../utils/anilistTagsRu'
-import { MiniShikiPlayer } from './MiniShikiPlayer'
+
+const MiniShikiPlayer = React.lazy(async () => ({
+  default: (await import('./MiniShikiPlayer')).MiniShikiPlayer,
+}))
 
 function buildClipDownloadUrl(url: string, filename: string): string {
   const params = new URLSearchParams({ url, filename })
@@ -610,18 +613,22 @@ export function AnimeEnrichBlocks({
                 </div>
 
                 {activeClip && (
-                  <MiniShikiPlayer
-                    key={activeClip.file_url}
-                    src={activeClip.file_url}
-                    badge={`★ ${activeClip.score}`}
-                    title={
-                      activeClip.tags.slice(0, 4).join(' · ') || 'Сакуга-клип'
-                    }
-                    onDownload={() => handleDownloadSakuga(activeClip)}
-                    loop
-                    autoPlay
-                    onClose={() => setActiveClipId(null)}
-                  />
+                  <React.Suspense
+                    fallback={<span role="status">Загрузка...</span>}
+                  >
+                    <MiniShikiPlayer
+                      key={activeClip.file_url}
+                      src={activeClip.file_url}
+                      badge={`★ ${activeClip.score}`}
+                      title={
+                        activeClip.tags.slice(0, 4).join(' · ') || 'Сакуга-клип'
+                      }
+                      onDownload={() => handleDownloadSakuga(activeClip)}
+                      loop
+                      autoPlay
+                      onClose={() => setActiveClipId(null)}
+                    />
+                  </React.Suspense>
                 )}
 
                 <div className="mx-sakuga-grid">

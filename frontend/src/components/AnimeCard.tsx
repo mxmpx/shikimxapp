@@ -1,3 +1,4 @@
+import { prefetchAnimeDetails } from '../api/anime'
 import { bookmark, readLocal, type Bookmark } from '../utils/device'
 import React, { useEffect, useRef, useState } from 'react'
 import { CatalogItem } from '../types/anime'
@@ -15,6 +16,7 @@ export function AnimeCard({ anime, onSelect, scheduleBadge }: AnimeCardProps) {
   const title = anime.russian || anime.name
   const year = anime.year || ''
   const cardRef = useRef<HTMLDivElement | null>(null)
+  const prefetchTimer = useRef<number>(0)
   const openTimerRef = useRef<number | null>(null)
   const closeTimerRef = useRef<number | null>(null)
   const [saved, setSaved] = useState(() =>
@@ -31,6 +33,7 @@ export function AnimeCard({ anime, onSelect, scheduleBadge }: AnimeCardProps) {
   const [tooltipRect, setTooltipRect] = useState<DOMRect | null>(null)
 
   const clearTimers = () => {
+    window.clearTimeout(prefetchTimer.current)
     if (openTimerRef.current !== null) {
       window.clearTimeout(openTimerRef.current)
       openTimerRef.current = null
@@ -47,6 +50,7 @@ export function AnimeCard({ anime, onSelect, scheduleBadge }: AnimeCardProps) {
   }
 
   const scheduleCloseTooltip = () => {
+    window.clearTimeout(prefetchTimer.current)
     if (openTimerRef.current !== null) {
       window.clearTimeout(openTimerRef.current)
       openTimerRef.current = null
@@ -104,6 +108,13 @@ export function AnimeCard({ anime, onSelect, scheduleBadge }: AnimeCardProps) {
           typeof window.matchMedia === 'function' &&
           window.matchMedia('(hover: hover) and (pointer: fine)').matches
         if (canHover && anime.id > 0) {
+          if (!anime.is_manga && anime.content_type !== 'manga') {
+            window.clearTimeout(prefetchTimer.current)
+            prefetchTimer.current = window.setTimeout(
+              () => prefetchAnimeDetails(anime.id),
+              90
+            )
+          }
           openTimerRef.current = window.setTimeout(() => {
             if (cardRef.current) {
               setTooltipRect(cardRef.current.getBoundingClientRect())

@@ -10,7 +10,10 @@ import { useToast } from '../../context/ToastContext'
 import { useDownloadManager } from '../../context/DownloadManagerContext'
 import { getThemeYoutubeUrl } from '../../utils/themeMatch'
 import { formatThemeEpisodesRu } from '../../utils/anilistTagsRu'
-import { MiniShikiPlayer } from './MiniShikiPlayer'
+
+const MiniShikiPlayer = React.lazy(async () => ({
+  default: (await import('./MiniShikiPlayer')).MiniShikiPlayer,
+}))
 
 const VALID_YT_ID_RE = /^[A-Za-z0-9_-]{6,20}$/
 
@@ -387,32 +390,34 @@ export function AnimeThemesSection({
             (activeMediaSong.direct_video_url ||
               activeMediaSong.direct_audio_url) &&
             (activeMediaSong.direct_video_url ? (
-              <MiniShikiPlayer
-                key={activeMediaSong.direct_video_url}
-                src={activeMediaSong.direct_video_url}
-                badge={`${activeMediaSong.type === 'opening' ? 'OP' : activeMediaSong.type === 'ending' ? 'ED' : 'IN'} ${activeMediaSong.number}`}
-                title={`${activeMediaSong.title}${activeMediaSong.artist ? ` — ${activeMediaSong.artist}` : ''}`}
-                onDownload={() => {
-                  const pfx =
-                    activeMediaSong.type === 'opening'
-                      ? 'OP'
-                      : activeMediaSong.type === 'ending'
-                        ? 'ED'
-                        : 'IN'
-                  const fname = `${animeName || 'Anime'} - ${pfx} ${activeMediaSong.number} ${activeMediaSong.title}.webm`
-                  void startClipDownload({
-                    title: animeName || 'Аниме',
-                    subtitle: `${pfx} ${activeMediaSong.number} · ${activeMediaSong.title}`,
-                    proxyUrl: buildClipDownloadUrl(
-                      activeMediaSong.direct_video_url || '',
-                      fname
-                    ),
-                    filename: fname,
-                  })
-                }}
-                autoPlay
-                onClose={() => setActiveMediaSong(null)}
-              />
+              <React.Suspense fallback={<span role="status">Загрузка...</span>}>
+                <MiniShikiPlayer
+                  key={activeMediaSong.direct_video_url}
+                  src={activeMediaSong.direct_video_url}
+                  badge={`${activeMediaSong.type === 'opening' ? 'OP' : activeMediaSong.type === 'ending' ? 'ED' : 'IN'} ${activeMediaSong.number}`}
+                  title={`${activeMediaSong.title}${activeMediaSong.artist ? ` — ${activeMediaSong.artist}` : ''}`}
+                  onDownload={() => {
+                    const pfx =
+                      activeMediaSong.type === 'opening'
+                        ? 'OP'
+                        : activeMediaSong.type === 'ending'
+                          ? 'ED'
+                          : 'IN'
+                    const fname = `${animeName || 'Anime'} - ${pfx} ${activeMediaSong.number} ${activeMediaSong.title}.webm`
+                    void startClipDownload({
+                      title: animeName || 'Аниме',
+                      subtitle: `${pfx} ${activeMediaSong.number} · ${activeMediaSong.title}`,
+                      proxyUrl: buildClipDownloadUrl(
+                        activeMediaSong.direct_video_url || '',
+                        fname
+                      ),
+                      filename: fname,
+                    })
+                  }}
+                  autoPlay
+                  onClose={() => setActiveMediaSong(null)}
+                />
+              </React.Suspense>
             ) : (
               <div className="mx-themes-native-player">
                 <div className="mx-themes-native-bar">
