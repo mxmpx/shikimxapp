@@ -956,6 +956,21 @@ input[type='search']::-webkit-search-results-decoration {
 }
 
 /* ── 12. Mobile UX Polish (Carousels, Calendar Pills, Filters, Touch Targets) ── */
+.mx-scroll-tabs {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.mx-scroll-tabs > button,
+.mx-calendar-day-pills > button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
 .mx-calendar-day-pills {
   position: sticky;
   top: calc(var(--header-height, 56px) + 6px);

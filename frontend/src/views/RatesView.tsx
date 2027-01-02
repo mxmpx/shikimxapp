@@ -241,13 +241,11 @@ export function RatesView({
 
       {/* Status Categories Tabs */}
       <div
+        className="mx-scroll-tabs"
         style={{
-          display: 'flex',
-          gap: 8,
           borderBottom: '1px solid var(--border-subtle)',
           paddingBottom: 14,
           marginBottom: 24,
-          overflowX: 'auto',
         }}
       >
         {statuses.map((s) => {

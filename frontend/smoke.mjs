@@ -208,6 +208,24 @@ try {
     )
     assert.equal(saved?.episode, 3)
     assert.equal(saved?.time, 378)
+    for (const path of ['forum', 'rates', 'catalog', 'top100']) {
+      await page.goto(new URL(path, server.resolvedUrls.local[0]).href)
+      const row = page.locator('.mx-scroll-tabs').first()
+      await row.waitFor()
+      const fits = await row.evaluate((el) => {
+        const buttons = [...el.querySelectorAll('button')]
+        return (
+          buttons.length > 1 &&
+          buttons.every((b) => b.scrollWidth <= b.clientWidth + 1) &&
+          el.getBoundingClientRect().right <= innerWidth + 1
+        )
+      })
+      assert.ok(fits, `${path} at ${width}px: overflowing tabs`)
+      const last = row.locator('button').last()
+      await last.focus()
+      await last.scrollIntoViewIfNeeded()
+      await last.click()
+    }
     assert.deepEqual(errors, [])
     console.log('OK', width)
     await page.close()

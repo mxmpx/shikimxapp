@@ -221,10 +221,8 @@ export function CatalogView({ onOpenAnime, initialFilter }: CatalogViewProps) {
 
       {/* Genre Pills Bar */}
       <div
+        className="mx-scroll-tabs"
         style={{
-          display: 'flex',
-          gap: 8,
-          overflowX: 'auto',
           paddingBottom: 12,
           marginBottom: 24,
         }}

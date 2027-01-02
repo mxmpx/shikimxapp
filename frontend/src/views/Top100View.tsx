@@ -134,11 +134,9 @@ export function Top100View({ onOpenAnime, onOpenManga }: Top100ViewProps) {
 
       {/* Type tabs */}
       <div
+        className="mx-scroll-tabs"
         style={{
-          display: 'flex',
-          gap: 8,
           marginBottom: 24,
-          overflowX: 'auto',
           paddingBottom: 4,
         }}
       >

@@ -134,10 +134,8 @@ export function ForumView({ initialForum = 'all' }: { initialForum?: string }) {
 
       {/* Categories nav */}
       <div
+        className="mx-scroll-tabs"
         style={{
-          display: 'flex',
-          gap: 8,
-          overflowX: 'auto',
           paddingBottom: 12,
           marginBottom: 24,
         }}
