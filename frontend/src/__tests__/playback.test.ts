@@ -4,7 +4,7 @@ import {
   saveEpisodeProgress,
   restoreProgress,
 } from '../utils/playerPreferences'
-import { sourceResult, bestSource } from '../utils/sourceHealth'
+import { bestSource, orderSourcesWithKodikFirst } from '../utils/sourceHealth'
 import { recordWatch, historyEntries, weeklyTop } from '../utils/watchHistory'
 const item = {
   id: 42,
@@ -37,8 +37,23 @@ describe('Просмотр', () => {
     expect(getEpisodeProgress(42, 3)).toBe(84)
   })
   it('понижает приоритет проблемного зеркала', () => {
-    sourceResult('A', false)
-    expect(bestSource([{ player: 'A' }, { player: 'B' }])).toBe('B')
+    const mirrors = [
+      { player: 'Yummy_anime' },
+      { player: 'AniLibria CDN' },
+      { player: 'Kodik' },
+    ]
+    localStorage.setItem(
+      'mx.sourceHealth',
+      JSON.stringify({ Kodik: { score: -4, at: Date.now() } })
+    )
+    expect(orderSourcesWithKodikFirst(mirrors)[0].player).toBe('Kodik')
+    const failed = new Set(['AniLibria CDN'])
+    expect(bestSource(mirrors, failed)).toBe('Kodik')
+    failed.add('Kodik')
+    expect(bestSource(mirrors, failed)).toBe('Yummy_anime')
+    failed.add('Yummy_anime')
+    expect(bestSource(mirrors, failed)).toBe('')
+    expect(bestSource(mirrors)).toBe('Kodik')
   })
   it('объединяет паузы и учитывает разные серии', () => {
     recordWatch(item, 30)

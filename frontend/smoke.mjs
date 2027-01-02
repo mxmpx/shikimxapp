@@ -256,6 +256,29 @@ try {
       await steps.last().click()
       await page.getByRole('combobox', { name: 'Серия: Серия 3', exact: true }).waitFor()
     }
+    if (width === 1366) {
+      await page.addInitScript(() => localStorage.setItem('mx.sourceHealth',
+        JSON.stringify({ Kodik: { score: -4, at: Date.now() }, Yummy_anime: { score: 4, at: Date.now() } })))
+      await page.route('**/api/anime/42/anicli*', route => route.fulfill({ json: {
+        episodes: { 3: { AniLibria: [
+          { player: 'Yummy_anime', url: '/yummy' },
+          { player: 'Kodik', url: '/kodik', quality: '720p' },
+        ] } },
+      } }))
+      await page.route('**/api/anime/42/hls*', route => route.fulfill({ json: {
+        found: true, episodes: [{ id: 3, ordinal: 3, sources: [{ label: '720p', type: 'mp4', url: '/demo.mp4' }] }],
+      } }))
+      await page.goto(server.resolvedUrls.local[0])
+      await page.getByRole('button', { name: 'Продолжить Тест' }).click()
+      const kodik = page.getByRole('combobox', { name: /Источник.*Kodik/ })
+      await kodik.click({ timeout: 5000 })
+      assert.doesNotMatch(await kodik.innerText(), /сбои/)
+      await page.getByRole('option', { name: /AniLibria CDN/ }).click({ timeout: 5000 })
+      await video.waitFor({ timeout: 5000 })
+      await video.evaluate(el => el.dispatchEvent(new Event('error')))
+      await kodik.waitFor({ timeout: 5000 })
+      assert.doesNotMatch(await kodik.innerText(), /сбои/)
+    }
     for (const path of ['forum', 'rates', 'catalog', 'top100']) {
       await page.goto(new URL(path, server.resolvedUrls.local[0]).href)
       const row = page.locator('.mx-scroll-tabs').first()

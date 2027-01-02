@@ -1,14 +1,6 @@
 import { useStreamResolver } from '../../hooks/useStreamResolver'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
-import { sourceResult, sourceScore } from '../../utils/sourceHealth'
-import React, {
-  Suspense,
-  lazy,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from 'react'
+import React, { Suspense, lazy, useEffect, useState } from 'react'
 import { MxSelect, MxSelectOption, MxSelectGroup } from '../MxSelect'
 import {
   AniLibertyTorrent,
@@ -41,6 +33,7 @@ interface AnimePlayerProps {
   dubGroups: MxSelectGroup[]
   selectedSource: string
   setSelectedSource: (source: string) => void
+  onSourceFailure: () => string
   sourceOptions: MxSelectOption[]
   activeHlsEpisode: HlsEpisode | null
   activeEpisodeMeta?: AnimeEpisodeMeta | null
@@ -74,6 +67,7 @@ export function AnimePlayer({
   selectedSource,
   setSelectedSource,
   sourceOptions,
+  onSourceFailure,
   activeHlsEpisode,
   activeEpisodeMeta = null,
   hlsEpisodes,
@@ -114,7 +108,6 @@ export function AnimePlayer({
     Record<string, AniZipEpisode>
   >({})
   const [aniSkip, setAniSkip] = useState<AniSkipResponse | null>(null)
-  const failedSourcesRef = useRef<Set<string>>(new Set())
 
   useEffect(() => {
     setOpenings([])
@@ -176,38 +169,6 @@ export function AnimePlayer({
       setBatchTo(hlsEpisodes[hlsEpisodes.length - 1].ordinal)
     }
   }, [hlsEpisodes])
-
-  useEffect(() => {
-    failedSourcesRef.current.clear()
-  }, [selectedEpisode, selectedDub, animeTitle])
-
-  const tryNextWorkingSource = useCallback(
-    (failedSource: string) => {
-      if (!failedSource) return false
-      sourceResult(failedSource, false)
-      failedSourcesRef.current.add(failedSource)
-      const nextOpt = [...sourceOptions]
-        .sort(
-          (a, b) => sourceScore(String(b.value)) - sourceScore(String(a.value))
-        )
-        .find((opt) => {
-          const val = String(opt.value)
-          return val !== failedSource && !failedSourcesRef.current.has(val)
-        })
-      if (nextOpt) {
-        const nextVal = String(nextOpt.value)
-        setIsPlaying(true)
-        setSelectedSource(nextVal)
-        showToast(
-          `Источник «${failedSource}» недоступен — переключено на «${nextVal}»`,
-          'info'
-        )
-        return true
-      }
-      return false
-    },
-    [sourceOptions, setSelectedSource, showToast, setIsPlaying]
-  )
 
   const currentEpisodeTitle = (
     activeHlsEpisode?.title ||
@@ -1103,6 +1064,12 @@ export function AnimePlayer({
                 }
               >
                 <ShikiPlayer
+                  key={JSON.stringify([
+                    animeId,
+                    selectedEpisode,
+                    selectedDub,
+                    selectedSource,
+                  ])}
                   nextStream={
                     isAniLibriaCdn && hlsIdx >= 0
                       ? hlsEpisodes[hlsIdx + 1]?.sources[0]?.url
@@ -1166,7 +1133,14 @@ export function AnimePlayer({
                   onPlayingChange={setIsPlaying}
                   onEpisodeWatched={onEpisodeWatched}
                   onAllSourcesFailed={() => {
-                    tryNextWorkingSource(selectedSource)
+                    const next = onSourceFailure()
+                    if (next) {
+                      setIsPlaying(true)
+                      showToast(
+                        `Источник «${selectedSource}» недоступен — переключено на «${next}»`,
+                        'info'
+                      )
+                    }
                   }}
                 />
               </Suspense>

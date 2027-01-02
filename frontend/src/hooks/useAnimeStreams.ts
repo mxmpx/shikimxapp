@@ -1,4 +1,4 @@
-import { bestSource, sourceScore } from '../utils/sourceHealth'
+import { bestSource, orderSourcesWithKodikFirst } from '../utils/sourceHealth'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimeDetail, AnicliStreamData } from '../types/anime'
 import {
@@ -110,22 +110,6 @@ function pickPreferredDub(animeId: number, dubNames: string[]): string {
   return dubNames[0]
 }
 
-function isKodikSource(s: { player: string; url?: string }): boolean {
-  return /kodik/i.test(s.player) || /kodik/i.test(s.url || '')
-}
-
-function orderSourcesWithKodikFirst<T extends { player: string; url?: string }>(
-  items: T[]
-): T[] {
-  const hasKodik = items.some(isKodikSource)
-  const hasAniLibriaCdn = items.some((s) => s.player === 'AniLibria CDN')
-  if (!hasKodik || !hasAniLibriaCdn) return items
-  return [
-    ...items.filter(isKodikSource),
-    ...items.filter((s) => !isKodikSource(s)),
-  ]
-}
-
 export function useAnimeStreams(
   animeId: number,
   anime: AnimeDetail | null,
@@ -143,10 +127,15 @@ export function useAnimeStreams(
   const [selectedEpisode, setSelectedEpisode] = useState(resume?.episode || 1)
   const [selectedDub, setSelectedDub] = useState('')
   const [selectedSource, setSelectedSourceState] = useState('')
+  const failedSources = useRef(new Set<string>())
+  useEffect(() => {
+    failedSources.current.clear()
+  }, [animeId, selectedEpisode, selectedDub])
   const manualSourceRef = useRef(false)
   const [isPlaying, setIsPlaying] = useState(!!resume)
 
   const setSelectedSource = useCallback((source: string) => {
+    failedSources.current.delete(source)
     manualSourceRef.current = true
     setSelectedSourceState(source)
   }, [])
@@ -221,65 +210,6 @@ export function useAnimeStreams(
       isMounted = false
     }
   }, [animeId, anime?.id, resume])
-
-  // Sync dub and source with user's remembered preference
-  useEffect(() => {
-    const hlsEp = hlsEpisodes.find((e) => e.ordinal === selectedEpisode) || null
-    const baseDubs = getDubsForEpisode(streamData?.episodes, selectedEpisode)
-    const mergedDubs: Record<
-      string,
-      { player: string; url: string; quality?: string; source?: string }[]
-    > = {}
-    if (hlsEp) {
-      mergedDubs['AniLibria'] = orderSourcesWithKodikFirst([
-        {
-          player: 'AniLibria CDN',
-          url: hlsEp.sources[0]?.url || '',
-          quality: hlsEp.sources[0]?.label || '1080p',
-          source: 'anilibria_hls',
-        },
-        ...(baseDubs['AniLibria'] || []),
-      ])
-    }
-    for (const [dub, srcs] of Object.entries(baseDubs)) {
-      if (dub === 'AniLibria' && hlsEp) continue
-      mergedDubs[dub] = orderSourcesWithKodikFirst(srcs)
-    }
-    const dubNames = Object.keys(mergedDubs)
-    if (dubNames.length === 0) return
-
-    if (loadingStream && resume?.translation && !mergedDubs[resume.translation])
-      return
-    if (!selectedDub || !mergedDubs[selectedDub]) {
-      const chosenDub = pickPreferredDub(animeId, dubNames)
-      setSelectedDub(chosenDub)
-      if (mergedDubs[chosenDub]?.length > 0) {
-        setSelectedSourceState(bestSource(mergedDubs[chosenDub]))
-      }
-    } else {
-      const srcs = mergedDubs[selectedDub] || []
-      if (srcs.length > 0) {
-        const currentMissing =
-          !selectedSource || !srcs.some((s) => s.player === selectedSource)
-        const kodikArrivedAfterHls =
-          !manualSourceRef.current &&
-          selectedSource === 'AniLibria CDN' &&
-          srcs.some((s) => isKodikSource(s) && sourceScore(s.player) >= 0)
-        if (currentMissing || kodikArrivedAfterHls) {
-          setSelectedSourceState(bestSource(srcs))
-        }
-      }
-    }
-  }, [
-    animeId,
-    hlsEpisodes,
-    streamData,
-    selectedEpisode,
-    selectedDub,
-    selectedSource,
-    loadingStream,
-    resume,
-  ])
 
   // Fetch episode titles, air dates, and filler/recap flags asynchronously (non-blocking)
   useEffect(() => {
@@ -421,17 +351,52 @@ export function useAnimeStreams(
     (dubList.length > 0 ? currentEpDubs[dubList[0]] : []) ||
     []
 
+  useEffect(() => {
+    const names = Object.keys(currentEpDubs)
+    if (
+      !names.length ||
+      (loadingStream &&
+        resume?.translation &&
+        !currentEpDubs[resume.translation])
+    )
+      return
+    if (!currentEpDubs[selectedDub]) {
+      setSelectedDub(pickPreferredDub(animeId, names))
+      manualSourceRef.current = false
+      return
+    }
+    const sources = currentEpDubs[selectedDub]
+    if (
+      manualSourceRef.current &&
+      sources.some((s) => s.player === selectedSource)
+    )
+      return
+    manualSourceRef.current = false
+    const next = bestSource(sources, failedSources.current)
+    if (next && next !== selectedSource) setSelectedSourceState(next)
+  }, [
+    animeId,
+    currentEpDubs,
+    selectedDub,
+    selectedSource,
+    loadingStream,
+    resume?.translation,
+  ])
+
+  const onSourceFailure = () => {
+    if (!selectedSource || failedSources.current.has(selectedSource)) return ''
+    failedSources.current.add(selectedSource)
+    manualSourceRef.current = false
+    const next = bestSource(currentSources, failedSources.current)
+    if (next) setSelectedSourceState(next)
+    return next
+  }
+
   const sourceOptions: MxSelectOption[] = useMemo(
     () =>
       currentSources.map((s) => ({
         value: s.player,
-        label:
-          s.player +
-          (sourceScore(s.player) < 0
-            ? ' · сбои'
-            : sourceScore(s.player) > 0
-              ? ' · работает'
-              : ''),
+        label: s.player,
         sublabel: s.quality || undefined,
         badge: s.quality || undefined,
         badgeColor: 'accent' as const,
@@ -446,8 +411,7 @@ export function useAnimeStreams(
     manualSourceRef.current = false
     const sources = currentEpDubs[dubStr] || []
     if (sources.length > 0) {
-      const hasSource = sources.some((s) => s.player === selectedSource)
-      setSelectedSourceState(hasSource ? selectedSource : bestSource(sources))
+      setSelectedSourceState(bestSource(sources))
     }
   }
 
@@ -504,6 +468,7 @@ export function useAnimeStreams(
     episodeOptions,
     dubGroups,
     sourceOptions,
+    onSourceFailure,
     iframeSrc,
     handleDubChange,
     handleEpisodeChange,

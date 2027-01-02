@@ -90,6 +90,7 @@ export function AnimeModal({
     episodeOptions,
     dubGroups,
     sourceOptions,
+    onSourceFailure,
     iframeSrc,
     handleDubChange,
     handleEpisodeChange,
@@ -1028,6 +1029,7 @@ export function AnimeModal({
                   selectedSource={selectedSource}
                   setSelectedSource={setSelectedSource}
                   sourceOptions={sourceOptions}
+                  onSourceFailure={onSourceFailure}
                   activeHlsEpisode={activeHlsEpisode}
                   activeEpisodeMeta={activeEpisodeMeta}
                   hlsEpisodes={hlsEpisodes}

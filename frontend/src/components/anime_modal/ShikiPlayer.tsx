@@ -1,7 +1,6 @@
 import { usePlayerExtras } from '../../hooks/usePlayerExtras'
 import { usePlayerMediaSession } from '../../hooks/usePlayerMediaSession'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
-import { sourceResult } from '../../utils/sourceHealth'
 import React, { useEffect, useRef, useState, useCallback } from 'react'
 import Hls from 'hls.js'
 import { AnimeThemeSong, HlsEpisode, HlsQualitySource } from '../../api/client'
@@ -324,8 +323,6 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
     shouldAutoplayRef.current = false
     let networkRetries = 0,
       mediaRetries = 0
-    const success = () => sourceResult(sourceName, true)
-    video.addEventListener('playing', success, { once: true })
 
     const applyResume = () => {
       if (resumeAt > 0) {
@@ -449,14 +446,12 @@ export const ShikiPlayer: React.FC<ShikiPlayerProps> = ({
       video.addEventListener('loadedmetadata', onLoaded, { once: true })
       video.addEventListener('error', onErr, { once: true })
       return () => {
-        video.removeEventListener('playing', success)
         video.removeEventListener('loadedmetadata', onLoaded)
         video.removeEventListener('error', onErr)
       }
     }
 
     return () => {
-      video.removeEventListener('playing', success)
       if (hlsRef.current) {
         hlsRef.current.destroy()
         hlsRef.current = null
