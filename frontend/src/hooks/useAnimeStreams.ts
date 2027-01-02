@@ -360,11 +360,9 @@ export function useAnimeStreams(
           badge:
             ep <= userEpisode
               ? '✓ Просмотрено'
-              : hlsEp
-                ? '● HLS'
-                : hasStream
-                  ? '● Онлайн'
-                  : undefined,
+              : !hlsEp && hasStream
+                ? '● Онлайн'
+                : undefined,
           badgeColor:
             ep <= userEpisode ? ('green' as const) : ('accent' as const),
           secondaryBadge,
@@ -411,14 +409,11 @@ export function useAnimeStreams(
                 sublabel: currentEpDubs[d]
                   ? `${currentEpDubs[d].length} ист.`
                   : undefined,
-                badge:
-                  d === 'AniLibria' && activeHlsEpisode ? 'HLS' : undefined,
-                badgeColor: 'accent' as const,
               })),
             },
           ]
         : [],
-    [dubList, currentEpDubs, activeHlsEpisode]
+    [dubList, currentEpDubs]
   )
 
   const currentSources =
