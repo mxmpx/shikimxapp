@@ -31,19 +31,6 @@ export function AppHeader({
       style={{
         height: 'var(--header-height, 56px)',
         padding: '0 var(--page-gutter, 24px)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        background: 'var(--header-bg)',
-        borderBottom: '1px solid var(--modal-border)',
-        backdropFilter: 'blur(20px)',
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        width: '100%',
-        boxSizing: 'border-box',
-        zIndex: 100,
       }}
     >
       <NavigationTabs activeTab={activeTab} setActiveTab={setActiveTab} />

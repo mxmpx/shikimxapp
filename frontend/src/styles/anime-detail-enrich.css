@@ -360,7 +360,7 @@
 .mx-anime-hero-backdrop {
   position: relative;
   width: calc(100% + 96px);
-  height: 240px;
+  height: 296px;
   overflow: hidden;
   margin: -28px -48px -86px;
   pointer-events: none;

@@ -27,8 +27,8 @@
   width: 100%;
   flex: 1;
   height: 100%;
-  max-height: calc(100vh - 56px);
-  max-height: calc(100dvh - 56px);
+  max-height: 100vh;
+  max-height: 100dvh;
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
