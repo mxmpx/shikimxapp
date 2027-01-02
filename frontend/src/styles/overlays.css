@@ -193,10 +193,10 @@
   font-size: 14px;
 }
 
-.mx-cmd-input:focus,
-.mx-cmd-input:focus-visible {
-  outline: none;
-  box-shadow: none;
+input.mx-cmd-input:focus,
+input.mx-cmd-input:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
 }
 
 .mx-cmd-input::placeholder {

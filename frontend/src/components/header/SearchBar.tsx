@@ -410,6 +410,7 @@ export function SearchBar({ onOpenAnime, onOpenManga }: SearchBarProps) {
         }}
       >
         <div
+          className="mx-header-search-box"
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -417,24 +418,37 @@ export function SearchBar({ onOpenAnime, onOpenManga }: SearchBarProps) {
             background: searchFocused
               ? 'var(--input-focus-bg)'
               : 'var(--input-bg)',
-            border: `1px solid ${searchFocused ? 'var(--accent)' : 'var(--input-border)'}`,
+            border: `1px solid ${searchFocused ? 'rgba(255, 255, 255, 0.22)' : 'var(--input-border)'}`,
+            boxShadow: searchFocused
+              ? '0 0 0 3px rgba(255, 255, 255, 0.05)'
+              : 'none',
             borderRadius: 20,
-            padding: '6px 12px 6px 14px',
+            padding: '6px 10px 6px 14px',
+            minHeight: 36,
+            boxSizing: 'border-box',
             transition:
-              'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease',
+              'background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease',
           }}
         >
           <i
             className="ti ti-search"
+            aria-hidden="true"
             style={{
-              fontSize: 14,
-              color: searchFocused ? 'var(--accent)' : 'var(--text-dim)',
+              fontSize: 15,
+              lineHeight: 1,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+              color: searchFocused ? 'var(--text-primary)' : 'var(--text-dim)',
+              transition: 'color 0.16s ease',
             }}
           />
           <input
             ref={searchInputRef}
             type="search"
             id="global-header-search"
+            className="mx-header-search-input"
             name="q"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -453,6 +467,8 @@ export function SearchBar({ onOpenAnime, onOpenManga }: SearchBarProps) {
               outline: 'none',
               color: 'var(--text-primary)',
               fontSize: 12.5,
+              lineHeight: '20px',
+              height: 20,
               padding: 0,
             }}
           />

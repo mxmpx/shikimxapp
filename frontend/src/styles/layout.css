@@ -48,8 +48,16 @@
 
 .shiki-search-input-box-mx2:focus-within {
   max-width: var(--search-focus-width, 400px);
-  border-color: var(--accent);
-  background: rgba(var(--accent-rgb), 0.05);
+  border-color: rgba(255, 255, 255, 0.22);
+  background: var(--input-focus-bg);
+}
+
+input.mx-header-search-input:focus,
+input.mx-header-search-input:focus-visible,
+input.mx2-dropdown-search-input:focus,
+input.mx2-dropdown-search-input:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
 }
 
 /* ══════════════════════════════════════════════════════════════════
