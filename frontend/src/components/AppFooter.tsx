@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { TabKey } from './AppHeader'
-import { searchAnime } from '../api/client'
 
 // 7 white keys E4..D5 so "Katyusha" in A minor plays naturally without sharps/flats
 const PIANO_NOTES = [
@@ -78,7 +77,7 @@ const GARLAND_BULBS = Array.from({ length: 24 }, (_, i) => ({
 
 interface AppFooterProps {
   setActiveTab: (tab: TabKey) => void
-  onOpenAnime: (id: number) => void
+  onOpenAnime?: (id: number) => void
   onOpenAbout: () => void
   onOpenSettings: () => void
   onOpenStats: () => void
@@ -86,14 +85,10 @@ interface AppFooterProps {
 
 export const AppFooter: React.FC<AppFooterProps> = ({
   setActiveTab,
-  onOpenAnime,
   onOpenAbout,
   onOpenSettings,
   onOpenStats,
 }) => {
-  const [query, setQuery] = useState('')
-  const [searching, setSearching] = useState(false)
-  const [hint, setHint] = useState<string | null>(null)
   const [pressedIdx, setPressedIdx] = useState<number | null>(null)
   const [pasxalkoOpen, setPasxalkoOpen] = useState(false)
   const [newYearMode, setNewYearMode] = useState(false)
@@ -213,91 +208,37 @@ export const AppFooter: React.FC<AppFooterProps> = ({
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  const handleQuickSearch = async (e: React.FormEvent) => {
-    e.preventDefault()
-    const q = query.trim()
-    if (!q || searching) return
-    setSearching(true)
-    setHint(null)
-    try {
-      const results = await searchAnime(q)
-      if (results.length > 0 && results[0].id) {
-        setQuery('')
-        onOpenAnime(results[0].id)
-      } else {
-        setHint(`По запросу «${q}» ничего не найдено`)
-      }
-    } catch {
-      setHint('Не удалось выполнить поиск')
-    } finally {
-      setSearching(false)
-    }
-  }
-
   const year = new Date().getFullYear()
 
   return (
     <footer className="mx-footer" aria-label="Подвал сайта">
       <div className="mx-footer-inner">
         <div className="mx-footer-grid">
-          {/* Left editorial column */}
+          {/* Left brand column */}
           <div className="mx-footer-lead">
-            <h2 className="mx-footer-heading">Найди свой тайтл</h2>
-            <form className="mx-footer-form" onSubmit={handleQuickSearch}>
-              <input
-                type="text"
-                className="mx-footer-input"
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value)
-                  if (hint) setHint(null)
-                }}
-                placeholder="Название аниме..."
-                aria-label="Быстрый поиск аниме"
+            <button
+              type="button"
+              className="mx-footer-brand-btn"
+              onClick={() => navigateTab('profile')}
+              aria-label="На главную Shiki MX"
+            >
+              <img
+                src="/static/icons/icon-512.png?v=2"
+                alt=""
+                width={72}
+                height={72}
+                loading="lazy"
+                decoding="async"
+                className="mx-footer-brand-logo"
               />
-              <button
-                type="submit"
-                className="mx-footer-submit"
-                disabled={searching || !query.trim()}
-                aria-label="Найти аниме"
-                title="Найти"
-              >
-                {searching ? '…' : '→'}
-              </button>
-            </form>
-            {hint && (
-              <p className="mx-footer-sub" role="status">
-                {hint}
-              </p>
-            )}
-            <div className="mx-footer-quick">
-              <div className="mx-footer-col-title">Личное</div>
-              <ul className="mx-footer-list mx-footer-list--grid">
-                <li>
-                  <button type="button" onClick={() => navigateTab('rates')}>
-                    Мои списки
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => navigateTab('favourites')}
-                  >
-                    Избранное
-                  </button>
-                </li>
-                <li>
-                  <button type="button" onClick={() => navigateTab('history')}>
-                    История
-                  </button>
-                </li>
-                <li>
-                  <button type="button" onClick={() => navigateTab('friends')}>
-                    Друзья
-                  </button>
-                </li>
-              </ul>
-            </div>
+              <span className="mx-footer-brand-name">
+                Shiki <span>MX</span>
+              </span>
+            </button>
+            <p className="mx-footer-desc">
+              Сайт для просмотра аниме, чтения манги и ведения списков. Умный
+              поиск, календарь онгоингов и синхронизация прогресса.
+            </p>
           </div>
 
           {/* Column 1: Каталог */}

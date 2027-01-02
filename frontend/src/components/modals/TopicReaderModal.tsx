@@ -256,12 +256,25 @@ export function TopicReaderModal({
   }
 
   const badge = badgeLabel || data?.forum_name || 'Публикация'
-  const topicDate = data?.created_at ? data.created_at.slice(0, 10) : ''
+  const topicDate = useMemo(() => {
+    if (!data?.created_at) return ''
+    const d = new Date(data.created_at)
+    if (Number.isNaN(d.getTime())) return data.created_at.slice(0, 10)
+    return d.toLocaleDateString('ru-RU', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    })
+  }, [data?.created_at])
   const subtitleParts = [
     data?.original_title || '',
     topicDate,
     data ? `Комментариев: ${data.comments_count}` : '',
   ].filter(Boolean)
+
+  const hasEmbeddedCatalog = Boolean(
+    data?.body_html && data.body_html.includes('b-catalog-entry-embedded')
+  )
 
   const linkedImg =
     data?.linked?.image && !data.linked.image.includes('missing_')
@@ -302,10 +315,10 @@ export function TopicReaderModal({
   const sidebarNode =
     data && hasSidebar ? (
       <>
-        {(posterSrc || data.linked) && (
+        {(posterSrc || fallbackPoster) && (
           <div className="mx-entity-poster-card">
             <SafeImage
-              src={posterSrc}
+              src={posterSrc || fallbackPoster}
               fallbackSrc={fallbackPoster}
               alt={data.linked?.name || data.title}
               style={{ width: '100%', height: '100%', objectFit: 'cover' }}
@@ -328,58 +341,60 @@ export function TopicReaderModal({
               <i className="ti ti-arrow-right" />
             </button>
 
-            <div className="mx-entity-sidebar-card">
-              <div className="mx-entity-section-label">
-                <i
-                  className={
-                    data.linked.media_type === 'manga'
-                      ? 'ti ti-book-2'
-                      : 'ti ti-movie'
-                  }
-                />
-                <span>
-                  {data.linked.media_type === 'manga'
-                    ? 'Связанная манга'
-                    : 'Связанное аниме'}
-                </span>
-              </div>
-              <div className="mx-entity-facts">
-                <div className="mx-entity-meta-line">
-                  <span className="mx-entity-meta-label">Название</span>
-                  <span>{data.linked.name}</span>
+            {!hasEmbeddedCatalog && (
+              <div className="mx-entity-sidebar-card">
+                <div className="mx-entity-section-label">
+                  <i
+                    className={
+                      data.linked.media_type === 'manga'
+                        ? 'ti ti-book-2'
+                        : 'ti ti-movie'
+                    }
+                  />
+                  <span>
+                    {data.linked.media_type === 'manga'
+                      ? 'Связанная манга'
+                      : 'Связанное аниме'}
+                  </span>
                 </div>
-                {data.linked.kind && (
+                <div className="mx-entity-facts">
                   <div className="mx-entity-meta-line">
-                    <span className="mx-entity-meta-label">Тип</span>
-                    <span>{data.linked.kind}</span>
+                    <span className="mx-entity-meta-label">Название</span>
+                    <span>{data.linked.name}</span>
                   </div>
-                )}
-                {data.linked.status && (
-                  <div className="mx-entity-meta-line">
-                    <span className="mx-entity-meta-label">Статус</span>
-                    <span>
-                      {LINKED_STATUS_MAP[data.linked.status] ||
-                        data.linked.status}
-                    </span>
-                  </div>
-                )}
-                {data.linked.aired_on && (
-                  <div className="mx-entity-meta-line">
-                    <span className="mx-entity-meta-label">Год</span>
-                    <span>{data.linked.aired_on.slice(0, 4)}</span>
-                  </div>
-                )}
-                {data.linked.score && Number(data.linked.score) > 0 && (
-                  <div className="mx-entity-meta-line">
-                    <span className="mx-entity-meta-label">Оценка</span>
-                    <span className="mx-entity-score">
-                      <i className="ti ti-star-filled" />
-                      {data.linked.score}
-                    </span>
-                  </div>
-                )}
+                  {data.linked.kind && (
+                    <div className="mx-entity-meta-line">
+                      <span className="mx-entity-meta-label">Тип</span>
+                      <span>{data.linked.kind}</span>
+                    </div>
+                  )}
+                  {data.linked.status && (
+                    <div className="mx-entity-meta-line">
+                      <span className="mx-entity-meta-label">Статус</span>
+                      <span>
+                        {LINKED_STATUS_MAP[data.linked.status] ||
+                          data.linked.status}
+                      </span>
+                    </div>
+                  )}
+                  {data.linked.aired_on && (
+                    <div className="mx-entity-meta-line">
+                      <span className="mx-entity-meta-label">Год</span>
+                      <span>{data.linked.aired_on.slice(0, 4)}</span>
+                    </div>
+                  )}
+                  {data.linked.score && Number(data.linked.score) > 0 && (
+                    <div className="mx-entity-meta-line">
+                      <span className="mx-entity-meta-label">Оценка</span>
+                      <span className="mx-entity-score">
+                        <i className="ti ti-star-filled" />
+                        {data.linked.score}
+                      </span>
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
 
             {sortedScores.length > 0 && maxScoreVal > 0 && (
               <div className="mx-entity-sidebar-card">
@@ -515,8 +530,14 @@ export function TopicReaderModal({
           {showBodyCard && (
             <article className="mx-entity-card">
               <div className="mx-entity-section-label">
-                <i className="ti ti-file-text" />
-                <span>Содержание</span>
+                <i
+                  className={
+                    hasEmbeddedCatalog ? 'ti ti-info-circle' : 'ti ti-file-text'
+                  }
+                />
+                <span>
+                  {hasEmbeddedCatalog ? 'Информация о тайтле' : 'Содержание'}
+                </span>
               </div>
               <RichHtmlContent
                 html={data.body_html}
@@ -600,10 +621,18 @@ export function TopicReaderModal({
               <div className="mx-topic-composer-actions">
                 <button
                   type="submit"
-                  className="mx-entity-retry-btn"
+                  className="mx-enrich-cta"
+                  style={{ height: 36, padding: '0 16px' }}
                   disabled={submittingComment || !commentText.trim()}
                 >
-                  {submittingComment ? 'Отправка…' : 'Написать'}
+                  <i
+                    className={
+                      submittingComment
+                        ? 'ti ti-loader-2 mx-spin-icon'
+                        : 'ti ti-send'
+                    }
+                  />
+                  <span>{submittingComment ? 'Отправка…' : 'Отправить'}</span>
                 </button>
               </div>
             </form>

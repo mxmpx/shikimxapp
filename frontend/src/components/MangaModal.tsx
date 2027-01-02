@@ -15,8 +15,8 @@ import { MangaChapterItem, fetchMangaChapters } from '../api/mangaReader'
 import { AnimeLightbox } from './anime_modal/AnimeLightbox'
 import { AnimeCharacters } from './anime_modal/AnimeCharacters'
 import { AnimeRelatedTimeline } from './anime_modal/AnimeRelatedTimeline'
-import { ShikimoriIcon, MalIcon, SectionLabel, Pill } from './AnimeModalIcons'
-import { SafeImage } from './SafeImage'
+import { ShikimoriIcon, MalIcon, SectionLabel } from './AnimeModalIcons'
+import { SafeImage, normalizeReliableSrc } from './SafeImage'
 import { sanitizeHtml } from '../utils/sanitizeHtml'
 import { isEditableEventTarget } from '../utils/keyboard'
 import { useEntityModal } from '../context/ModalStackContext'
@@ -231,7 +231,7 @@ export function MangaModal({ mangaId, onClose, footer }: MangaModalProps) {
   const posterSrc =
     !manga?.image || /missing_(?:original|preview)/i.test(manga.image)
       ? posterFallback
-      : manga.image
+      : normalizeReliableSrc(manga.image)
   const shikiScore =
     manga?.score && manga.score !== '—' ? String(manga.score) : '—'
   const shikiUrl =
@@ -269,21 +269,20 @@ export function MangaModal({ mangaId, onClose, footer }: MangaModalProps) {
         title="Закрыть (Esc)"
         style={{
           position: 'absolute',
-          top: 18,
-          right: 28,
-          width: 44,
-          height: 44,
-          borderRadius: '50%',
-          background: 'var(--subtle-bg)',
-          border: '1px solid var(--border-subtle)',
-          color: 'var(--text-muted)',
+          top: 'calc(var(--header-height, 56px) + 14px)',
+          left: 'max(var(--site-gutter, 32px), calc((100% - var(--site-max-width, 1400px)) / 2 + var(--site-gutter, 32px)))',
+          width: 36,
+          height: 36,
+          borderRadius: 8,
+          background: 'rgba(17, 18, 23, 0.64)',
+          border: '1px solid rgba(255, 255, 255, 0.12)',
+          color: 'var(--text-secondary)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           cursor: 'pointer',
           zIndex: 60,
           backdropFilter: 'blur(12px)',
-          boxShadow: '0 4px 16px rgba(0, 0, 0, 0.25)',
           transition:
             'background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease',
         }}
@@ -300,7 +299,7 @@ export function MangaModal({ mangaId, onClose, footer }: MangaModalProps) {
       </button>
 
       <div
-        className="modal-unified-scroll custom-scroll"
+        className="modal-unified-scroll custom-scroll has-floating-close"
         style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden' }}
       >
         {loading ? (
@@ -456,8 +455,8 @@ export function MangaModal({ mangaId, onClose, footer }: MangaModalProps) {
               <div
                 style={{
                   display: 'flex',
-                  alignItems: 'center',
-                  gap: 7,
+                  alignItems: 'stretch',
+                  gap: 8,
                   padding: '2px 0',
                 }}
               >
@@ -468,17 +467,22 @@ export function MangaModal({ mangaId, onClose, footer }: MangaModalProps) {
                   title={`Shikimori: ${shikiScore}`}
                   style={{
                     flex: 1,
-                    display: 'flex',
+                    minHeight: 36,
+                    height: 36,
+                    boxSizing: 'border-box',
+                    display: 'inline-flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    gap: 5,
-                    padding: '6px 8px',
-                    borderRadius: 9,
+                    gap: 6,
+                    padding: '0 10px',
+                    borderRadius: 10,
                     background: '#ffffff',
                     color: '#111217',
-                    fontSize: 13,
+                    fontSize: 13.5,
                     fontWeight: 700,
+                    fontVariantNumeric: 'tabular-nums',
                     textDecoration: 'none',
+                    border: '1px solid rgba(255, 255, 255, 0.14)',
                     boxShadow: '0 2px 8px rgba(0, 0, 0, 0.25)',
                   }}
                 >
@@ -492,14 +496,18 @@ export function MangaModal({ mangaId, onClose, footer }: MangaModalProps) {
                   title="Открыть на MyAnimeList"
                   style={{
                     flex: 1,
-                    display: 'flex',
+                    minHeight: 36,
+                    height: 36,
+                    boxSizing: 'border-box',
+                    display: 'inline-flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    padding: '6px 8px',
-                    borderRadius: 9,
+                    padding: '0 10px',
+                    borderRadius: 10,
                     background: '#2e51a2',
                     color: '#ffffff',
                     textDecoration: 'none',
+                    border: '1px solid rgba(255, 255, 255, 0.14)',
                     boxShadow: '0 2px 8px rgba(0, 0, 0, 0.25)',
                   }}
                 >
@@ -604,68 +612,67 @@ export function MangaModal({ mangaId, onClose, footer }: MangaModalProps) {
                 >
                   {title}
                 </h1>
-                {manga.name &&
-                  manga.russian &&
-                  manga.name !== manga.russian && (
-                    <div
-                      style={{
-                        color: 'var(--text-secondary)',
-                        fontSize: 13.5,
-                        marginTop: 4,
-                        fontWeight: 500,
-                      }}
-                    >
-                      {manga.name}
-                    </div>
-                  )}
-                <div className="mx-compact-meta-row">
-                  <span className="mx-compact-meta-pill">
-                    {formatKind(manga.kind, isRanobe ? 'Ранобэ' : 'Манга')}
-                  </span>
-                  {manga.status && (
+                <div
+                  className="mx-anime-sub-row"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: '6px 10px',
+                    marginTop: 6,
+                  }}
+                >
+                  {manga.name &&
+                    manga.russian &&
+                    manga.name !== manga.russian && (
+                      <span
+                        style={{
+                          color: 'var(--text-secondary)',
+                          fontSize: 13.5,
+                          fontWeight: 500,
+                          marginRight: 2,
+                        }}
+                      >
+                        {manga.name}
+                      </span>
+                    )}
+                  <div className="mx-compact-meta-row" style={{ marginTop: 0 }}>
                     <span className="mx-compact-meta-pill">
-                      {formatStatus(manga.status)}
+                      {formatKind(manga.kind, isRanobe ? 'Ранобэ' : 'Манга')}
                     </span>
-                  )}
-                  {totalVolumes > 0 && (
-                    <span className="mx-compact-meta-pill">
-                      {totalVolumes} том.
-                    </span>
-                  )}
-                  {totalChapters > 0 && (
-                    <span className="mx-compact-meta-pill">
-                      {totalChapters} гл.
-                    </span>
-                  )}
-                  {(() => {
-                    const rawDate = String(
-                      manga.aired_on_formatted || manga.aired_on || ''
-                    )
-                    const yearMatch = rawDate.match(/\b(19|20)\d{2}\b/)?.[0]
-                    return yearMatch ? (
-                      <span className="mx-compact-meta-pill">{yearMatch}</span>
-                    ) : null
-                  })()}
-                  {manga.publishers && manga.publishers.length > 0 && (
-                    <span className="mx-compact-meta-pill is-accent">
-                      {manga.publishers[0]}
-                    </span>
-                  )}
-                </div>
-                {manga.genres && manga.genres.length > 0 && (
-                  <div
-                    style={{
-                      display: 'flex',
-                      flexWrap: 'wrap',
-                      gap: 5,
-                      marginTop: 8,
-                    }}
-                  >
-                    {manga.genres.slice(0, 8).map((g) => (
-                      <Pill key={g}>{g}</Pill>
-                    ))}
+                    {manga.status && (
+                      <span className="mx-compact-meta-pill">
+                        {formatStatus(manga.status)}
+                      </span>
+                    )}
+                    {totalVolumes > 0 && (
+                      <span className="mx-compact-meta-pill">
+                        {totalVolumes} том.
+                      </span>
+                    )}
+                    {totalChapters > 0 && (
+                      <span className="mx-compact-meta-pill">
+                        {totalChapters} гл.
+                      </span>
+                    )}
+                    {(() => {
+                      const rawDate = String(
+                        manga.aired_on_formatted || manga.aired_on || ''
+                      )
+                      const yearMatch = rawDate.match(/\b(19|20)\d{2}\b/)?.[0]
+                      return yearMatch ? (
+                        <span className="mx-compact-meta-pill">
+                          {yearMatch}
+                        </span>
+                      ) : null
+                    })()}
+                    {manga.publishers && manga.publishers.length > 0 && (
+                      <span className="mx-compact-meta-pill is-accent">
+                        {manga.publishers[0]}
+                      </span>
+                    )}
                   </div>
-                )}
+                </div>
               </div>
 
               {/* ── Section Tabs ── */}
@@ -800,9 +807,40 @@ export function MangaModal({ mangaId, onClose, footer }: MangaModalProps) {
                         padding: '18px 20px',
                       }}
                     >
-                      <SectionLabel icon="ti ti-align-left">
-                        Описание сюжета
-                      </SectionLabel>
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 12,
+                          marginBottom: 10,
+                        }}
+                      >
+                        <SectionLabel
+                          icon="ti ti-align-left"
+                          style={{ marginBottom: 0 }}
+                        >
+                          Описание сюжета
+                        </SectionLabel>
+                        {plainDescription.length > 260 && (
+                          <button
+                            type="button"
+                            onClick={() => setShowFullDesc(!showFullDesc)}
+                            className="mx-section-link"
+                          >
+                            <span>
+                              {showFullDesc ? 'Свернуть' : 'Читать полностью'}
+                            </span>
+                            <i
+                              className={
+                                showFullDesc
+                                  ? 'ti ti-chevron-up'
+                                  : 'ti ti-chevron-down'
+                              }
+                            />
+                          </button>
+                        )}
+                      </div>
                       <div
                         style={{
                           color: 'var(--text-muted)',
@@ -820,41 +858,6 @@ export function MangaModal({ mangaId, onClose, footer }: MangaModalProps) {
                         }}
                         dangerouslySetInnerHTML={{ __html: safeDescription }}
                       />
-                      {plainDescription.length > 260 && (
-                        <button
-                          type="button"
-                          onClick={() => setShowFullDesc(!showFullDesc)}
-                          className="touch-btn"
-                          style={{
-                            marginTop: 10,
-                            background: 'rgba(var(--accent-rgb), 0.08)',
-                            border: '1px solid rgba(var(--accent-rgb), 0.2)',
-                            borderRadius: 8,
-                            color: 'var(--accent)',
-                            fontSize: 12.5,
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                            padding: '7px 14px',
-                            minHeight: 36,
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 6,
-                          }}
-                        >
-                          <i
-                            className={
-                              showFullDesc
-                                ? 'ti ti-chevron-up'
-                                : 'ti ti-chevron-down'
-                            }
-                          />
-                          <span>
-                            {showFullDesc
-                              ? 'Свернуть описание'
-                              : 'Читать полностью'}
-                          </span>
-                        </button>
-                      )}
                     </div>
                   )}
 
@@ -871,7 +874,7 @@ export function MangaModal({ mangaId, onClose, footer }: MangaModalProps) {
                     }}
                   >
                     <SectionLabel icon="ti ti-info-circle">
-                      ИНФОРМАЦИЯ О ТАЙТЛЕ
+                      Информация о тайтле
                     </SectionLabel>
                     <div
                       style={{
@@ -930,6 +933,39 @@ export function MangaModal({ mangaId, onClose, footer }: MangaModalProps) {
                         )}
                       </div>
                     </div>
+                    {manga.genres && manga.genres.length > 0 && (
+                      <div
+                        style={{
+                          marginTop: 14,
+                          paddingTop: 14,
+                          borderTop: '1px solid rgba(255,255,255,0.06)',
+                        }}
+                      >
+                        <div
+                          style={{
+                            color: 'var(--text-dim)',
+                            fontSize: 12,
+                            marginBottom: 8,
+                            fontWeight: 600,
+                          }}
+                        >
+                          Жанры
+                        </div>
+                        <div
+                          style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}
+                        >
+                          {manga.genres.map((g) => (
+                            <span
+                              key={g}
+                              className="mx-genre-pill"
+                              style={{ cursor: 'default' }}
+                            >
+                              {g}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
@@ -939,7 +975,7 @@ export function MangaModal({ mangaId, onClose, footer }: MangaModalProps) {
                 <div className="mx-detail-tab-panel">
                   <AnimeCharacters
                     characters={manga.characters}
-                    title="ПЕРСОНАЖИ"
+                    title="Персонажи"
                   />
                 </div>
               )}

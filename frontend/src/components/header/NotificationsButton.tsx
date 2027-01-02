@@ -243,8 +243,9 @@ export const NotificationsButton: React.FC<NotificationsButtonProps> = ({
             style={{
               position: 'fixed',
               top: 'calc(var(--header-height, 56px) + 8px)',
-              right: 'var(--page-gutter, 24px)',
-              width: 'min(350px, calc(100vw - 24px))',
+              right:
+                'max(var(--site-gutter, 32px), calc((100vw - var(--site-max-width, 1400px)) / 2 + var(--site-gutter, 32px)))',
+              width: 'min(360px, calc(100vw - 24px))',
               maxHeight: 'min(440px, calc(100dvh - 88px))',
               display: 'flex',
               flexDirection: 'column',

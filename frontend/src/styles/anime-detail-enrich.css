@@ -358,16 +358,23 @@
 }
 
 .mx-anime-hero-backdrop {
-  position: relative;
-  width: calc(100% + 96px);
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 0;
   height: clamp(520px, 68vh, 760px);
   overflow: hidden;
-  margin: calc(-1 * (var(--header-height, 56px) + 20px)) -48px -320px;
   pointer-events: none;
   user-select: none;
+  will-change: opacity;
 }
 
-.mx-anime-hero-backdrop + .modal-columns-layout {
+.modal-unified-scroll.has-hero-backdrop {
+  padding-top: calc(clamp(520px, 68vh, 760px) - 320px);
+}
+
+.modal-unified-scroll.has-hero-backdrop .modal-columns-layout {
   position: relative;
   z-index: 2;
 }
@@ -399,13 +406,27 @@
   );
 }
 
+.mx-anime-hero-clearlogo-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: clamp(520px, 68vh, 760px);
+  pointer-events: none;
+  user-select: none;
+  z-index: 1;
+}
+
 .mx-anime-hero-clearlogo {
   position: absolute;
-  right: 72px;
-  bottom: 332px;
+  right: max(
+    var(--site-gutter, 32px),
+    calc((100% - var(--site-max-width, 1400px)) / 2 + var(--site-gutter, 32px))
+  );
+  bottom: 300px;
   max-height: min(
     132px,
-    calc(100% - 332px - var(--header-height, 56px) - 16px)
+    calc(100% - 300px - var(--header-height, 56px) - 16px)
   );
   max-width: 440px;
   width: auto;
@@ -423,9 +444,11 @@
 
 @media (width <= 900px) {
   .mx-anime-hero-backdrop {
-    width: calc(100% + 32px);
     height: 230px;
-    margin: calc(-1 * (var(--header-height, 56px) + 12px)) -16px -48px;
+  }
+
+  .modal-unified-scroll.has-hero-backdrop {
+    padding-top: 182px;
   }
 
   .mx-anime-hero-clearlogo {
@@ -795,22 +818,56 @@
 .mx-anime-comments-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
 }
 
 .mx-anime-comment-item {
-  padding: 11px 13px;
-  border-radius: 12px;
-  background: rgb(255 255 255 / 2.5%);
+  padding: 14px 2px;
+  border-bottom: 1px solid rgb(255 255 255 / 6%);
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.mx-anime-comment-item:first-child {
+  padding-top: 6px;
+}
+
+.mx-anime-comment-item:last-child {
+  border-bottom: none;
+  padding-bottom: 2px;
+}
+
+.mx-anime-comment-avatar-btn {
+  display: inline-flex;
+  padding: 0;
+  margin: 1px 0 0;
+  border: none;
+  background: none;
+  border-radius: 999px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.mx-anime-comment-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  object-fit: cover;
   border: 1px solid var(--card-border);
+  display: block;
+}
+
+.mx-anime-comment-content {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 4px;
 }
 
 .mx-anime-comment-meta {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 8px;
   flex-wrap: wrap;
 }
@@ -818,13 +875,12 @@
 .mx-anime-comment-author {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
   padding: 0;
   border: none;
   background: none;
   color: var(--text-primary);
-  font-size: 12.5px;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
 }
 
@@ -832,35 +888,51 @@
   color: var(--accent);
 }
 
-.mx-anime-comment-avatar {
-  width: 24px;
-  height: 24px;
-  border-radius: 999px;
-  object-fit: cover;
-  border: 1px solid var(--card-border);
-  flex-shrink: 0;
-}
-
 .mx-anime-comment-date {
-  margin-left: auto;
   font-size: 12px;
   color: var(--text-dim);
 }
 
 .mx-anime-comment-body {
-  font-size: 13px;
-  line-height: 1.6;
+  font-size: 13.5px;
+  line-height: 1.58;
   color: var(--text-secondary);
   overflow-wrap: anywhere;
+}
+
+.mx-rich-html img.smiley,
+.mx-rich-html img[src*='smileys'] {
+  display: inline-block;
+  vertical-align: middle;
+  height: 26px;
+  width: auto;
+  margin: 0 4px;
+  border-radius: 6px;
+  border: none;
+}
+
+.mx-rich-html .b-image .marker {
+  display: none;
+}
+
+.mx-rich-html .b-image img {
+  display: block;
+  max-width: min(320px, 100%);
+  max-height: 280px;
+  width: auto;
+  height: auto;
+  border-radius: 10px;
+  border: 1px solid var(--card-border);
+  object-fit: contain;
 }
 
 /* ── Rich HTML YouTube / Video Preview Card (.b-video -> .mx-yt-card) ── */
 .mx-rich-html .mx-yt-card {
   display: inline-flex;
   flex-direction: column;
-  width: min(340px, 100%);
-  margin: 8px 8px 8px 0;
-  border-radius: 12px;
+  width: min(300px, 100%);
+  margin: 6px 8px 4px 0;
+  border-radius: 10px;
   overflow: hidden;
   border: 1px solid var(--card-border);
   background: rgb(15 17 26 / 85%);

@@ -30,19 +30,20 @@ export function AppHeader({
       className="app-header-mx2"
       style={{
         height: 'var(--header-height, 56px)',
-        padding: '0 var(--page-gutter, 24px)',
       }}
     >
-      <NavigationTabs activeTab={activeTab} setActiveTab={setActiveTab} />
-      <SearchBar onOpenAnime={onOpenAnime} onOpenManga={onOpenManga} />
-      <UserMenu
-        userProfile={userProfile}
-        activeTab={activeTab}
-        setActiveTab={setActiveTab}
-        onOpenAnime={onOpenAnime}
-        onOpenStats={onOpenStats}
-        onOpenSettings={onOpenSettings}
-      />
+      <div className="app-header-inner">
+        <NavigationTabs activeTab={activeTab} setActiveTab={setActiveTab} />
+        <SearchBar onOpenAnime={onOpenAnime} onOpenManga={onOpenManga} />
+        <UserMenu
+          userProfile={userProfile}
+          activeTab={activeTab}
+          setActiveTab={setActiveTab}
+          onOpenAnime={onOpenAnime}
+          onOpenStats={onOpenStats}
+          onOpenSettings={onOpenSettings}
+        />
+      </div>
     </header>
   )
 }

@@ -4,6 +4,7 @@ import { fetchCritiques } from '../api/client'
 import { decodeHtmlEntities } from '../utils/formatters'
 import { useEntityModal } from '../context/ModalStackContext'
 import { POSTER_PLACEHOLDER } from '../utils/placeholders'
+import { SafeImage } from '../components/SafeImage'
 
 interface CritiquesViewProps {
   onOpenAnime: (id: number) => void
@@ -189,6 +190,14 @@ export function CritiquesView({
                   : null
               const linkedTitle = c.linked?.russian || c.linked?.name || ''
               const animeImg = c.image || ''
+              const linkedFallback = linkedAnimeId
+                ? `/api/poster_fallback/anime/${linkedAnimeId}`
+                : linkedMangaId
+                  ? `/api/poster_fallback/manga/${linkedMangaId}`
+                  : POSTER_PLACEHOLDER
+              const posterSrc =
+                animeImg ||
+                (linkedAnimeId || linkedMangaId ? linkedFallback : '')
               return (
                 <div
                   key={c.id}
@@ -211,7 +220,7 @@ export function CritiquesView({
                   }}
                 >
                   {/* Anime / Manga Poster (if present) */}
-                  {animeImg && (
+                  {posterSrc && (
                     <div
                       onClick={() => {
                         if (linkedAnimeId) onOpenAnime(linkedAnimeId)
@@ -232,17 +241,10 @@ export function CritiquesView({
                         border: '1px solid rgba(255, 255, 255, 0.08)',
                       }}
                     >
-                      <img
-                        src={animeImg}
+                      <SafeImage
+                        src={posterSrc}
+                        fallbackSrc={linkedFallback}
                         alt=""
-                        loading="lazy"
-                        decoding="async"
-                        onError={(e) => {
-                          const target = e.currentTarget as HTMLImageElement
-                          if (target.src !== POSTER_PLACEHOLDER) {
-                            target.src = POSTER_PLACEHOLDER
-                          }
-                        }}
                         style={{
                           width: '100%',
                           height: '100%',
@@ -354,27 +356,12 @@ export function CritiquesView({
 
                       <button
                         type="button"
+                        className="mx-section-link"
                         onClick={() => openTopic(c.id, 'Рецензия')}
                         aria-label={`Читать рецензию: ${c.title || 'рецензия'}`}
-                        style={{
-                          fontSize: 12,
-                          fontWeight: 600,
-                          color: 'var(--accent)',
-                          textDecoration: 'none',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 6,
-                          flexShrink: 0,
-                          padding: '6px 12px',
-                          borderRadius: 6,
-                          border: 0,
-                          cursor: 'pointer',
-                          background: 'rgba(var(--accent-rgb), 0.08)',
-                          minHeight: 32,
-                        }}
                       >
-                        Читать рецензию{' '}
-                        <i className="ti ti-book" style={{ fontSize: 12 }} />
+                        <span>Читать рецензию</span>
+                        <i className="ti ti-chevron-right" />
                       </button>
                     </div>
 

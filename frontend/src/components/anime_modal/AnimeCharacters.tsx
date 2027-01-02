@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import { SectionLabel } from '../AnimeModalIcons'
 import { useEntityModal } from '../../context/ModalStackContext'
 import { CharacterItem } from '../../types/anime'
@@ -17,12 +17,11 @@ interface AnimeCharactersProps {
 
 export function AnimeCharacters({
   characters,
-  title = 'ПЕРСОНАЖИ И СЭЙЮ',
+  title = 'Персонажи и сэйю',
 }: AnimeCharactersProps) {
   const { openCharacter } = useEntityModal()
   const [hoveredCard, setHoveredCard] = useState<number | null>(null)
   const charHover = useHoverPopover<CharacterHoverItem>()
-  const stripRef = useRef<HTMLDivElement>(null)
 
   const sortedCharacters = useMemo(() => {
     if (!characters || characters.length === 0) return []
@@ -32,53 +31,6 @@ export function AnimeCharacters({
       return aMain - bMain
     })
   }, [characters])
-
-  useEffect(() => {
-    const el = stripRef.current
-    if (!el) return
-
-    let targetLeft = el.scrollLeft
-    let rafId: number | null = null
-
-    const animateWheel = () => {
-      const diff = targetLeft - el.scrollLeft
-      if (Math.abs(diff) < 0.8) {
-        el.scrollLeft = targetLeft
-        rafId = null
-        return
-      }
-      el.scrollLeft += diff * 0.2
-      rafId = window.requestAnimationFrame(animateWheel)
-    }
-
-    const onNativeWheel = (e: WheelEvent) => {
-      if (el.scrollWidth <= el.clientWidth) return
-      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
-        const maxLeft = el.scrollWidth - el.clientWidth
-        const atStart = el.scrollLeft <= 1 && e.deltaY < 0
-        const atEnd = el.scrollLeft >= maxLeft - 1 && e.deltaY > 0
-        if (!atStart && !atEnd) {
-          e.preventDefault()
-          if (rafId === null) {
-            targetLeft = el.scrollLeft
-          }
-          targetLeft = Math.max(
-            0,
-            Math.min(maxLeft, targetLeft + e.deltaY * 1.15)
-          )
-          if (rafId === null) {
-            rafId = window.requestAnimationFrame(animateWheel)
-          }
-        }
-      }
-    }
-
-    el.addEventListener('wheel', onNativeWheel, { passive: false })
-    return () => {
-      el.removeEventListener('wheel', onNativeWheel)
-      if (rafId !== null) window.cancelAnimationFrame(rafId)
-    }
-  }, [sortedCharacters.length])
 
   if (sortedCharacters.length === 0) {
     return null
@@ -130,20 +82,15 @@ export function AnimeCharacters({
       </div>
 
       <div
-        ref={stripRef}
-        tabIndex={0}
         role="region"
         aria-label="Персонажи и сэйю"
         style={{
-          display: 'flex',
-          gap: 14,
-          overflowX: 'auto',
+          display: 'grid',
+          gridTemplateColumns:
+            'repeat(auto-fill, minmax(min(134px, 100%), 1fr))',
+          gap: 12,
           maxWidth: '100%',
           minWidth: 0,
-          WebkitOverflowScrolling: 'touch',
-          scrollbarWidth: 'thin',
-          padding: '8px 4px 12px 4px',
-          outline: 'none',
         }}
       >
         {sortedCharacters.map((char) => {
@@ -161,9 +108,10 @@ export function AnimeCharacters({
               aria-label={`Открыть карточку персонажа ${char.name}`}
               className="character-card reveal-item"
               style={{
-                flexShrink: 0,
-                width: 130,
-                borderRadius: 16,
+                width: '100%',
+                minWidth: 0,
+                boxSizing: 'border-box',
+                borderRadius: 14,
                 padding: '16px 12px',
                 display: 'flex',
                 flexDirection: 'column',

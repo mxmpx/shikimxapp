@@ -6,6 +6,7 @@ import {
   fetchYoutubeTrailer,
 } from '../../api/googleWorkspace'
 import { ShikimoriIcon, KinopoiskIcon, MalIcon } from '../AnimeModalIcons'
+import { normalizeReliableSrc } from '../SafeImage'
 
 interface AnimeSidebarHeaderProps {
   animeId: number
@@ -141,7 +142,7 @@ export const AnimeSidebarHeader: React.FC<AnimeSidebarHeaderProps> = ({
           src={
             !image || /missing_(?:original|preview)/i.test(image)
               ? `/api/poster_fallback/anime/${animeId}`
-              : image
+              : normalizeReliableSrc(image)
           }
           alt={title}
           loading="eager"

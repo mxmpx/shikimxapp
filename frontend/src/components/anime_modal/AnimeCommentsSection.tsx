@@ -202,37 +202,56 @@ export function AnimeCommentsSection({
             const dt = formatCommentDate(c.created_at)
             return (
               <article key={c.id} className="mx-anime-comment-item">
-                <div className="mx-anime-comment-meta">
-                  {c.user ? (
-                    <button
-                      type="button"
-                      className="mx-anime-comment-author"
-                      onClick={() => openUser(c.user!.id)}
-                    >
-                      <SafeImage
-                        src={c.user.avatar || AVATAR_PLACEHOLDER}
-                        fallbackSrc={AVATAR_PLACEHOLDER}
-                        alt=""
-                        className="mx-anime-comment-avatar"
-                      />
-                      <span>{c.user.nickname}</span>
-                    </button>
-                  ) : (
-                    <span className="mx-anime-comment-author">
-                      Пользователь
-                    </span>
-                  )}
-                  {c.is_offtopic && (
-                    <span className="mx-enrich-pill">Оффтоп</span>
-                  )}
-                  {dt.label && (
-                    <span className="mx-anime-comment-date" title={dt.title}>
-                      {dt.label}
-                    </span>
-                  )}
-                </div>
-                <div className="mx-anime-comment-body">
-                  <RichHtmlContent html={c.body_html} />
+                {c.user ? (
+                  <button
+                    type="button"
+                    className="mx-anime-comment-avatar-btn"
+                    onClick={() => openUser(c.user!.id)}
+                    aria-label={c.user.nickname}
+                  >
+                    <SafeImage
+                      src={c.user.avatar || AVATAR_PLACEHOLDER}
+                      fallbackSrc={AVATAR_PLACEHOLDER}
+                      alt=""
+                      className="mx-anime-comment-avatar"
+                    />
+                  </button>
+                ) : (
+                  <span className="mx-anime-comment-avatar-btn">
+                    <SafeImage
+                      src={AVATAR_PLACEHOLDER}
+                      alt=""
+                      className="mx-anime-comment-avatar"
+                    />
+                  </span>
+                )}
+                <div className="mx-anime-comment-content">
+                  <div className="mx-anime-comment-meta">
+                    {c.user ? (
+                      <button
+                        type="button"
+                        className="mx-anime-comment-author"
+                        onClick={() => openUser(c.user!.id)}
+                      >
+                        {c.user.nickname}
+                      </button>
+                    ) : (
+                      <span className="mx-anime-comment-author">
+                        Пользователь
+                      </span>
+                    )}
+                    {dt.label && (
+                      <span className="mx-anime-comment-date" title={dt.title}>
+                        {dt.label}
+                      </span>
+                    )}
+                    {c.is_offtopic && (
+                      <span className="mx-enrich-pill">Оффтоп</span>
+                    )}
+                  </div>
+                  <div className="mx-anime-comment-body">
+                    <RichHtmlContent html={c.body_html} />
+                  </div>
                 </div>
               </article>
             )

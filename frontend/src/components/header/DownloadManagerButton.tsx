@@ -193,7 +193,8 @@ export const DownloadManagerButton: React.FC = () => {
             style={{
               position: 'fixed',
               top: 'calc(var(--header-height, 56px) + 8px)',
-              right: 'var(--page-gutter, 24px)',
+              right:
+                'max(var(--site-gutter, 32px), calc((100vw - var(--site-max-width, 1400px)) / 2 + var(--site-gutter, 32px)))',
               width: 'min(360px, calc(100vw - 24px))',
               maxHeight: 'min(460px, calc(100dvh - 88px))',
               display: 'flex',

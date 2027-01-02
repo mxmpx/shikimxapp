@@ -20,6 +20,7 @@ import { AnimeEnrichBlocks } from './anime_modal/AnimeEnrichBlocks'
 import { AnimeSidebarHeader } from './anime_modal/AnimeSidebarHeader'
 import { AnimeThemesSection } from './anime_modal/AnimeThemesSection'
 import { AnimeScreenshotsGallery } from './anime_modal/AnimeScreenshotsGallery'
+import { normalizeReliableSrc } from './SafeImage'
 import { AnimeRelatedTimeline } from './anime_modal/AnimeRelatedTimeline'
 import { formatKind, formatRating, formatStatus } from '../utils/formatters'
 
@@ -211,6 +212,7 @@ export function AnimeModal({
   }, [mini])
 
   const scrollRef = useRef<HTMLDivElement>(null)
+  const backdropRef = useRef<HTMLDivElement>(null)
 
   const hasHeroBanner = Boolean(
     !mini && (artwork?.backdrop_image || artwork?.banner_image)
@@ -221,16 +223,22 @@ export function AnimeModal({
     if (!hasHeroBanner) {
       document.body.classList.remove('hero-banner-scrolled')
     }
+    if (backdropRef.current) backdropRef.current.style.opacity = '1'
     return () => {
       document.body.classList.remove('has-hero-banner', 'hero-banner-scrolled')
     }
-  }, [hasHeroBanner])
+  }, [hasHeroBanner, animeId])
 
-  // Scroll handler for adaptive header
+  // Scroll handler for adaptive header and fixed hero fade
   const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
     const el = e.currentTarget
+    const st = el.scrollTop
     if (hasHeroBanner) {
-      document.body.classList.toggle('hero-banner-scrolled', el.scrollTop > 260)
+      document.body.classList.toggle('hero-banner-scrolled', st > 260)
+      if (backdropRef.current) {
+        const fade = Math.max(0, Math.min(1, 1 - (st - 60) / 340))
+        backdropRef.current.style.opacity = String(fade)
+      }
     }
   }
 
@@ -555,20 +563,26 @@ export function AnimeModal({
       : anime.screenshots || []
 
   // Fullscreen Gallery for Lightbox
+  const cachedPosterUrl = normalizeReliableSrc(anime.image || '')
   const galleryItems = [
     {
       id: 'poster',
       type: 'poster' as const,
       title: 'Обложка тайтла',
-      url: anime.image,
-      thumb: anime.image,
+      url: cachedPosterUrl,
+      thumb: cachedPosterUrl,
     },
     ...effectiveScreenshots.map((url, idx) => ({
       id: `screenshot-${idx}`,
       type: 'screenshot' as const,
       title: `Кадр ${idx + 1}`,
-      url,
-      thumb: url,
+      url: normalizeReliableSrc(url),
+      thumb: normalizeReliableSrc(
+        url.replace(
+          '/system/screenshots/original/',
+          '/system/screenshots/x332/'
+        )
+      ),
     })),
   ]
 
@@ -641,7 +655,7 @@ export function AnimeModal({
         style={{
           position: 'absolute',
           top: 'calc(var(--header-height, 56px) + 14px)',
-          right: 20,
+          left: 'max(var(--site-gutter, 32px), calc((100% - var(--site-max-width, 1400px)) / 2 + var(--site-gutter, 32px)))',
           width: 36,
           height: 36,
           borderRadius: 8,
@@ -669,149 +683,159 @@ export function AnimeModal({
         <i className="ti ti-x" style={{ fontSize: 16 }} />
       </button>
 
+      {/* ════════════ FIXED HERO BACKDROP (BEHIND SCROLL) ════════════ */}
+      {(artwork?.backdrop_image || artwork?.banner_image) && (
+        <div
+          ref={backdropRef}
+          className="mx-anime-hero-backdrop"
+          aria-hidden="true"
+        >
+          <img
+            src={artwork.backdrop_image || artwork.banner_image}
+            alt=""
+            className={`mx-anime-hero-backdrop-img ${backdropLoaded ? 'is-loaded' : ''}`}
+            loading="eager"
+            decoding="async"
+            fetchPriority="high"
+            referrerPolicy="no-referrer"
+            onLoad={() => setBackdropLoaded(true)}
+          />
+          <div className="mx-anime-hero-backdrop-fade" />
+        </div>
+      )}
+
       {/* ════════════ UNIFIED SCROLL CONTAINER (FULL AREA) ════════════ */}
       <div
         ref={scrollRef}
         onScroll={handleScroll}
-        className="modal-unified-scroll"
+        className={`modal-unified-scroll ${hasHeroBanner ? 'has-hero-backdrop' : 'has-floating-close'}`}
         style={{
           flex: 1,
           overflowY: 'auto',
           overflowX: 'hidden',
+          position: 'relative',
+          zIndex: 1,
         }}
       >
-        {(artwork?.backdrop_image || artwork?.banner_image) && (
-          <div className="mx-anime-hero-backdrop" aria-hidden="true">
+        {hasHeroBanner && artwork?.clearlogo && (
+          <div className="mx-anime-hero-clearlogo-layer" aria-hidden="true">
             <img
-              src={artwork.backdrop_image || artwork.banner_image}
-              alt=""
-              className={`mx-anime-hero-backdrop-img ${backdropLoaded ? 'is-loaded' : ''}`}
+              key={artwork.clearlogo}
+              src={artwork.clearlogo}
+              alt={title}
+              className={`mx-anime-hero-clearlogo ${logoLoaded ? 'is-loaded' : ''}`}
               loading="eager"
               decoding="async"
               fetchPriority="high"
               referrerPolicy="no-referrer"
-              onLoad={() => setBackdropLoaded(true)}
-            />
-            <div className="mx-anime-hero-backdrop-fade" />
-            {artwork.clearlogo && (
-              <img
-                key={artwork.clearlogo}
-                src={artwork.clearlogo}
-                alt={title}
-                className={`mx-anime-hero-clearlogo ${logoLoaded ? 'is-loaded' : ''}`}
-                loading="eager"
-                decoding="async"
-                fetchPriority="high"
-                referrerPolicy="no-referrer"
-                onLoad={(e) => {
-                  const img = e.currentTarget
-                  const nw = img.naturalWidth || 0
-                  const nh = img.naturalHeight || 0
-                  if (nw <= 0 || nh <= 0) {
-                    setLogoLoaded(true)
-                    return
-                  }
-                  let ratio = nw / nh
-                  if (!img.dataset.trimmed) {
-                    try {
-                      const sampleScale = Math.min(1, 240 / Math.max(nw, nh))
-                      const sw = Math.max(1, Math.round(nw * sampleScale))
-                      const sh = Math.max(1, Math.round(nh * sampleScale))
-                      const sc = document.createElement('canvas')
-                      sc.width = sw
-                      sc.height = sh
-                      const sctx = sc.getContext('2d', {
-                        willReadFrequently: true,
-                      })
-                      if (sctx) {
-                        sctx.drawImage(img, 0, 0, sw, sh)
-                        const data = sctx.getImageData(0, 0, sw, sh).data
-                        let minX = sw
-                        let minY = sh
-                        let maxX = -1
-                        let maxY = -1
-                        for (let y = 0; y < sh; y++) {
-                          for (let x = 0; x < sw; x++) {
-                            if (data[(y * sw + x) * 4 + 3] > 20) {
-                              if (x < minX) minX = x
-                              if (x > maxX) maxX = x
-                              if (y < minY) minY = y
-                              if (y > maxY) maxY = y
-                            }
+              onLoad={(e) => {
+                const img = e.currentTarget
+                const nw = img.naturalWidth || 0
+                const nh = img.naturalHeight || 0
+                if (nw <= 0 || nh <= 0) {
+                  setLogoLoaded(true)
+                  return
+                }
+                let ratio = nw / nh
+                if (!img.dataset.trimmed) {
+                  try {
+                    const sampleScale = Math.min(1, 240 / Math.max(nw, nh))
+                    const sw = Math.max(1, Math.round(nw * sampleScale))
+                    const sh = Math.max(1, Math.round(nh * sampleScale))
+                    const sc = document.createElement('canvas')
+                    sc.width = sw
+                    sc.height = sh
+                    const sctx = sc.getContext('2d', {
+                      willReadFrequently: true,
+                    })
+                    if (sctx) {
+                      sctx.drawImage(img, 0, 0, sw, sh)
+                      const data = sctx.getImageData(0, 0, sw, sh).data
+                      let minX = sw
+                      let minY = sh
+                      let maxX = -1
+                      let maxY = -1
+                      for (let y = 0; y < sh; y++) {
+                        for (let x = 0; x < sw; x++) {
+                          if (data[(y * sw + x) * 4 + 3] > 20) {
+                            if (x < minX) minX = x
+                            if (x > maxX) maxX = x
+                            if (y < minY) minY = y
+                            if (y > maxY) maxY = y
                           }
-                        }
-                        if (maxX > minX && maxY > minY) {
-                          const pad = 2
-                          const sx = Math.max(
-                            0,
-                            Math.floor((minX - pad) / sampleScale)
-                          )
-                          const sy = Math.max(
-                            0,
-                            Math.floor((minY - pad) / sampleScale)
-                          )
-                          const ex = Math.min(
-                            nw,
-                            Math.ceil((maxX + 1 + pad) / sampleScale)
-                          )
-                          const ey = Math.min(
-                            nh,
-                            Math.ceil((maxY + 1 + pad) / sampleScale)
-                          )
-                          const tw = ex - sx
-                          const th = ey - sy
-                          if (
-                            tw > 16 &&
-                            th > 16 &&
-                            (tw < nw * 0.9 || th < nh * 0.9)
-                          ) {
-                            const tc = document.createElement('canvas')
-                            tc.width = tw
-                            tc.height = th
-                            const tctx = tc.getContext('2d')
-                            if (tctx) {
-                              tctx.drawImage(img, sx, sy, tw, th, 0, 0, tw, th)
-                              img.dataset.trimmed = '1'
-                              img.src = tc.toDataURL('image/png')
-                              return
-                            }
-                          }
-                          ratio = tw / th
                         }
                       }
-                    } catch {
-                      // Cross-origin fallback: use natural aspect ratio
+                      if (maxX > minX && maxY > minY) {
+                        const pad = 2
+                        const sx = Math.max(
+                          0,
+                          Math.floor((minX - pad) / sampleScale)
+                        )
+                        const sy = Math.max(
+                          0,
+                          Math.floor((minY - pad) / sampleScale)
+                        )
+                        const ex = Math.min(
+                          nw,
+                          Math.ceil((maxX + 1 + pad) / sampleScale)
+                        )
+                        const ey = Math.min(
+                          nh,
+                          Math.ceil((maxY + 1 + pad) / sampleScale)
+                        )
+                        const tw = ex - sx
+                        const th = ey - sy
+                        if (
+                          tw > 16 &&
+                          th > 16 &&
+                          (tw < nw * 0.9 || th < nh * 0.9)
+                        ) {
+                          const tc = document.createElement('canvas')
+                          tc.width = tw
+                          tc.height = th
+                          const tctx = tc.getContext('2d')
+                          if (tctx) {
+                            tctx.drawImage(img, sx, sy, tw, th, 0, 0, tw, th)
+                            img.dataset.trimmed = '1'
+                            img.src = tc.toDataURL('image/png')
+                            return
+                          }
+                        }
+                        ratio = tw / th
+                      }
                     }
+                  } catch {
+                    // Cross-origin fallback: use natural aspect ratio
                   }
-                  const targetArea = 44000
-                  const parentHeight =
-                    img.parentElement?.clientHeight || window.innerHeight * 0.68
-                  const safeMaxH = Math.min(
-                    132,
-                    Math.max(96, Math.floor(parentHeight - 332 - 56 - 16))
-                  )
-                  let w = Math.sqrt(targetArea * ratio)
-                  let h = w / ratio
-                  if (w > 420) {
-                    w = 420
-                    h = w / ratio
-                  } else if (w < 220) {
-                    w = 220
-                    h = w / ratio
-                  }
-                  if (h > safeMaxH) {
-                    h = safeMaxH
-                    w = h * ratio
-                  } else if (h < 80) {
-                    h = 80
-                    w = Math.min(440, h * ratio)
-                  }
-                  img.style.width = `${Math.round(w)}px`
-                  img.style.height = `${Math.round(h)}px`
-                  setLogoLoaded(true)
-                }}
-              />
-            )}
+                }
+                const targetArea = 44000
+                const parentHeight =
+                  img.parentElement?.clientHeight || window.innerHeight * 0.68
+                const safeMaxH = Math.min(
+                  132,
+                  Math.max(96, Math.floor(parentHeight - 300 - 56 - 16))
+                )
+                let w = Math.sqrt(targetArea * ratio)
+                let h = w / ratio
+                if (w > 420) {
+                  w = 420
+                  h = w / ratio
+                } else if (w < 220) {
+                  w = 220
+                  h = w / ratio
+                }
+                if (h > safeMaxH) {
+                  h = safeMaxH
+                  w = h * ratio
+                } else if (h < 80) {
+                  h = 80
+                  w = Math.min(440, h * ratio)
+                }
+                img.style.width = `${Math.round(w)}px`
+                img.style.height = `${Math.round(h)}px`
+                setLogoLoaded(true)
+              }}
+            />
           </div>
         )}
         <div className="modal-columns-layout">

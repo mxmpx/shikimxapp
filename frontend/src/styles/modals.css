@@ -39,8 +39,13 @@
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
-  padding: calc(var(--header-height, 56px) + 20px) 48px 60px 48px;
+  padding: calc(var(--header-height, 56px) + 20px) var(--site-gutter, 32px) 60px
+    var(--site-gutter, 32px);
   padding-bottom: max(60px, env(safe-area-inset-bottom, 20px));
+}
+
+.modal-unified-scroll.has-floating-close {
+  padding-top: calc(var(--header-height, 56px) + 60px);
 }
 
 /* Fullscreen player overlay mode */
@@ -85,7 +90,8 @@ body.has-mini-player .reveal-on-scroll.is-revealed {
   }
   .modal-close-floating {
     top: calc(var(--header-height, 52px) + 10px) !important;
-    right: 12px !important;
+    left: 16px !important;
+    right: auto !important;
     width: 36px !important;
     height: 36px !important;
     border-radius: 8px !important;
@@ -101,7 +107,7 @@ body.has-mini-player .reveal-on-scroll.is-revealed {
   align-items: flex-start;
   gap: 36px;
   width: 100%;
-  max-width: var(--anime-container-max-width, 1680px);
+  max-width: calc(var(--site-max-width, 1400px) - 2 * var(--site-gutter, 32px));
   margin: 0 auto;
 }
 

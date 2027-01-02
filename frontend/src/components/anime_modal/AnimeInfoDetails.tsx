@@ -494,7 +494,7 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
           </div>
         </div>
 
-        {/* Studio Logos + Genres & Themes side-by-side (zero empty row) */}
+        {/* Studio Logos + Genres & Themes + Alternative Names side-by-side */}
         <div
           style={{
             marginTop: 16,
@@ -518,7 +518,7 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
           {((anime.genres && anime.genres.length > 0) ||
             (anime.themes && anime.themes.length > 0) ||
             (ageRatingText && ageRatingText !== '—')) && (
-            <div style={{ flex: '1 1 280px', minWidth: 0 }}>
+            <div style={{ flex: '0 1 auto', minWidth: 0 }}>
               <div
                 style={{
                   color: 'var(--text-dim)',
@@ -591,52 +591,50 @@ export function AnimeInfoDetails({ anime }: AnimeInfoDetailsProps) {
               </div>
             </div>
           )}
-        </div>
-
-        {/* Alternative Names with 1-click copy (fills row naturally, inline expand chip) */}
-        {altNames.length > 0 && (
-          <div className="mx-alt-names-box">
-            <div className="mx-alt-names-head">
-              <span>Альтернативные названия</span>
-            </div>
-            <div className="mx-alt-names-list">
-              {(showAllAltNames ? altNames : altNames.slice(0, 6)).map(
-                (name) => (
+          {altNames.length > 0 && (
+            <div className="mx-alt-names-box mx-alt-names-box--inline">
+              <div className="mx-alt-names-head">
+                <span>Альтернативные названия</span>
+              </div>
+              <div className="mx-alt-names-list">
+                {(showAllAltNames ? altNames : altNames.slice(0, 6)).map(
+                  (name) => (
+                    <button
+                      key={name}
+                      type="button"
+                      className="mx-alt-name-chip"
+                      title="Нажмите, чтобы скопировать"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(name).catch(() => {})
+                        showToast(`Скопировано: ${name}`, 'success')
+                      }}
+                    >
+                      <span>{name}</span>
+                      <i className="ti ti-copy" />
+                    </button>
+                  )
+                )}
+                {altNames.length > 6 && (
                   <button
-                    key={name}
                     type="button"
                     className="mx-alt-name-chip"
-                    title="Нажмите, чтобы скопировать"
-                    onClick={() => {
-                      navigator.clipboard?.writeText(name).catch(() => {})
-                      showToast(`Скопировано: ${name}`, 'success')
+                    style={{
+                      color: 'var(--text-secondary)',
+                      background: 'rgba(255, 255, 255, 0.06)',
                     }}
+                    onClick={() => setShowAllAltNames((v) => !v)}
                   >
-                    <span>{name}</span>
-                    <i className="ti ti-copy" />
+                    <span>
+                      {showAllAltNames
+                        ? 'Свернуть'
+                        : `+${altNames.length - 6} ещё`}
+                    </span>
                   </button>
-                )
-              )}
-              {altNames.length > 6 && (
-                <button
-                  type="button"
-                  className="mx-alt-name-chip"
-                  style={{
-                    color: 'var(--text-secondary)',
-                    background: 'rgba(255, 255, 255, 0.06)',
-                  }}
-                  onClick={() => setShowAllAltNames((v) => !v)}
-                >
-                  <span>
-                    {showAllAltNames
-                      ? 'Свернуть'
-                      : `+${altNames.length - 6} ещё`}
-                  </span>
-                </button>
-              )}
+                )}
+              </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {/* ── Synopsis / Description ── */}

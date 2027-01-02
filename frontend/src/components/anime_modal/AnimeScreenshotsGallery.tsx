@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { SectionLabel } from '../AnimeModalIcons'
+import { normalizeReliableSrc } from '../SafeImage'
 
 interface AnimeScreenshotsGalleryProps {
   screenshots?: string[]
@@ -106,9 +107,14 @@ export function AnimeScreenshotsGallery({
     url: string
   ) => {
     const target = e.currentTarget
-    if (target.src !== url && !target.dataset.origTried) {
+    const origProxied = normalizeReliableSrc(url)
+    if (
+      !target.dataset.origTried &&
+      origProxied &&
+      !target.src.endsWith(origProxied)
+    ) {
       target.dataset.origTried = '1'
-      target.src = url
+      target.src = origProxied
       return
     }
     const parent = target.parentElement
@@ -178,12 +184,14 @@ export function AnimeScreenshotsGallery({
             className="screenshot-thumb reveal-pop"
           >
             <img
-              src={url.replace(
-                '/system/screenshots/original/',
-                '/system/screenshots/x332/'
+              src={normalizeReliableSrc(
+                url.replace(
+                  '/system/screenshots/original/',
+                  '/system/screenshots/x332/'
+                )
               )}
               alt={`Кадр ${idx + 1}`}
-              loading="lazy"
+              loading={idx < DESKTOP_LIMIT ? 'eager' : 'lazy'}
               decoding="async"
               onLoad={() => {
                 loadedCountRef.current += 1

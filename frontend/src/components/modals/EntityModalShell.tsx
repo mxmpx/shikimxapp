@@ -130,7 +130,7 @@ export function EntityModalShell({
         </button>
 
         {/* Unified scroll container (exact .modal-unified-scroll from modals.css) */}
-        <div className="modal-unified-scroll">
+        <div className="modal-unified-scroll has-floating-close">
           {loading ? (
             <div className="mx-entity-loading" aria-busy="true">
               <div className="mx-entity-spinner" />
@@ -159,25 +159,14 @@ export function EntityModalShell({
               )}
 
               <div className="mx-entity-main">
-                {/* Inline hero header (no foreign topbar) */}
+                {/* Inline hero header (aligned with AnimeModal) */}
                 <header className="mx-entity-hero-header">
-                  <div className="mx-entity-hero-nav">
-                    {canGoBack && (
-                      <button
-                        type="button"
-                        className="mx-entity-back-btn"
-                        onClick={onBack}
-                        aria-label="Назад"
-                      >
-                        <i className="ti ti-arrow-left" />
-                        <span>Назад</span>
-                      </button>
-                    )}
-                    {badge && <span className="mx-entity-badge">{badge}</span>}
+                  <div className="mx-entity-title-row">
+                    <h1 className="mx-entity-h1">{title}</h1>
                     <div className="mx-entity-hero-actions">
                       <button
                         type="button"
-                        className="mx-entity-shiki-link"
+                        className="mx-section-link"
                         onClick={handleShare}
                         title="Скопировать прямую ссылку"
                       >
@@ -189,19 +178,37 @@ export function EntityModalShell({
                           href={shikimoriUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="mx-entity-shiki-link"
+                          className="mx-section-link"
                           title="Открыть на Shikimori"
                         >
-                          <i className="ti ti-external-link" />
                           <span>Shikimori</span>
+                          <i className="ti ti-external-link" />
                         </a>
                       )}
                     </div>
                   </div>
-
-                  <h1 className="mx-entity-h1">{title}</h1>
-                  {subtitle && (
-                    <div className="mx-entity-hero-sub">{subtitle}</div>
+                  {(canGoBack || badge || subtitle) && (
+                    <div className="mx-entity-hero-sub-row">
+                      {canGoBack && (
+                        <button
+                          type="button"
+                          className="mx-entity-back-btn"
+                          onClick={onBack}
+                          aria-label="Назад"
+                        >
+                          <i className="ti ti-arrow-left" />
+                          <span>Назад</span>
+                        </button>
+                      )}
+                      {badge && (
+                        <span className="mx-compact-meta-pill is-accent">
+                          {badge}
+                        </span>
+                      )}
+                      {subtitle && (
+                        <span className="mx-entity-hero-sub">{subtitle}</span>
+                      )}
+                    </div>
                   )}
                 </header>
 

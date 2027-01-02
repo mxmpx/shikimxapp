@@ -12,9 +12,8 @@
   border-bottom: none;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 0 28px;
-  gap: 16px;
+  justify-content: center;
+  padding: 0;
   z-index: 1050;
   flex-shrink: 0;
   box-sizing: border-box;
@@ -25,6 +24,19 @@
   transition:
     background-color 0.2s ease,
     box-shadow 0.2s ease;
+}
+
+.app-header-inner {
+  width: 100%;
+  max-width: var(--site-max-width, 1400px);
+  height: 100%;
+  margin: 0 auto;
+  padding: 0 var(--site-gutter, 32px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  box-sizing: border-box;
 }
 
 body.has-hero-banner:not(.hero-banner-scrolled) .app-header-mx2,
@@ -91,9 +103,9 @@ div[style*='minmax(180px, 1fr)'] {
 
 div[style*='maxWidth: 1400'],
 div[style*='max-width: 1400px'] {
-  max-width: var(--max-page-width, 1400px) !important;
-  padding-left: var(--content-padding-x, 32px) !important;
-  padding-right: var(--content-padding-x, 32px) !important;
+  max-width: var(--site-max-width, 1400px) !important;
+  padding-left: var(--site-gutter, 32px) !important;
+  padding-right: var(--site-gutter, 32px) !important;
 }
 
 .modal-content[style*='maxWidth: 940'],
@@ -126,6 +138,9 @@ div[style*='max-width: 1400px'] {
 @media (max-width: 768px) {
   .app-header-mx2,
   .mx2-header {
+    padding: 0;
+  }
+  .app-header-inner {
     padding: 0 16px;
     gap: 10px;
   }

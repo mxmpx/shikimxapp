@@ -8,9 +8,10 @@
 }
 
 .mx-footer-inner {
-  max-width: 1320px;
+  max-width: var(--site-max-width, 1400px);
   margin: 0 auto;
-  padding: 64px var(--page-gutter, 28px) 48px;
+  padding: 64px var(--site-gutter, 32px) 48px;
+  box-sizing: border-box;
 }
 
 .mx-footer-grid {
@@ -23,90 +24,61 @@
 .mx-footer-lead {
   display: flex;
   flex-direction: column;
-  max-width: 380px;
+  align-items: flex-start;
+  justify-content: flex-start;
 }
 
-.mx-footer-heading {
-  margin: 0 0 22px;
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: clamp(26px, 2.6vw, 34px);
-  font-weight: 400;
-  letter-spacing: -0.02em;
-  line-height: 1.15;
-  color: #f5f4ef;
-}
-
-.mx-footer-form {
-  display: flex;
+.mx-footer-brand-btn {
+  display: inline-flex;
   align-items: center;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.32);
-  padding-bottom: 8px;
-  gap: 8px;
-  transition: border-color 0.2s ease;
-}
-
-.mx-footer-form:focus-within {
-  border-bottom-color: #fff;
-}
-
-.mx-footer-input {
-  flex: 1;
-  min-width: 0;
-  background: transparent;
+  gap: 16px;
+  padding: 0;
+  margin: 0;
   border: none;
-  outline: none;
-  color: #f5f4ef;
-  font-size: 14px;
-  padding: 4px 0;
-}
-
-.mx-footer-input::placeholder {
-  color: rgba(255, 255, 255, 0.42);
-}
-
-.mx-footer-submit {
-  min-height: 36px;
-  min-width: 36px;
   background: transparent;
-  border: none;
-  color: #f5f4ef;
-  font-size: 18px;
-  line-height: 1;
-  padding: 2px 4px;
+  border-radius: 18px;
   cursor: pointer;
-  transition:
-    transform 0.15s ease,
-    opacity 0.15s ease;
+  transition: opacity 0.16s ease;
 }
 
-.mx-footer-submit:hover:not(:disabled) {
-  transform: translateX(3px);
+.mx-footer-brand-btn:hover {
+  opacity: 0.88;
 }
 
-.mx-footer-submit:disabled {
-  opacity: 0.35;
-  cursor: default;
+.mx-footer-brand-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 6px;
 }
 
-.mx-footer-sub {
-  margin: 12px 0 0;
-  font-size: 12px;
-  line-height: 1.5;
+.mx-footer-brand-logo {
+  width: 72px;
+  height: 72px;
+  border-radius: 16px;
+  display: block;
+  object-fit: cover;
+  flex-shrink: 0;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+}
+
+.mx-footer-brand-name {
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  color: #f5f4ef;
+  white-space: nowrap;
+}
+
+.mx-footer-brand-name span {
+  color: var(--accent);
+}
+
+.mx-footer-desc {
+  margin: 16px 0 0;
+  max-width: 320px;
+  font-size: 13px;
+  line-height: 1.6;
   color: rgba(255, 255, 255, 0.56);
-}
-
-.mx-footer-quick {
-  margin-top: 28px;
-}
-
-.mx-footer-quick .mx-footer-col-title {
-  margin-bottom: 14px;
-}
-
-.mx-footer-list--grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(110px, max-content));
-  gap: 12px 32px;
 }
 
 .mx-footer-meta {
@@ -187,17 +159,22 @@
 
 .mx-footer-wordmark-wrap {
   width: 100%;
+  max-width: var(--site-max-width, 1400px);
   overflow: hidden;
   display: flex;
   justify-content: center;
   user-select: none;
-  margin-top: 12px;
-  padding: 0 8px;
+  margin: 12px auto 0;
+  padding: 0 var(--site-gutter, 32px);
+  box-sizing: border-box;
 }
 
 .mx-footer-wordmark {
-  display: block;
-  font-size: clamp(4.2rem, 20.5vw, 19rem);
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  width: 100%;
+  font-size: clamp(3.6rem, 17vw, 19rem);
   font-weight: 900;
   line-height: 0.76;
   letter-spacing: -0.04em;
@@ -522,10 +499,10 @@ html[data-reduced-motion='true'] .mx-footer-letter {
 
 /* Full-bleed footer flush to the bottom & side edges inside AnimeModal */
 .modal-unified-scroll .mx-footer {
-  margin-left: -48px;
-  margin-right: -48px;
+  margin-left: calc(-1 * var(--site-gutter, 32px));
+  margin-right: calc(-1 * var(--site-gutter, 32px));
   margin-bottom: calc(-1 * max(60px, env(safe-area-inset-bottom, 20px)));
-  width: calc(100% + 96px);
+  width: calc(100% + 2 * var(--site-gutter, 32px));
 }
 
 @media (max-width: 900px) {
@@ -564,8 +541,19 @@ html[data-reduced-motion='true'] .mx-footer-letter {
     gap: 16px 20px;
   }
 
-  .mx-footer-heading {
-    margin-bottom: 10px;
+  .mx-footer-brand-btn {
+    gap: 12px;
+    border-radius: 14px;
+  }
+
+  .mx-footer-brand-logo {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+  }
+
+  .mx-footer-brand-name {
+    font-size: 24px;
   }
 
   .mx-footer-col-title {

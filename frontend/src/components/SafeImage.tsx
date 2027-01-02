@@ -22,7 +22,7 @@ const SHIKIMORI_HOST_RE =
  * multi-source fallback proxy (/cache/img), so images load reliably even when
  * Shikimori CDN drops connections or rate-limits the user's browser.
  */
-function normalizeReliableSrc(raw: string): string {
+export function normalizeReliableSrc(raw: string): string {
   if (
     !raw ||
     raw.startsWith('/cache/img') ||
