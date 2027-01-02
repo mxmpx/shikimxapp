@@ -371,7 +371,7 @@ export function MangaModal({ mangaId, onClose, footer }: MangaModalProps) {
             <div>{error || 'Манга не найдена'}</div>
           </div>
         ) : (
-          <div className="modal-columns-layout">
+          <div className="modal-columns-layout mx-title-layout">
             {/* ── LEFT SIDEBAR (Compact) ── */}
             <div
               className="modal-sidebar"

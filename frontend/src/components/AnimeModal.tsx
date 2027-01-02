@@ -837,7 +837,7 @@ export function AnimeModal({
             />
           </div>
         )}
-        <div className="modal-columns-layout">
+        <div className="modal-columns-layout mx-title-layout">
           {/* ════════════ LEFT COLUMN (COMPACT SIDEBAR) ════════════ */}
           <div
             className="modal-sidebar"

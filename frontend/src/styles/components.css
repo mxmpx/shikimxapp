@@ -208,8 +208,7 @@
 
 /* ── Dropdown Menus ── */
 .mx2-dropdown {
-  position: absolute;
-  top: calc(100% + 8px);
+  position: relative;
   min-width: 240px;
   background: var(--header-bg);
   backdrop-filter: blur(20px);

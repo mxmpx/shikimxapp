@@ -255,6 +255,63 @@ body.has-mini-player .reveal-on-scroll.is-revealed {
   }
 }
 
+/* Place the poster beside the title, sharing the same controls and image on desktop. */
+@media (width <= 900px) {
+  .modal-shell:not(.mx-docked) .mx-title-layout {
+    display: grid;
+    grid-template-columns: clamp(94px, 29vw, 140px) minmax(0, 1fr);
+    gap: 14px clamp(12px, 3.4vw, 20px) !important;
+  }
+
+  .mx-title-layout .modal-sidebar,
+  .mx-title-layout .sidebar-header-row {
+    display: contents !important;
+  }
+
+  .mx-title-layout
+    :is(.modal-sidebar, .sidebar-header-row, .modal-main, .modal-main-content)
+    > * {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+
+  .mx-title-layout .modal-sidebar .sidebar-poster-box {
+    grid-area: 1 / 1;
+    align-self: start;
+    width: 100% !important;
+    border-radius: 12px !important;
+  }
+
+  .mx-title-layout :is(.modal-main, .modal-main-content) > .header-spacer {
+    grid-area: 1 / 2;
+    align-self: center;
+  }
+
+  .mx-title-layout .header-spacer .title-main {
+    padding-right: 0 !important;
+    font-size: clamp(19px, 5.2vw, 24px) !important;
+    text-wrap: balance;
+  }
+
+  .mx-title-layout .mx-compact-meta-row {
+    min-width: 0;
+    gap: 5px;
+  }
+
+  .mx-title-layout .mx-compact-meta-pill {
+    padding: 3px 7px;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .mx-title-layout .poster-zoom-btn {
+    top: 5px !important;
+    right: 5px !important;
+    width: 26px !important;
+    height: 26px !important;
+  }
+}
+
 /* ── Main Title ── */
 .title-main {
   color: var(--text-primary);

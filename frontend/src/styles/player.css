@@ -1555,10 +1555,6 @@ body.sp-theater-active .reveal-on-scroll.is-revealed {
     gap: 10px !important;
   }
 
-  #player-section .player-dropdowns-bar .mx2-dropdown {
-    inset: auto;
-  }
-
   #player-section .mx-episode-picker {
     grid-column: 1 / -1;
     display: grid;

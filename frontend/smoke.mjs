@@ -340,6 +340,17 @@ try {
           const close = await modal.locator('.modal-close-floating, .mx-entity-close-floating').boundingBox()
           const box = await title.boundingBox()
           assert.ok(close && box && box.y >= close.y + close.height + 6, `${path} at ${w}px: close overlaps content`)
+          if (path !== 'characters') {
+            const poster = await modal.locator('.sidebar-poster-box').boundingBox()
+            assert.ok(poster && poster.width <= 140 && poster.x + poster.width + 10 <= box.x,
+              `${path} at ${w}px: poster must sit beside the title`)
+            assert.ok(poster.y + poster.height > box.y && box.y + box.height > poster.y)
+            const status = modal.locator('.modal-sidebar .mx2-dropdown').first()
+            await status.waitFor()
+            assert.ok(await status.evaluate((el) =>
+              el.getBoundingClientRect().bottom <= el.parentElement.getBoundingClientRect().bottom + 1
+            ), `${path} at ${w}px: status selector outside tracker`)
+          }
           assert.ok(await page.locator('.app-header-inner').evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
         }
       }
